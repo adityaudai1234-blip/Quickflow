@@ -1,0 +1,300 @@
+import { SCHEMA_VERSION, Workflow } from './schema';
+
+export const SAMPLE_WORKFLOW: Workflow = {
+  id: 'wf_sample_demo_1',
+  name: 'Sample Browser Automation',
+  description: 'Demonstration workflow: Trigger → New Tab → Wait → Navigate → End',
+  createdAt: Date.now() - 3600000,
+  updatedAt: Date.now() - 120000,
+  metadata: {
+    schemaVersion: SCHEMA_VERSION,
+    targetBrowser: 'universal',
+    author: 'QuickFlow Team',
+    tags: ['sample', 'demo', 'starter'],
+  },
+  nodes: [
+    {
+      id: 'node-trigger-1',
+      type: 'quickflowNode',
+      position: { x: 80, y: 180 },
+      data: {
+        label: 'Manual Trigger',
+        description: 'Start workflow manually via extension button',
+        nodeType: 'trigger',
+        category: 'trigger',
+        config: {
+          triggerType: 'manual',
+        },
+      },
+    },
+    {
+      id: 'node-newtab-2',
+      type: 'quickflowNode',
+      position: { x: 380, y: 180 },
+      data: {
+        label: 'Open Browser Tab',
+        description: 'Open a clean browser tab to work in',
+        nodeType: 'new_tab',
+        category: 'browser',
+        config: {
+          url: 'https://news.ycombinator.com',
+          active: true,
+          inBackground: false,
+        },
+      },
+    },
+    {
+      id: 'node-wait-3',
+      type: 'quickflowNode',
+      position: { x: 680, y: 180 },
+      data: {
+        label: 'Wait for Page Load',
+        description: 'Pause to allow network requests to settle',
+        nodeType: 'wait',
+        category: 'actions',
+        config: {
+          durationMs: 1500,
+          waitType: 'fixed',
+        },
+      },
+    },
+    {
+      id: 'node-navigate-4',
+      type: 'quickflowNode',
+      position: { x: 980, y: 180 },
+      data: {
+        label: 'Navigate to Target',
+        description: 'Direct browser tab to specific section',
+        nodeType: 'navigate',
+        category: 'browser',
+        config: {
+          url: 'https://news.ycombinator.com/best',
+          waitForLoad: true,
+          timeoutMs: 15000,
+        },
+      },
+    },
+    {
+      id: 'node-end-5',
+      type: 'quickflowNode',
+      position: { x: 1280, y: 180 },
+      data: {
+        label: 'Finish Workflow',
+        description: 'Complete task and log summary to dashboard',
+        nodeType: 'end',
+        category: 'terminal',
+        config: {
+          status: 'success',
+          completionMessage: 'Demo workflow completed successfully.',
+          closeTab: false,
+        },
+      },
+    },
+  ],
+  edges: [
+    {
+      id: 'edge-1-2',
+      source: 'node-trigger-1',
+      target: 'node-newtab-2',
+      sourceHandle: 'output',
+      targetHandle: 'input',
+      animated: true,
+    },
+    {
+      id: 'edge-2-3',
+      source: 'node-newtab-2',
+      target: 'node-wait-3',
+      sourceHandle: 'output',
+      targetHandle: 'input',
+      animated: true,
+    },
+    {
+      id: 'edge-3-4',
+      source: 'node-wait-3',
+      target: 'node-navigate-4',
+      sourceHandle: 'output',
+      targetHandle: 'input',
+      animated: true,
+    },
+    {
+      id: 'edge-4-5',
+      source: 'node-navigate-4',
+      target: 'node-end-5',
+      sourceHandle: 'output',
+      targetHandle: 'input',
+      animated: true,
+    },
+  ],
+};
+
+export const TEMPLATE_WORKFLOWS: Workflow[] = [
+  SAMPLE_WORKFLOW,
+  {
+    id: 'tmpl_form_autofill',
+    name: 'Form Auto-Filler',
+    description: 'Fills inputs and submits a web form automatically',
+    createdAt: Date.now() - 86400000,
+    updatedAt: Date.now() - 86400000,
+    metadata: {
+      schemaVersion: SCHEMA_VERSION,
+      targetBrowser: 'universal',
+      author: 'QuickFlow Library',
+      tags: ['forms', 'input', 'automation'],
+      isTemplate: true,
+    },
+    nodes: [
+      {
+        id: 't-node-1',
+        type: 'quickflowNode',
+        position: { x: 100, y: 160 },
+        data: {
+          label: 'Start on Page',
+          description: 'Trigger when visiting form page',
+          nodeType: 'trigger',
+          category: 'trigger',
+          config: { triggerType: 'manual' },
+        },
+      },
+      {
+        id: 't-node-2',
+        type: 'quickflowNode',
+        position: { x: 400, y: 160 },
+        data: {
+          label: 'Fill Name Field',
+          description: 'Type customer full name',
+          nodeType: 'type_text',
+          category: 'actions',
+          config: {
+            selector: 'input#full-name',
+            selectorType: 'css',
+            text: 'Jane Doe',
+            clearExisting: true,
+            typingDelayMs: 40,
+          },
+        },
+      },
+      {
+        id: 't-node-3',
+        type: 'quickflowNode',
+        position: { x: 700, y: 160 },
+        data: {
+          label: 'Submit Form',
+          description: 'Click primary submit button',
+          nodeType: 'click_element',
+          category: 'actions',
+          config: {
+            selector: 'button[type="submit"]',
+            selectorType: 'css',
+            clickType: 'single',
+            delayBeforeMs: 300,
+            waitForElement: true,
+          },
+        },
+      },
+      {
+        id: 't-node-4',
+        type: 'quickflowNode',
+        position: { x: 1000, y: 160 },
+        data: {
+          label: 'Done',
+          description: 'Form submission completed',
+          nodeType: 'end',
+          category: 'terminal',
+          config: {
+            status: 'success',
+            completionMessage: 'Form submitted.',
+            closeTab: false,
+          },
+        },
+      },
+    ],
+    edges: [
+      { id: 'te-1-2', source: 't-node-1', target: 't-node-2', animated: true },
+      { id: 'te-2-3', source: 't-node-2', target: 't-node-3', animated: true },
+      { id: 'te-3-4', source: 't-node-3', target: 't-node-4', animated: true },
+    ],
+  },
+  {
+    id: 'tmpl_price_monitor',
+    name: 'Price Scraper & Validator',
+    description: 'Extracts pricing text and verifies against threshold condition',
+    createdAt: Date.now() - 172800000,
+    updatedAt: Date.now() - 172800000,
+    metadata: {
+      schemaVersion: SCHEMA_VERSION,
+      targetBrowser: 'universal',
+      author: 'QuickFlow Library',
+      tags: ['scraping', 'data', 'conditions'],
+      isTemplate: true,
+    },
+    nodes: [
+      {
+        id: 'p-node-1',
+        type: 'quickflowNode',
+        position: { x: 100, y: 160 },
+        data: {
+          label: 'Start Scraper',
+          description: 'Manual or scheduled run',
+          nodeType: 'trigger',
+          category: 'trigger',
+          config: { triggerType: 'manual' },
+        },
+      },
+      {
+        id: 'p-node-2',
+        type: 'quickflowNode',
+        position: { x: 400, y: 160 },
+        data: {
+          label: 'Extract Price',
+          description: 'Read price from DOM',
+          nodeType: 'get_text',
+          category: 'data',
+          config: {
+            selector: '.price-tag',
+            selectorType: 'css',
+            variableName: 'currentPrice',
+            extractAttribute: 'innerText',
+            trimWhitespace: true,
+          },
+        },
+      },
+      {
+        id: 'p-node-3',
+        type: 'quickflowNode',
+        position: { x: 700, y: 160 },
+        data: {
+          label: 'Check Discount',
+          description: 'Verify if price matches target',
+          nodeType: 'condition',
+          category: 'control',
+          config: {
+            variableName: 'currentPrice',
+            operator: 'exists',
+            compareValue: '',
+          },
+        },
+      },
+      {
+        id: 'p-node-4',
+        type: 'quickflowNode',
+        position: { x: 1000, y: 160 },
+        data: {
+          label: 'Record Result',
+          description: 'Finish with extracted value',
+          nodeType: 'end',
+          category: 'terminal',
+          config: {
+            status: 'success',
+            completionMessage: 'Price successfully extracted.',
+            closeTab: false,
+          },
+        },
+      },
+    ],
+    edges: [
+      { id: 'pe-1-2', source: 'p-node-1', target: 'p-node-2', animated: true },
+      { id: 'pe-2-3', source: 'p-node-2', target: 'p-node-3', animated: true },
+      { id: 'pe-3-4', source: 'p-node-3', target: 'p-node-4', sourceHandle: 'true', animated: true },
+    ],
+  },
+];

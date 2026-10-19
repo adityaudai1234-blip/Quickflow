@@ -1,0 +1,112 @@
+import { create } from 'zustand';
+import { BrowserTarget } from '../core/workflow/schema';
+
+export type MainTab = 'editor' | 'logs' | 'running';
+export type NavItem = 'canvas' | 'workflows' | 'templates' | 'history' | 'settings' | 'help';
+export type ThemeMode = 'light' | 'dark';
+
+export interface UIState {
+  activeTab: MainTab;
+  activeNav: NavItem;
+  isLeftSidebarCollapsed: boolean;
+  isPropertiesPanelOpen: boolean;
+  isNodePaletteOpen: boolean;
+  theme: ThemeMode;
+  browserTarget: BrowserTarget;
+
+  // Modals & Dialogs
+  isRunNoticeOpen: boolean;
+  isWorkflowsModalOpen: boolean;
+  isTemplatesModalOpen: boolean;
+  isSettingsModalOpen: boolean;
+  isHelpModalOpen: boolean;
+  isExportImportModalOpen: boolean;
+
+  // Actions
+  setActiveTab: (tab: MainTab) => void;
+  setActiveNav: (nav: NavItem) => void;
+  toggleLeftSidebar: () => void;
+  setLeftSidebarCollapsed: (collapsed: boolean) => void;
+  togglePropertiesPanel: () => void;
+  setPropertiesPanelOpen: (open: boolean) => void;
+  toggleNodePalette: () => void;
+  setNodePaletteOpen: (open: boolean) => void;
+  toggleTheme: () => void;
+  setTheme: (theme: ThemeMode) => void;
+  setBrowserTarget: (target: BrowserTarget) => void;
+
+  // Modal actions
+  setRunNoticeOpen: (open: boolean) => void;
+  setWorkflowsModalOpen: (open: boolean) => void;
+  setTemplatesModalOpen: (open: boolean) => void;
+  setSettingsModalOpen: (open: boolean) => void;
+  setHelpModalOpen: (open: boolean) => void;
+  setExportImportModalOpen: (open: boolean) => void;
+}
+
+export const useUIStore = create<UIState>((set) => {
+  // Initialize theme from system preference or stored setting
+  const initialTheme: ThemeMode =
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light';
+
+  return {
+    activeTab: 'editor',
+    activeNav: 'canvas',
+    isLeftSidebarCollapsed: false,
+    isPropertiesPanelOpen: true,
+    isNodePaletteOpen: false,
+    theme: initialTheme,
+    browserTarget: 'chrome',
+
+    isRunNoticeOpen: false,
+    isWorkflowsModalOpen: false,
+    isTemplatesModalOpen: false,
+    isSettingsModalOpen: false,
+    isHelpModalOpen: false,
+    isExportImportModalOpen: false,
+
+    setActiveTab: (tab) => set({ activeTab: tab }),
+    setActiveNav: (nav) => set({ activeNav: nav }),
+    toggleLeftSidebar: () => set((s) => ({ isLeftSidebarCollapsed: !s.isLeftSidebarCollapsed })),
+    setLeftSidebarCollapsed: (collapsed) => set({ isLeftSidebarCollapsed: collapsed }),
+    togglePropertiesPanel: () => set((s) => ({ isPropertiesPanelOpen: !s.isPropertiesPanelOpen })),
+    setPropertiesPanelOpen: (open) => set({ isPropertiesPanelOpen: open }),
+    toggleNodePalette: () => set((s) => ({ isNodePaletteOpen: !s.isNodePaletteOpen })),
+    setNodePaletteOpen: (open) => set({ isNodePaletteOpen: open }),
+
+    toggleTheme: () =>
+      set((s) => {
+        const nextTheme = s.theme === 'light' ? 'dark' : 'light';
+        if (typeof document !== 'undefined') {
+          if (nextTheme === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        }
+        return { theme: nextTheme };
+      }),
+
+    setTheme: (theme) => {
+      if (typeof document !== 'undefined') {
+        if (theme === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }
+      set({ theme });
+    },
+
+    setBrowserTarget: (target) => set({ browserTarget: target }),
+
+    setRunNoticeOpen: (open) => set({ isRunNoticeOpen: open }),
+    setWorkflowsModalOpen: (open) => set({ isWorkflowsModalOpen: open }),
+    setTemplatesModalOpen: (open) => set({ isTemplatesModalOpen: open }),
+    setSettingsModalOpen: (open) => set({ isSettingsModalOpen: open }),
+    setHelpModalOpen: (open) => set({ isHelpModalOpen: open }),
+    setExportImportModalOpen: (open) => set({ isExportImportModalOpen: open }),
+  };
+});

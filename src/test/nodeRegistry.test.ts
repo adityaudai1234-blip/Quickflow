@@ -1,0 +1,64 @@
+import { describe, it, expect } from 'vitest';
+import {
+  NODE_REGISTRY,
+  getAllNodeDefinitions,
+  getNodeDefinition,
+  isValidNodeType,
+} from '../core/workflow/nodeRegistry';
+import { NodeType } from '../core/workflow/schema';
+
+describe('Node Registry', () => {
+  const expectedTypes: NodeType[] = [
+    'trigger',
+    'new_tab',
+    'navigate',
+    'wait',
+    'click_element',
+    'type_text',
+    'get_text',
+    'condition',
+    'loop',
+    'end',
+  ];
+
+  it('contains exactly the 10 initial node types defined for Phase 1', () => {
+    const registeredTypes = Object.keys(NODE_REGISTRY);
+    expect(registeredTypes).toHaveLength(10);
+    expectedTypes.forEach((type) => {
+      expect(registeredTypes).toContain(type);
+      expect(isValidNodeType(type)).toBe(true);
+    });
+  });
+
+  it('rejects invalid node types', () => {
+    expect(isValidNodeType('invalid_node_xyz')).toBe(false);
+    expect(() => getNodeDefinition('invalid_node_xyz' as NodeType)).toThrow();
+  });
+
+  it('defines valid connection handles according to workflow rules', () => {
+    const triggerDef = getNodeDefinition('trigger');
+    expect(triggerDef.handles.inputs).toHaveLength(0); // Trigger has no inputs
+    expect(triggerDef.handles.outputs.length).toBeGreaterThan(0);
+
+    const endDef = getNodeDefinition('end');
+    expect(endDef.handles.inputs.length).toBeGreaterThan(0);
+    expect(endDef.handles.outputs).toHaveLength(0); // End has no outputs
+
+    const conditionDef = getNodeDefinition('condition');
+    expect(conditionDef.handles.outputs.length).toBe(2); // True and False outputs
+    expect(conditionDef.handles.outputs.map((h) => h.id)).toEqual(['true', 'false']);
+
+    const loopDef = getNodeDefinition('loop');
+    expect(loopDef.handles.outputs.length).toBe(2); // Body and Done outputs
+    expect(loopDef.handles.outputs.map((h) => h.id)).toEqual(['body', 'complete']);
+  });
+
+  it('has functional summary formatters for all 10 node types', () => {
+    getAllNodeDefinitions().forEach((def) => {
+      expect(typeof def.summaryFormatter).toBe('function');
+      const summary = def.summaryFormatter(def.defaultConfig);
+      expect(typeof summary).toBe('string');
+      expect(summary.length).toBeGreaterThan(0);
+    });
+  });
+});

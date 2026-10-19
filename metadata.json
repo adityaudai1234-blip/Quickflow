@@ -1,0 +1,6 @@
+{
+  "name": "QuickFlow — Visual Workflow Automation",
+  "description": "Cross-browser visual workflow automation extension for Chrome and Firefox with node-based canvas editor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
