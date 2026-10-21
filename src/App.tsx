@@ -156,43 +156,45 @@ export default function App() {
   ]);
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 select-none">
-      {/* Top Application Toolbar */}
-      <TopToolbar />
+    <ReactFlowProvider>
+      <div className="flex flex-col h-screen w-screen overflow-hidden bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 select-none">
+        {/* Top Application Toolbar */}
+        <TopToolbar />
 
-      {/* Main Workspace Area */}
-      <div className="flex-1 flex overflow-hidden relative">
-        {/* Left Navigation Sidebar */}
-        <LeftSidebar />
+        {/* Main Workspace Area */}
+        <div className="flex-1 flex overflow-hidden relative">
+          {/* Left Navigation Sidebar */}
+          <LeftSidebar />
 
-        {/* Center Canvas / Tab Views */}
-        <main className="flex-1 relative overflow-hidden flex flex-col">
-          {activeTab === 'editor' && (
-            <ReactFlowProvider>
-              <WorkflowCanvasInner />
-              <NodePalette />
-            </ReactFlowProvider>
-          )}
+          {/* Center Canvas / Tab Views */}
+          <main className="flex-1 relative overflow-hidden flex flex-col">
+            {activeTab === 'editor' && (
+              <>
+                <WorkflowCanvasInner />
+                <NodePalette />
+              </>
+            )}
 
-          {activeTab === 'logs' && <LogsView />}
+            {activeTab === 'logs' && <LogsView />}
 
-          {activeTab === 'running' && <RunningView />}
-        </main>
+            {activeTab === 'running' && <RunningView />}
+          </main>
 
-        {/* Right Properties Panel (visible in editor view) */}
-        {activeTab === 'editor' && <PropertiesPanel />}
+          {/* Right Properties Panel (visible in editor view) */}
+          {activeTab === 'editor' && <PropertiesPanel />}
+        </div>
+
+        {/* Bottom Status Bar */}
+        <BottomStatusBar />
+
+        {/* Modals & Dialogs */}
+        <RunNoticeModal />
+        <WorkflowsModal />
+        <TemplatesModal />
+        <ExportImportModal />
+        <SettingsModal />
+        <HelpModal />
       </div>
-
-      {/* Bottom Status Bar */}
-      <BottomStatusBar />
-
-      {/* Modals & Dialogs */}
-      <RunNoticeModal />
-      <WorkflowsModal />
-      <TemplatesModal />
-      <ExportImportModal />
-      <SettingsModal />
-      <HelpModal />
-    </div>
+    </ReactFlowProvider>
   );
 }

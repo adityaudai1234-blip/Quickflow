@@ -27,11 +27,15 @@ export const ValidationPopover: React.FC<ValidationPopoverProps> = ({ isOpen, on
     if (issue.nodeId) {
       selectNode(issue.nodeId);
       const targetNode = workflow.nodes.find((n) => n.id === issue.nodeId);
-      if (targetNode) {
-        reactFlowInstance.setCenter(targetNode.position.x + 120, targetNode.position.y + 50, {
-          zoom: 1.1,
-          duration: 350,
-        });
+      if (targetNode && reactFlowInstance?.setCenter) {
+        try {
+          reactFlowInstance.setCenter(targetNode.position.x + 120, targetNode.position.y + 50, {
+            zoom: 1.1,
+            duration: 350,
+          });
+        } catch {
+          // If viewport is not yet ready, selection is sufficient
+        }
       }
     } else if (issue.edgeId) {
       selectEdge(issue.edgeId);
