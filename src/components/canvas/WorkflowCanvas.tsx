@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState, useRef } from 'react';
 import {
   ReactFlow,
   Background,
@@ -10,18 +10,19 @@ import {
   Edge,
   useReactFlow,
   Panel,
+  SelectionMode,
 } from '@xyflow/react';
 import {
   Plus,
   Maximize2,
   Trash2,
   Copy,
-  FolderOpen,
   Sparkles,
   MousePointer,
-  HelpCircle,
+  Crosshair,
 } from 'lucide-react';
 import { QuickFlowNode } from './QuickFlowNode';
+import { QuickFlowEdge } from './QuickFlowEdge';
 import { useWorkflowStore } from '../../state/workflowStore';
 import { useUIStore } from '../../state/uiStore';
 import { WorkflowNodeData, NodeType } from '../../core/workflow/schema';
@@ -31,26 +32,35 @@ interface ContextMenuState {
   x: number;
   y: number;
   nodeId?: string;
+  edgeId?: string;
 }
 
 export const WorkflowCanvasInner: React.FC = () => {
   const {
     workflow,
     selectedNodeId,
+    selectedNodeIds,
+    selectedEdgeId,
     onNodesChange,
     onEdgesChange,
     onConnect,
+    isValidConnection,
     selectNode,
     selectEdge,
     removeNode,
+    removeEdge,
     duplicateNode,
     addNode,
     resetToSample,
     setZoomLevel,
+    deleteSelectedElements,
+    copySelectedNodes,
+    pasteNodes,
   } = useWorkflowStore();
 
   const { theme, toggleNodePalette } = useUIStore();
   const reactFlowInstance = useReactFlow();
+  const canvasWrapperRef = useRef<HTMLDivElement>(null);
 
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({
     isOpen: false,
@@ -65,32 +75,48 @@ export const WorkflowCanvasInner: React.FC = () => {
     []
   );
 
+  const edgeTypes = useMemo(
+    () => ({
+      quickflowEdge: QuickFlowEdge,
+      default: QuickFlowEdge,
+    }),
+    []
+  );
+
   const defaultEdgeOptions = useMemo(
     () => ({
-      type: 'default', // Smooth curved Bezier edge
+      type: 'quickflowEdge',
       animated: true,
       style: {
         strokeWidth: 2.2,
-        stroke: theme === 'dark' ? '#818cf8' : '#6366f1',
       },
     }),
-    [theme]
+    []
   );
 
-  // Close context menu on pane click
+  // Close context menu on pane click & deselect
   const onPaneClick = useCallback(() => {
     selectNode(null);
     selectEdge(null);
     setContextMenu({ isOpen: false, x: 0, y: 0 });
   }, [selectNode, selectEdge]);
 
-  // Handle node click
+  // Handle single node click
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
       selectNode(node.id);
       setContextMenu({ isOpen: false, x: 0, y: 0 });
     },
     [selectNode]
+  );
+
+  // Handle edge click
+  const onEdgeClick = useCallback(
+    (_: React.MouseEvent, edge: Edge) => {
+      selectEdge(edge.id);
+      setContextMenu({ isOpen: false, x: 0, y: 0 });
+    },
+    [selectEdge]
   );
 
   // Handle node context menu (right click)
@@ -108,6 +134,21 @@ export const WorkflowCanvasInner: React.FC = () => {
     [selectNode]
   );
 
+  // Handle edge context menu (right click)
+  const onEdgeContextMenu = useCallback(
+    (event: React.MouseEvent, edge: Edge) => {
+      event.preventDefault();
+      selectEdge(edge.id);
+      setContextMenu({
+        isOpen: true,
+        x: event.clientX,
+        y: event.clientY,
+        edgeId: edge.id,
+      });
+    },
+    [selectEdge]
+  );
+
   // Handle pane context menu (right click on background)
   const onPaneContextMenu = useCallback(
     (event: React.MouseEvent | MouseEvent) => {
@@ -122,8 +163,37 @@ export const WorkflowCanvasInner: React.FC = () => {
   );
 
   const handleFitView = useCallback(() => {
-    reactFlowInstance.fitView({ padding: 0.25, duration: 400 });
+    reactFlowInstance.fitView({ padding: 0.25, duration: 350 });
   }, [reactFlowInstance]);
+
+  const handleCenterWorkflow = useCallback(() => {
+    if (workflow.nodes.length === 0) return;
+    const avgX = workflow.nodes.reduce((sum, n) => sum + n.position.x, 0) / workflow.nodes.length;
+    const avgY = workflow.nodes.reduce((sum, n) => sum + n.position.y, 0) / workflow.nodes.length;
+    reactFlowInstance.setCenter(avgX, avgY, { zoom: 1, duration: 350 });
+  }, [workflow.nodes, reactFlowInstance]);
+
+  // Drag and drop from action palette
+  const onDragOver = useCallback((event: React.DragEvent) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+  }, []);
+
+  const onDrop = useCallback(
+    (event: React.DragEvent) => {
+      event.preventDefault();
+      const nodeType = event.dataTransfer.getData('application/quickflow-node-type') as NodeType;
+      if (!nodeType) return;
+
+      const position = reactFlowInstance.screenToFlowPosition({
+        x: event.clientX,
+        y: event.clientY,
+      });
+
+      addNode(nodeType, position);
+    },
+    [addNode, reactFlowInstance]
+  );
 
   const handleAddAtPosition = (type: NodeType) => {
     const position = reactFlowInstance.screenToFlowPosition({
@@ -134,18 +204,36 @@ export const WorkflowCanvasInner: React.FC = () => {
     setContextMenu({ isOpen: false, x: 0, y: 0 });
   };
 
+  const handlePasteAtPosition = () => {
+    const position = reactFlowInstance.screenToFlowPosition({
+      x: contextMenu.x,
+      y: contextMenu.y,
+    });
+    pasteNodes(position);
+    setContextMenu({ isOpen: false, x: 0, y: 0 });
+  };
+
   return (
-    <div className="relative w-full h-full select-none bg-slate-50 dark:bg-slate-950">
+    <div
+      ref={canvasWrapperRef}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      className="relative w-full h-full select-none bg-slate-50 dark:bg-slate-950"
+    >
       <ReactFlow
         nodes={workflow.nodes as unknown as Node[]}
         edges={workflow.edges as unknown as Edge[]}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        isValidConnection={isValidConnection}
         onPaneClick={onPaneClick}
         onNodeClick={onNodeClick}
+        onEdgeClick={onEdgeClick}
         onNodeContextMenu={onNodeContextMenu}
+        onEdgeContextMenu={onEdgeContextMenu}
         onPaneContextMenu={onPaneContextMenu}
         onMoveEnd={(_, viewport) => setZoomLevel(viewport.zoom)}
         defaultEdgeOptions={defaultEdgeOptions}
@@ -155,6 +243,9 @@ export const WorkflowCanvasInner: React.FC = () => {
           strokeWidth: 2.5,
           strokeDasharray: '5,5',
         }}
+        selectionMode={SelectionMode.Partial}
+        multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
+        deleteKeyCode={null} // Handled via our robust centralized key listener to prevent clashes
         fitView
         minZoom={0.2}
         maxZoom={2}
@@ -182,12 +273,11 @@ export const WorkflowCanvasInner: React.FC = () => {
           nodeStrokeWidth={3}
           nodeColor={(node) => {
             const cat = (node.data as any)?.category;
-            if (cat === 'trigger') return '#10b981';
-            if (cat === 'browser') return '#0284c7';
-            if (cat === 'actions') return '#6366f1';
+            if (cat === 'flow' || cat === 'trigger' || cat === 'terminal') return '#10b981';
+            if (cat === 'browser' || cat === 'actions') return '#0284c7';
             if (cat === 'data') return '#f59e0b';
-            if (cat === 'control') return '#a855f7';
-            return '#f43f5e';
+            if (cat === 'logic' || cat === 'control') return '#a855f7';
+            return '#6366f1';
           }}
           maskColor={theme === 'dark' ? 'rgba(15, 23, 42, 0.7)' : 'rgba(241, 245, 249, 0.7)'}
           className="!m-4 !border !border-slate-200 dark:!border-slate-800 !bg-white/80 dark:!bg-slate-900/80 !backdrop-blur !rounded-xl"
@@ -197,12 +287,20 @@ export const WorkflowCanvasInner: React.FC = () => {
         {/* Top-Right Canvas Helper Controls */}
         <Panel position="top-right" className="!m-4 flex items-center gap-2">
           <button
+            onClick={handleCenterWorkflow}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shadow-xs transition"
+            title="Center workflow at 100% zoom"
+          >
+            <Crosshair className="w-3.5 h-3.5 text-indigo-500" />
+            <span className="hidden sm:inline">Center</span>
+          </button>
+          <button
             onClick={handleFitView}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shadow-xs transition"
-            title="Fit to Screen (Center view)"
+            title="Fit to Screen (Center & fit all blocks)"
           >
             <Maximize2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Fit Screen</span>
+            <span className="hidden sm:inline">Fit View</span>
           </button>
         </Panel>
       </ReactFlow>
@@ -218,15 +316,15 @@ export const WorkflowCanvasInner: React.FC = () => {
               Your Automation Canvas is Empty
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
-              Start building by adding a Trigger block, or restore the starter demonstration workflow to explore.
+              Drag actions from the block palette or right-click anywhere to add nodes. You can also restore the demo starter workflow.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <button
                 onClick={toggleNodePalette}
-                className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm flex items-center justify-center gap-2 transition"
+                className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs flex items-center justify-center gap-2 transition"
               >
                 <Plus className="w-4 h-4" />
-                Add First Block
+                Open Block Palette
               </button>
               <button
                 onClick={resetToSample}
@@ -236,6 +334,27 @@ export const WorkflowCanvasInner: React.FC = () => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Multi-Selection Counter Indicator */}
+      {selectedNodeIds.length > 1 && (
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-slate-900/90 text-white dark:bg-white/90 dark:text-slate-900 backdrop-blur shadow-lg text-xs font-medium flex items-center gap-2.5">
+          <span>{selectedNodeIds.length} blocks selected</span>
+          <button
+            onClick={copySelectedNodes}
+            className="px-2 py-0.5 rounded bg-slate-700 dark:bg-slate-200 hover:bg-slate-600 text-[11px] transition"
+            title="Copy selected blocks (Ctrl+C)"
+          >
+            Copy
+          </button>
+          <button
+            onClick={deleteSelectedElements}
+            className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[11px] transition"
+            title="Delete selected blocks (Delete)"
+          >
+            Delete
+          </button>
         </div>
       )}
 
@@ -253,14 +372,25 @@ export const WorkflowCanvasInner: React.FC = () => {
               </div>
               <button
                 onClick={() => {
-                  duplicateNode(contextMenu.nodeId!);
+                  copySelectedNodes();
                   setContextMenu({ isOpen: false, x: 0, y: 0 });
                 }}
                 className="w-full text-left px-3 py-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
               >
                 <Copy className="w-3.5 h-3.5 text-slate-400" />
+                <span>Copy Block (Ctrl+C)</span>
+              </button>
+              <button
+                onClick={() => {
+                  duplicateNode(contextMenu.nodeId!);
+                  setContextMenu({ isOpen: false, x: 0, y: 0 });
+                }}
+                className="w-full text-left px-3 py-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+              >
+                <Plus className="w-3.5 h-3.5 text-slate-400" />
                 <span>Duplicate Block</span>
               </button>
+              <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />
               <button
                 onClick={() => {
                   removeNode(contextMenu.nodeId!);
@@ -272,10 +402,26 @@ export const WorkflowCanvasInner: React.FC = () => {
                 <span>Delete Block</span>
               </button>
             </>
+          ) : contextMenu.edgeId ? (
+            <>
+              <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Connection
+              </div>
+              <button
+                onClick={() => {
+                  removeEdge(contextMenu.edgeId!);
+                  setContextMenu({ isOpen: false, x: 0, y: 0 });
+                }}
+                className="w-full text-left px-3 py-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Connection</span>
+              </button>
+            </>
           ) : (
             <>
               <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Canvas Actions
+                Insert Action
               </div>
               <button
                 onClick={() => handleAddAtPosition('new_tab')}
@@ -298,7 +444,21 @@ export const WorkflowCanvasInner: React.FC = () => {
                 <Plus className="w-3.5 h-3.5 text-slate-400" />
                 <span>Add Wait / Delay</span>
               </button>
+              <button
+                onClick={() => handleAddAtPosition('condition')}
+                className="w-full text-left px-3 py-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+              >
+                <Plus className="w-3.5 h-3.5 text-slate-400" />
+                <span>Add Condition</span>
+              </button>
               <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />
+              <button
+                onClick={handlePasteAtPosition}
+                className="w-full text-left px-3 py-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+              >
+                <Copy className="w-3.5 h-3.5 text-slate-400" />
+                <span>Paste (Ctrl+V)</span>
+              </button>
               <button
                 onClick={() => {
                   handleFitView();

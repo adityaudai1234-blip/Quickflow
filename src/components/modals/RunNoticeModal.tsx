@@ -18,7 +18,7 @@ export const RunNoticeModal: React.FC = () => {
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Execution Engine Notice (Phase 1)
+                Execution Engine Notice (Phase 2)
               </h3>
               <p className="text-[11px] text-slate-400">Browser Automation Roadmap</p>
             </div>
@@ -36,28 +36,29 @@ export const RunNoticeModal: React.FC = () => {
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 space-y-2">
             <h4 className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              Phase 1 Deliverables Active:
+              Phase 2 Visual Editor Active:
             </h4>
             <ul className="text-[11px] text-slate-500 dark:text-slate-400 space-y-1 list-disc list-inside">
-              <li>Visual node-based workflow editor with custom styled handles and curved bezier paths</li>
-              <li>10 typed node block types with customizable properties</li>
-              <li>Dual Chrome MV3 &amp; Firefox WebExtension architectural foundation</li>
-              <li>Local persistence, schema versioning, and graph validation</li>
+              <li>Interactive graphical workflow manipulation (drag, drop, connect, select, multi-select, delete)</li>
+              <li>Searchable &amp; draggable Action Palette with 4-category taxonomy (Flow, Browser, Data, Logic)</li>
+              <li>Real-time contextual properties panel with reset-to-defaults and field validation</li>
+              <li>Interactive validation popover with click-to-focus on canvas nodes</li>
+              <li>Full undo / redo history stack and copy / paste capabilities</li>
             </ul>
           </div>
 
           <div className="p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/50 space-y-2">
             <h4 className="font-semibold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
               <Cpu className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              Coming in Phase 2:
+              Browser Automation Engine (Phase 5):
             </h4>
             <p className="text-[11px] text-indigo-950/80 dark:text-indigo-300/80">
-              Live browser execution engine, content script DOM manipulation, Chrome/Firefox background worker runner, step-by-step debugger, and live streaming logs will be unlocked in Phase 2.
+              Live browser execution, DOM element clicking, automated typing, content script injection, background service worker execution, and real-time streaming logs are scheduled for Phase 5.
             </p>
           </div>
 
           <p className="text-[11px] text-slate-500">
-            Per development constraints, fake browser automation and fabricated success logs are strictly avoided.
+            Per development constraints, fake browser automation, simulated successes, and fabricated execution logs are strictly avoided.
           </p>
         </div>
 
@@ -75,7 +76,7 @@ export const RunNoticeModal: React.FC = () => {
           </button>
           <button
             onClick={() => setRunNoticeOpen(false)}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-sm"
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-xs"
           >
             Understood
           </button>

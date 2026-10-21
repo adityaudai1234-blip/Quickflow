@@ -42,49 +42,67 @@ export interface NodeDefinition<TConfig = Record<string, unknown>> {
   summaryFormatter: (config: TConfig) => string;
 }
 
+/**
+ * Normalizes legacy or aliased categories to the 4 primary Phase 2 categories:
+ * Flow, Browser, Data, Logic
+ */
+export function normalizeCategory(category: string): 'flow' | 'browser' | 'data' | 'logic' {
+  switch (category) {
+    case 'flow':
+    case 'trigger':
+    case 'terminal':
+      return 'flow';
+    case 'browser':
+    case 'actions':
+      return 'browser';
+    case 'data':
+      return 'data';
+    case 'logic':
+    case 'control':
+      return 'logic';
+    default:
+      return 'flow';
+  }
+}
+
 export const CATEGORY_METADATA: Record<
-  NodeCategory,
-  { label: string; description: string; color: string }
+  'flow' | 'browser' | 'data' | 'logic',
+  { label: string; description: string; color: string; badge: string }
 > = {
-  trigger: {
-    label: 'Triggers',
-    description: 'Starting points that initiate workflow execution',
+  flow: {
+    label: 'Flow',
+    description: 'Execution control, triggers, delays, and endpoints',
     color: 'emerald',
+    badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300',
   },
   browser: {
-    label: 'Browser & Tabs',
-    description: 'Manage browser tabs and URL navigation',
+    label: 'Browser',
+    description: 'Tabs, navigation, and DOM element interactions',
     color: 'sky',
-  },
-  actions: {
-    label: 'Page Actions',
-    description: 'Interact with DOM elements, forms, and buttons',
-    color: 'indigo',
+    badge: 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300',
   },
   data: {
-    label: 'Data Extraction',
-    description: 'Extract and store information from web pages',
+    label: 'Data',
+    description: 'Information extraction and variable storage',
     color: 'amber',
+    badge: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
   },
-  control: {
-    label: 'Logic & Flow',
+  logic: {
+    label: 'Logic',
     description: 'Conditions, branching, and repeat loops',
     color: 'purple',
-  },
-  terminal: {
-    label: 'Terminal',
-    description: 'Conclude workflow execution and report status',
-    color: 'rose',
+    badge: 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300',
   },
 };
 
 export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
+  // Flow Category
   trigger: {
     type: 'trigger',
     label: 'Trigger',
     shortLabel: 'Start',
-    description: 'Initiates the automated workflow via manual click, schedule, or shortcut.',
-    category: 'trigger',
+    description: 'Initiates workflow execution via manual click, page load, shortcut, or interval.',
+    category: 'flow',
     icon: 'PlayCircle',
     color: {
       bg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
@@ -96,24 +114,95 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     defaultConfig: {
       triggerType: 'manual',
       urlMatchPattern: '',
+      shortcutKey: 'Ctrl+Shift+U',
+      intervalMinutes: 10,
     } as TriggerConfig,
     handles: {
       inputs: [],
       outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
     },
     summaryFormatter: (cfg: TriggerConfig) => {
-      if (cfg.triggerType === 'manual') return 'Manual trigger';
-      if (cfg.triggerType === 'page_load') return `On load: ${cfg.urlMatchPattern || 'Any URL'}`;
-      if (cfg.triggerType === 'interval') return `Every ${cfg.intervalMinutes || 10}m`;
-      return `Key: ${cfg.shortcutKey || 'Ctrl+Shift+U'}`;
+      if (cfg.triggerType === 'page_load') {
+        const pattern = cfg.urlMatchPattern || 'Any URL';
+        return `On load: ${pattern.length > 25 ? pattern.slice(0, 22) + '...' : pattern}`;
+      }
+      if (cfg.triggerType === 'interval') return `Interval: Every ${cfg.intervalMinutes || 10}m`;
+      if (cfg.triggerType === 'shortcut') return `Shortcut: ${cfg.shortcutKey || 'Ctrl+Shift+U'}`;
+      return 'Manual trigger';
     },
   },
 
+  wait: {
+    type: 'wait',
+    label: 'Wait / Delay',
+    shortLabel: 'Wait',
+    description: 'Pauses workflow execution for a fixed duration or until an element is visible.',
+    category: 'flow',
+    icon: 'Clock',
+    color: {
+      bg: 'bg-amber-500/10 dark:bg-amber-500/20',
+      border: 'border-amber-500/30 dark:border-amber-500/40',
+      accent: 'text-amber-600 dark:text-amber-400',
+      text: 'text-amber-950 dark:text-amber-100',
+      badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300',
+    },
+    defaultConfig: {
+      duration: 1000,
+      unit: 'ms',
+      durationMs: 1000,
+      jitterMs: 0,
+      waitType: 'fixed',
+    } as WaitConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: WaitConfig) => {
+      if (cfg.waitType === 'element_visible') {
+        const sel = cfg.selector || 'element';
+        return `Wait for ${sel.length > 20 ? sel.slice(0, 18) + '...' : sel}`;
+      }
+      const ms = cfg.durationMs ?? (cfg.unit === 's' ? (cfg.duration || 1) * 1000 : cfg.duration || 1000);
+      return ms >= 1000 && ms % 1000 === 0 ? `Delay ${ms / 1000} s` : `Delay ${ms} ms`;
+    },
+  },
+
+  end: {
+    type: 'end',
+    label: 'End',
+    shortLabel: 'Finish',
+    description: 'Marks workflow completion, sets status result, and records completion time.',
+    category: 'flow',
+    icon: 'CheckCircle2',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      status: 'success',
+      completionMessage: 'Workflow completed successfully.',
+      completionLabel: 'Finish',
+      closeTab: false,
+    } as EndConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [],
+    },
+    summaryFormatter: (cfg: EndConfig) => {
+      const statusLabel = cfg.status ? cfg.status.charAt(0).toUpperCase() + cfg.status.slice(1) : 'Success';
+      return `Status: ${statusLabel}${cfg.closeTab ? ' (Closes tab)' : ''}`;
+    },
+  },
+
+  // Browser Category
   new_tab: {
     type: 'new_tab',
     label: 'New Tab',
     shortLabel: 'Tab',
-    description: 'Opens a new browser tab with optional URL destination.',
+    description: 'Opens a new browser tab with optional URL destination and focus mode.',
     category: 'browser',
     icon: 'FolderPlus',
     color: {
@@ -125,6 +214,7 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     },
     defaultConfig: {
       url: 'https://example.com',
+      destinationMode: 'foreground',
       active: true,
       inBackground: false,
     } as NewTabConfig,
@@ -133,7 +223,9 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
       outputs: [{ id: 'output', type: 'source', position: 'right' }],
     },
     summaryFormatter: (cfg: NewTabConfig) => {
-      return cfg.url ? `Open ${cfg.url}` : 'Open blank tab';
+      if (!cfg.url) return 'Open blank tab';
+      const clean = cfg.url.replace(/^https?:\/\//, '');
+      return `Tab: ${clean.length > 22 ? clean.slice(0, 20) + '...' : clean}`;
     },
   },
 
@@ -141,7 +233,7 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     type: 'navigate',
     label: 'Navigate to URL',
     shortLabel: 'Navigate',
-    description: 'Redirects the current active browser tab to a specified web address.',
+    description: 'Directs browser tab to a specified web address with load timeout.',
     category: 'browser',
     icon: 'Compass',
     color: {
@@ -153,6 +245,7 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     },
     defaultConfig: {
       url: 'https://example.com/dashboard',
+      targetTab: 'current',
       waitForLoad: true,
       timeoutMs: 15000,
     } as NavigateConfig,
@@ -161,36 +254,9 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
       outputs: [{ id: 'output', type: 'source', position: 'right' }],
     },
     summaryFormatter: (cfg: NavigateConfig) => {
-      return cfg.url || 'No URL specified';
-    },
-  },
-
-  wait: {
-    type: 'wait',
-    label: 'Wait / Delay',
-    shortLabel: 'Wait',
-    description: 'Pauses workflow execution for a duration or until element presence.',
-    category: 'actions',
-    icon: 'Clock',
-    color: {
-      bg: 'bg-amber-500/10 dark:bg-amber-500/20',
-      border: 'border-amber-500/30 dark:border-amber-500/40',
-      accent: 'text-amber-600 dark:text-amber-400',
-      text: 'text-amber-950 dark:text-amber-100',
-      badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300',
-    },
-    defaultConfig: {
-      durationMs: 1000,
-      jitterMs: 0,
-      waitType: 'fixed',
-    } as WaitConfig,
-    handles: {
-      inputs: [{ id: 'input', type: 'target', position: 'left' }],
-      outputs: [{ id: 'output', type: 'source', position: 'right' }],
-    },
-    summaryFormatter: (cfg: WaitConfig) => {
-      if (cfg.waitType === 'element_visible') return `Wait for ${cfg.selector || 'element'}`;
-      return `Delay ${(cfg.durationMs || 1000) / 1000}s`;
+      if (!cfg.url) return 'No URL specified';
+      const clean = cfg.url.replace(/^https?:\/\//, '');
+      return `Goto: ${clean.length > 22 ? clean.slice(0, 20) + '...' : clean}`;
     },
   },
 
@@ -199,7 +265,7 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     label: 'Click Element',
     shortLabel: 'Click',
     description: 'Simulates a user mouse click on an HTML element identified by selector.',
-    category: 'actions',
+    category: 'browser',
     icon: 'MousePointerClick',
     color: {
       bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
@@ -213,6 +279,7 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
       selectorType: 'css',
       clickType: 'single',
       delayBeforeMs: 200,
+      timeoutMs: 5000,
       waitForElement: true,
     } as ClickElementConfig,
     handles: {
@@ -220,7 +287,10 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
       outputs: [{ id: 'output', type: 'source', position: 'right' }],
     },
     summaryFormatter: (cfg: ClickElementConfig) => {
-      return `Click ${cfg.selector || 'element'}`;
+      const type = cfg.selectorType === 'xpath' ? '[xpath]' : '[css]';
+      const sel = cfg.selector || 'element';
+      const truncated = sel.length > 18 ? sel.slice(0, 16) + '...' : sel;
+      return `Click ${type} ${truncated}`;
     },
   },
 
@@ -229,7 +299,7 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     label: 'Type Text',
     shortLabel: 'Type',
     description: 'Types keystrokes into an input field or contenteditable element.',
-    category: 'actions',
+    category: 'browser',
     icon: 'Keyboard',
     color: {
       bg: 'bg-violet-500/10 dark:bg-violet-500/20',
@@ -243,22 +313,25 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
       selectorType: 'css',
       text: 'Automation query',
       clearExisting: true,
-      typingDelayMs: 50,
+      typingDelayMs: 40,
     } as TypeTextConfig,
     handles: {
       inputs: [{ id: 'input', type: 'target', position: 'left' }],
       outputs: [{ id: 'output', type: 'source', position: 'right' }],
     },
     summaryFormatter: (cfg: TypeTextConfig) => {
-      return `Type "${cfg.text || ''}" into ${cfg.selector || 'field'}`;
+      const textPreview = cfg.text ? `"${cfg.text.length > 12 ? cfg.text.slice(0, 10) + '...' : cfg.text}"` : '""';
+      const sel = cfg.selector ? (cfg.selector.length > 12 ? cfg.selector.slice(0, 10) + '..' : cfg.selector) : 'field';
+      return `Type ${textPreview} → ${sel}`;
     },
   },
 
+  // Data Category
   get_text: {
     type: 'get_text',
     label: 'Get Text',
     shortLabel: 'Extract',
-    description: 'Extracts innerText or attributes from a target DOM element into a variable.',
+    description: 'Extracts innerText or attributes from target DOM element into a variable.',
     category: 'data',
     icon: 'FileText',
     color: {
@@ -280,16 +353,18 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
       outputs: [{ id: 'output', type: 'source', position: 'right' }],
     },
     summaryFormatter: (cfg: GetTextConfig) => {
-      return `Save ${cfg.selector || 'text'} → $${cfg.variableName || 'var'}`;
+      const sel = cfg.selector ? (cfg.selector.length > 14 ? cfg.selector.slice(0, 12) + '...' : cfg.selector) : 'text';
+      return `Save ${sel} → $${cfg.variableName || 'var'}`;
     },
   },
 
+  // Logic Category
   condition: {
     type: 'condition',
     label: 'Condition',
     shortLabel: 'If / Else',
     description: 'Evaluates variables or expressions to branch workflow path into True or False.',
-    category: 'control',
+    category: 'logic',
     icon: 'GitFork',
     color: {
       bg: 'bg-purple-500/10 dark:bg-purple-500/20',
@@ -311,7 +386,9 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
       ],
     },
     summaryFormatter: (cfg: ConditionConfig) => {
-      return `If ${cfg.variableName || 'var'} ${cfg.operator || 'exists'} ${cfg.compareValue || ''}`.trim();
+      const varName = cfg.variableName ? `$${cfg.variableName}` : '$var';
+      if (cfg.operator === 'exists') return `If ${varName} exists`;
+      return `If ${varName} ${cfg.operator || '='} "${cfg.compareValue || ''}"`;
     },
   },
 
@@ -320,7 +397,7 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     label: 'Loop',
     shortLabel: 'Repeat',
     description: 'Repeats a sequence of connected workflow blocks across elements or count.',
-    category: 'control',
+    category: 'logic',
     icon: 'Repeat',
     color: {
       bg: 'bg-fuchsia-500/10 dark:bg-fuchsia-500/20',
@@ -332,47 +409,27 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     defaultConfig: {
       loopType: 'count',
       count: 3,
+      elementsSelector: '',
+      whileCondition: '',
       maxIterations: 10,
       itemVariableName: 'loopIndex',
     } as LoopConfig,
     handles: {
       inputs: [{ id: 'input', type: 'target', position: 'left' }],
       outputs: [
-        { id: 'body', type: 'source', position: 'right', label: 'Loop' },
+        { id: 'body', type: 'source', position: 'right', label: 'Body' },
         { id: 'complete', type: 'source', position: 'bottom', label: 'Done' },
       ],
     },
     summaryFormatter: (cfg: LoopConfig) => {
-      if (cfg.loopType === 'elements') return `Loop elements: ${cfg.elementsSelector || 'items'}`;
+      if (cfg.loopType === 'elements') {
+        const sel = cfg.elementsSelector || 'items';
+        return `Loop DOM: ${sel.length > 15 ? sel.slice(0, 13) + '..' : sel}`;
+      }
+      if (cfg.loopType === 'while') {
+        return `While: ${cfg.whileCondition || 'condition'}`;
+      }
       return `Repeat ${cfg.count || 3} times`;
-    },
-  },
-
-  end: {
-    type: 'end',
-    label: 'End',
-    shortLabel: 'Finish',
-    description: 'Marks workflow completion, sets status result, and records completion time.',
-    category: 'terminal',
-    icon: 'CheckCircle2',
-    color: {
-      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
-      border: 'border-rose-500/30 dark:border-rose-500/40',
-      accent: 'text-rose-600 dark:text-rose-400',
-      text: 'text-rose-950 dark:text-rose-100',
-      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
-    },
-    defaultConfig: {
-      status: 'success',
-      completionMessage: 'Workflow completed successfully.',
-      closeTab: false,
-    } as EndConfig,
-    handles: {
-      inputs: [{ id: 'input', type: 'target', position: 'left' }],
-      outputs: [],
-    },
-    summaryFormatter: (cfg: EndConfig) => {
-      return `Status: ${cfg.status || 'success'}`;
     },
   },
 };

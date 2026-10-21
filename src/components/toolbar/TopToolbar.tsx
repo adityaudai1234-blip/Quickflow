@@ -8,24 +8,21 @@ import {
   MoreVertical,
   Check,
   AlertCircle,
-  FileCode,
+  AlertTriangle,
   Download,
-  Upload,
   RefreshCw,
   Plus,
   HelpCircle,
-  Laptop,
-  Globe,
   Sliders,
   ChevronDown,
+  Copy,
 } from 'lucide-react';
 import { useWorkflowStore } from '../../state/workflowStore';
-import { useUIStore, MainTab } from '../../state/uiStore';
-import { BrowserTarget } from '../../core/workflow/schema';
+import { useUIStore } from '../../state/uiStore';
+import { ValidationPopover } from '../canvas/ValidationPopover';
 
 export const TopToolbar: React.FC = () => {
   const {
-    workflow,
     saveStatus,
     saveCurrentWorkflow,
     canUndo,
@@ -34,6 +31,7 @@ export const TopToolbar: React.FC = () => {
     redo,
     validation,
     resetToSample,
+    duplicateCurrentWorkflow,
   } = useWorkflowStore();
 
   const {
@@ -51,6 +49,7 @@ export const TopToolbar: React.FC = () => {
 
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isBrowserDropdownOpen, setIsBrowserDropdownOpen] = useState(false);
+  const [isValidationOpen, setIsValidationOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const browserMenuRef = useRef<HTMLDivElement>(null);
 
@@ -81,7 +80,7 @@ export const TopToolbar: React.FC = () => {
                 QuickFlow
               </span>
               <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50">
-                Phase 1
+                Phase 2
               </span>
             </div>
           </div>
@@ -188,22 +187,35 @@ export const TopToolbar: React.FC = () => {
           )}
         </div>
 
-        {/* Workflow Integrity / Status badge */}
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60">
+        {/* Workflow Integrity / Status badge (Interactive Popover Toggle) */}
+        <button
+          onClick={() => setIsValidationOpen(!isValidationOpen)}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition ${
+            validation.isValid
+              ? 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/60 hover:bg-slate-100'
+              : validation.errors.length > 0
+              ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
+              : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300'
+          }`}
+          title="Click to view detailed graph validation report"
+        >
           {validation.isValid ? (
             <>
               <Check className="w-3.5 h-3.5 text-emerald-500" />
               <span className="text-slate-600 dark:text-slate-400">Ready</span>
             </>
+          ) : validation.errors.length > 0 ? (
+            <>
+              <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
+              <span className="font-semibold">{validation.errors.length} {validation.errors.length === 1 ? 'Error' : 'Errors'}</span>
+            </>
           ) : (
             <>
-              <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
-              <span className="text-amber-600 dark:text-amber-400 font-medium">
-                {validation.errors.length} {validation.errors.length === 1 ? 'error' : 'errors'}
-              </span>
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+              <span className="font-semibold">{validation.warnings.length} {validation.warnings.length === 1 ? 'Warning' : 'Warnings'}</span>
             </>
           )}
-        </div>
+        </button>
       </div>
 
       {/* Right: Actions, Undo/Redo, Run, Save, More */}
@@ -231,7 +243,7 @@ export const TopToolbar: React.FC = () => {
             onClick={undo}
             disabled={!canUndo}
             className="p-1.5 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition"
-            title="Undo (Ctrl+Z)"
+            title="Undo (Ctrl+Z / Cmd+Z)"
             aria-label="Undo action"
           >
             <Undo2 className="w-4 h-4" />
@@ -240,7 +252,7 @@ export const TopToolbar: React.FC = () => {
             onClick={redo}
             disabled={!canRedo}
             className="p-1.5 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition"
-            title="Redo (Ctrl+Shift+Z)"
+            title="Redo (Ctrl+Shift+Z / Cmd+Shift+Z)"
             aria-label="Redo action"
           >
             <Redo2 className="w-4 h-4" />
@@ -249,11 +261,11 @@ export const TopToolbar: React.FC = () => {
 
         <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
 
-        {/* Run Button - strictly informative Phase 1 implementation */}
+        {/* Run Button - strictly informative Phase 2 notice */}
         <button
           onClick={() => setRunNoticeOpen(true)}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs shadow-emerald-600/20 transition active:scale-95"
-          title="Run Workflow"
+          title="Run Workflow (Execution engine scheduled for Phase 5)"
           aria-label="Run Workflow"
         >
           <Play className="w-3.5 h-3.5 fill-white" />
@@ -270,7 +282,7 @@ export const TopToolbar: React.FC = () => {
               ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-600 border-indigo-200 animate-pulse'
               : 'bg-indigo-600 hover:bg-indigo-500 text-white border-transparent shadow-xs shadow-indigo-600/20'
           }`}
-          title="Save Workflow"
+          title="Save Workflow (Ctrl+S / Cmd+S)"
           aria-label="Save Workflow"
         >
           <Save className="w-3.5 h-3.5" />
@@ -292,6 +304,17 @@ export const TopToolbar: React.FC = () => {
 
           {isMoreMenuOpen && (
             <div className="absolute right-0 top-full mt-1.5 w-52 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 py-1.5 z-50">
+              <button
+                onClick={async () => {
+                  await duplicateCurrentWorkflow();
+                  setIsMoreMenuOpen(false);
+                }}
+                className="w-full text-left px-3 py-2 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+              >
+                <Copy className="w-4 h-4 text-slate-400" />
+                <span>Duplicate Workflow</span>
+              </button>
+
               <button
                 onClick={() => {
                   setExportImportModalOpen(true);
@@ -324,7 +347,7 @@ export const TopToolbar: React.FC = () => {
                 className="w-full text-left px-3 py-2 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
               >
                 <Sliders className="w-4 h-4 text-slate-400" />
-                <span>Settings & Preferences</span>
+                <span>Settings &amp; Preferences</span>
               </button>
 
               <button
@@ -335,12 +358,18 @@ export const TopToolbar: React.FC = () => {
                 className="w-full text-left px-3 py-2 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
               >
                 <HelpCircle className="w-4 h-4 text-slate-400" />
-                <span>Help & Documentation</span>
+                <span>Help &amp; Shortcuts</span>
               </button>
             </div>
           )}
         </div>
       </div>
+
+      {/* Interactive Validation Popover */}
+      <ValidationPopover
+        isOpen={isValidationOpen}
+        onClose={() => setIsValidationOpen(false)}
+      />
     </header>
   );
 };

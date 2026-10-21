@@ -1,17 +1,22 @@
 /**
  * QuickFlow - Workflow Data Model & Schema Definitions
- * Versioned schema for node-based automation workflows
+ * Versioned schema for node-based automation workflows (Phase 1 & Phase 2)
  */
 
 export const SCHEMA_VERSION = '1.0.0';
 
 export type BrowserTarget = 'chrome' | 'firefox' | 'universal';
 
+/**
+ * Phase 2 4-category taxonomy with backward compatibility aliases
+ */
 export type NodeCategory =
-  | 'trigger'
+  | 'flow'
   | 'browser'
-  | 'actions'
   | 'data'
+  | 'logic'
+  | 'trigger'
+  | 'actions'
   | 'control'
   | 'terminal';
 
@@ -40,21 +45,26 @@ export interface TriggerConfig {
   shortcutKey?: string;
   intervalMinutes?: number;
   urlMatchPattern?: string;
+  description?: string;
 }
 
 export interface NewTabConfig {
   url: string;
+  destinationMode?: 'foreground' | 'background';
   active: boolean;
   inBackground: boolean;
 }
 
 export interface NavigateConfig {
   url: string;
+  targetTab?: 'current' | 'new';
   waitForLoad: boolean;
   timeoutMs: number;
 }
 
 export interface WaitConfig {
+  duration: number;
+  unit: 'ms' | 's';
   durationMs: number;
   jitterMs?: number;
   waitType: 'fixed' | 'random' | 'element_visible';
@@ -66,6 +76,7 @@ export interface ClickElementConfig {
   selectorType: 'css' | 'xpath';
   clickType: 'single' | 'double' | 'right';
   delayBeforeMs: number;
+  timeoutMs?: number;
   waitForElement: boolean;
 }
 
@@ -86,15 +97,16 @@ export interface GetTextConfig {
 }
 
 export interface ConditionConfig {
-  variableName: string;
+  variableName: string; // Left operand
   operator: 'equals' | 'not_equals' | 'contains' | 'not_contains' | 'greater_than' | 'less_than' | 'exists';
-  compareValue: string;
+  compareValue: string; // Right operand
 }
 
 export interface LoopConfig {
   loopType: 'count' | 'elements' | 'while';
   count?: number;
   elementsSelector?: string;
+  whileCondition?: string;
   maxIterations: number;
   itemVariableName?: string;
 }
@@ -102,6 +114,7 @@ export interface LoopConfig {
 export interface EndConfig {
   status: 'success' | 'warning' | 'error';
   completionMessage: string;
+  completionLabel?: string;
   closeTab: boolean;
 }
 
@@ -144,6 +157,11 @@ export interface WorkflowEdge {
   targetHandle?: string | null;
   label?: string;
   animated?: boolean;
+  type?: string;
+  selected?: boolean;
+  data?: {
+    edgeType?: 'normal' | 'condition_true' | 'condition_false' | 'loop_body' | 'loop_complete';
+  };
 }
 
 export interface WorkflowMetadata {
@@ -165,6 +183,8 @@ export interface Workflow {
   edges: WorkflowEdge[];
 }
 
+export type ValidationSeverity = 'error' | 'warning' | 'info';
+
 export interface WorkflowValidationError {
   code:
     | 'MISSING_WORKFLOW_NAME'
@@ -172,19 +192,27 @@ export interface WorkflowValidationError {
     | 'DUPLICATE_NODE_ID'
     | 'INVALID_EDGE_SOURCE'
     | 'INVALID_EDGE_TARGET'
+    | 'SELF_CONNECTION'
+    | 'DUPLICATE_EDGE'
     | 'UNSUPPORTED_NODE_TYPE'
     | 'NO_TRIGGER_NODE'
     | 'MULTIPLE_TRIGGER_NODES'
     | 'DISCONNECTED_NODE'
-    | 'INVALID_NODE_CONFIG';
+    | 'INVALID_NODE_CONFIG'
+    | 'MISSING_REQUIRED_FIELD'
+    | 'OUT_OF_RANGE_VALUE'
+    | 'INVALID_URL_FORMAT'
+    | 'UNCONNECTED_CONDITION_BRANCH';
   message: string;
   nodeId?: string;
   edgeId?: string;
-  severity: 'error' | 'warning';
+  field?: string;
+  severity: ValidationSeverity;
 }
 
 export interface WorkflowValidationResult {
   isValid: boolean;
   errors: WorkflowValidationError[];
   warnings: WorkflowValidationError[];
+  info: WorkflowValidationError[];
 }

@@ -50,28 +50,106 @@ describe('Workflow Validation', () => {
     expect(result.errors.some((e) => e.code === 'INVALID_EDGE_TARGET')).toBe(true);
   });
 
-  it('fails if node has an unsupported type', () => {
-    const invalidTypeWf: Workflow = {
+  it('detects and rejects self-connections', () => {
+    const selfEdgeWf: Workflow = {
+      ...SAMPLE_WORKFLOW,
+      edges: [
+        ...SAMPLE_WORKFLOW.edges,
+        {
+          id: 'edge_self',
+          source: 'node-trigger-1',
+          target: 'node-trigger-1',
+        },
+      ],
+    };
+    const result = validateWorkflow(selfEdgeWf);
+    expect(result.isValid).toBe(false);
+    expect(result.errors.some((e) => e.code === 'SELF_CONNECTION')).toBe(true);
+  });
+
+  it('detects duplicate edges between identical node handles', () => {
+    const duplicateEdgeWf: Workflow = {
+      ...SAMPLE_WORKFLOW,
+      edges: [
+        SAMPLE_WORKFLOW.edges[0],
+        { ...SAMPLE_WORKFLOW.edges[0], id: 'edge-duplicate-id' },
+      ],
+    };
+    const result = validateWorkflow(duplicateEdgeWf);
+    expect(result.isValid).toBe(false);
+    expect(result.errors.some((e) => e.code === 'DUPLICATE_EDGE')).toBe(true);
+  });
+
+  it('fails when required fields are missing on action nodes', () => {
+    const missingFieldsWf: Workflow = {
       ...SAMPLE_WORKFLOW,
       nodes: [
         {
-          id: 'node-unknown',
+          id: 'node-click-empty',
           type: 'quickflowNode',
           position: { x: 0, y: 0 },
           data: {
-            label: 'Mystery',
+            label: 'Click',
             description: '',
-            nodeType: 'unsupported_type_xyz' as any,
-            category: 'actions',
-            config: {},
+            nodeType: 'click_element',
+            category: 'browser',
+            config: { selector: '' },
+          },
+        },
+        {
+          id: 'node-nav-empty',
+          type: 'quickflowNode',
+          position: { x: 200, y: 0 },
+          data: {
+            label: 'Navigate',
+            description: '',
+            nodeType: 'navigate',
+            category: 'browser',
+            config: { url: '' },
           },
         },
       ],
       edges: [],
     };
-    const result = validateWorkflow(invalidTypeWf);
+    const result = validateWorkflow(missingFieldsWf);
     expect(result.isValid).toBe(false);
-    expect(result.errors.some((e) => e.code === 'UNSUPPORTED_NODE_TYPE')).toBe(true);
+    expect(result.errors.filter((e) => e.code === 'MISSING_REQUIRED_FIELD')).toHaveLength(2);
+  });
+
+  it('detects out-of-range numeric values (negative delay or repeat count 0)', () => {
+    const outOfRangeWf: Workflow = {
+      ...SAMPLE_WORKFLOW,
+      nodes: [
+        {
+          id: 'node-wait-negative',
+          type: 'quickflowNode',
+          position: { x: 0, y: 0 },
+          data: {
+            label: 'Wait',
+            description: '',
+            nodeType: 'wait',
+            category: 'flow',
+            config: { duration: -500, durationMs: -500, unit: 'ms' },
+          },
+        },
+        {
+          id: 'node-loop-zero',
+          type: 'quickflowNode',
+          position: { x: 200, y: 0 },
+          data: {
+            label: 'Loop',
+            description: '',
+            nodeType: 'loop',
+            category: 'logic',
+            config: { loopType: 'count', count: 0, maxIterations: 10 },
+          },
+        },
+      ],
+      edges: [],
+    };
+    const result = validateWorkflow(outOfRangeWf);
+    expect(result.isValid).toBe(false);
+    expect(result.errors.filter((e) => e.code === 'OUT_OF_RANGE_VALUE')).toHaveLength(2);
   });
 
   it('warns if there is no trigger node', () => {
@@ -82,5 +160,33 @@ describe('Workflow Validation', () => {
     };
     const result = validateWorkflow(noTriggerWf);
     expect(result.warnings.some((w) => w.code === 'NO_TRIGGER_NODE')).toBe(true);
+  });
+
+  it('warns when a condition node has no outgoing true or false branches', () => {
+    const conditionWf: Workflow = {
+      id: 'wf-cond',
+      name: 'Condition Workflow',
+      description: '',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      metadata: { schemaVersion: '1.0.0', targetBrowser: 'universal' },
+      nodes: [
+        {
+          id: 'cond-1',
+          type: 'quickflowNode',
+          position: { x: 0, y: 0 },
+          data: {
+            label: 'Condition',
+            description: '',
+            nodeType: 'condition',
+            category: 'logic',
+            config: { variableName: 'flag', operator: 'exists' },
+          },
+        },
+      ],
+      edges: [],
+    };
+    const result = validateWorkflow(conditionWf);
+    expect(result.warnings.some((w) => w.code === 'UNCONNECTED_CONDITION_BRANCH')).toBe(true);
   });
 });

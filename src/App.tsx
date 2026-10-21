@@ -37,8 +37,13 @@ export default function App() {
     canUndo,
     canRedo,
     selectedNodeId,
-    removeNode,
+    selectedNodeIds,
+    selectedEdgeId,
+    deleteSelectedElements,
+    copySelectedNodes,
+    pasteNodes,
     selectNode,
+    selectEdge,
   } = useWorkflowStore();
 
   // Initialize workflow from storage on first mount
@@ -86,7 +91,7 @@ export default function App() {
         return;
       }
 
-      // Ctrl/Cmd + Z: Undo / Redo
+      // Ctrl/Cmd + Z / Ctrl/Cmd + Shift + Z: Undo / Redo
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         if (isInput) return;
         e.preventDefault();
@@ -98,22 +103,57 @@ export default function App() {
         return;
       }
 
-      // Delete or Backspace to delete selected block (when not typing in an input)
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !isInput && selectedNodeId) {
+      // Ctrl/Cmd + C: Copy selected nodes
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+        if (isInput) return;
+        if (selectedNodeIds.length > 0 || selectedNodeId) {
+          e.preventDefault();
+          copySelectedNodes();
+          return;
+        }
+      }
+
+      // Ctrl/Cmd + V: Paste copied nodes
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+        if (isInput) return;
         e.preventDefault();
-        removeNode(selectedNodeId);
+        pasteNodes();
         return;
       }
 
-      // Escape: Deselect block
+      // Delete or Backspace to delete selected block(s) or connection
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !isInput) {
+        if (selectedNodeIds.length > 0 || selectedNodeId || selectedEdgeId) {
+          e.preventDefault();
+          deleteSelectedElements();
+          return;
+        }
+      }
+
+      // Escape: Deselect all blocks & connections
       if (e.key === 'Escape') {
         selectNode(null);
+        selectEdge(null);
       }
     }
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [saveCurrentWorkflow, canUndo, canRedo, undo, redo, selectedNodeId, removeNode, selectNode]);
+  }, [
+    saveCurrentWorkflow,
+    canUndo,
+    canRedo,
+    undo,
+    redo,
+    selectedNodeId,
+    selectedNodeIds,
+    selectedEdgeId,
+    deleteSelectedElements,
+    copySelectedNodes,
+    pasteNodes,
+    selectNode,
+    selectEdge,
+  ]);
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 select-none">

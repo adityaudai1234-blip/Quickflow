@@ -61,4 +61,20 @@ describe('Node Registry', () => {
       expect(summary.length).toBeGreaterThan(0);
     });
   });
+
+  it('organizes nodes into the 4 primary Phase 2 categories', () => {
+    expect(getNodeDefinition('trigger').category).toBe('flow');
+    expect(getNodeDefinition('wait').category).toBe('flow');
+    expect(getNodeDefinition('end').category).toBe('flow');
+
+    expect(getNodeDefinition('new_tab').category).toBe('browser');
+    expect(getNodeDefinition('navigate').category).toBe('browser');
+    expect(getNodeDefinition('click_element').category).toBe('browser');
+    expect(getNodeDefinition('type_text').category).toBe('browser');
+
+    expect(getNodeDefinition('get_text').category).toBe('data');
+
+    expect(getNodeDefinition('condition').category).toBe('logic');
+    expect(getNodeDefinition('loop').category).toBe('logic');
+  });
 });
