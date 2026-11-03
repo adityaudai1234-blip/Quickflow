@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { BrowserTarget } from '../core/workflow/schema';
+import { BrowserTarget, Workflow } from '../core/workflow/schema';
 
 export type MainTab = 'editor' | 'logs' | 'running';
 export type NavItem = 'canvas' | 'workflows' | 'templates' | 'history' | 'settings' | 'help';
@@ -13,6 +13,7 @@ export interface UIState {
   isNodePaletteOpen: boolean;
   theme: ThemeMode;
   browserTarget: BrowserTarget;
+  autoSave: boolean;
 
   // Modals & Dialogs
   isRunNoticeOpen: boolean;
@@ -21,6 +22,17 @@ export interface UIState {
   isSettingsModalOpen: boolean;
   isHelpModalOpen: boolean;
   isExportImportModalOpen: boolean;
+
+  // Phase 3 Workflow Management Modals
+  isCreateWorkflowModalOpen: boolean;
+  isConfirmDeleteModalOpen: boolean;
+  confirmDeleteTarget: { id: string; name: string } | null;
+  isRenameModalOpen: boolean;
+  renameTarget: { id: string; name: string } | null;
+  isMoveFolderModalOpen: boolean;
+  moveFolderTarget: { id: string; name: string; currentFolderId?: string | null } | null;
+  isUnsavedChangesModalOpen: boolean;
+  unsavedPendingWorkflow: Workflow | null;
 
   // Actions
   setActiveTab: (tab: MainTab) => void;
@@ -34,6 +46,7 @@ export interface UIState {
   toggleTheme: () => void;
   setTheme: (theme: ThemeMode) => void;
   setBrowserTarget: (target: BrowserTarget) => void;
+  setAutoSave: (enabled: boolean) => void;
 
   // Modal actions
   setRunNoticeOpen: (open: boolean) => void;
@@ -42,10 +55,20 @@ export interface UIState {
   setSettingsModalOpen: (open: boolean) => void;
   setHelpModalOpen: (open: boolean) => void;
   setExportImportModalOpen: (open: boolean) => void;
+
+  // Phase 3 Modal triggers
+  setCreateWorkflowModalOpen: (open: boolean) => void;
+  setConfirmDeleteModalOpen: (open: boolean, target?: { id: string; name: string } | null) => void;
+  setRenameModalOpen: (open: boolean, target?: { id: string; name: string } | null) => void;
+  setMoveFolderModalOpen: (
+    open: boolean,
+    target?: { id: string; name: string; currentFolderId?: string | null } | null
+  ) => void;
+  setUnsavedChangesModalOpen: (open: boolean, pendingWorkflow?: Workflow | null) => void;
 }
 
 export const useUIStore = create<UIState>((set) => {
-  // Initialize theme from system preference or stored setting
+  // Initialize theme from system preference
   const initialTheme: ThemeMode =
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
       ? 'dark'
@@ -59,6 +82,7 @@ export const useUIStore = create<UIState>((set) => {
     isNodePaletteOpen: false,
     theme: initialTheme,
     browserTarget: 'chrome',
+    autoSave: true,
 
     isRunNoticeOpen: false,
     isWorkflowsModalOpen: false,
@@ -66,6 +90,16 @@ export const useUIStore = create<UIState>((set) => {
     isSettingsModalOpen: false,
     isHelpModalOpen: false,
     isExportImportModalOpen: false,
+
+    isCreateWorkflowModalOpen: false,
+    isConfirmDeleteModalOpen: false,
+    confirmDeleteTarget: null,
+    isRenameModalOpen: false,
+    renameTarget: null,
+    isMoveFolderModalOpen: false,
+    moveFolderTarget: null,
+    isUnsavedChangesModalOpen: false,
+    unsavedPendingWorkflow: null,
 
     setActiveTab: (tab) => set({ activeTab: tab }),
     setActiveNav: (nav) => set({ activeNav: nav }),
@@ -101,6 +135,7 @@ export const useUIStore = create<UIState>((set) => {
     },
 
     setBrowserTarget: (target) => set({ browserTarget: target }),
+    setAutoSave: (enabled) => set({ autoSave: enabled }),
 
     setRunNoticeOpen: (open) => set({ isRunNoticeOpen: open }),
     setWorkflowsModalOpen: (open) => set({ isWorkflowsModalOpen: open }),
@@ -108,5 +143,15 @@ export const useUIStore = create<UIState>((set) => {
     setSettingsModalOpen: (open) => set({ isSettingsModalOpen: open }),
     setHelpModalOpen: (open) => set({ isHelpModalOpen: open }),
     setExportImportModalOpen: (open) => set({ isExportImportModalOpen: open }),
+
+    setCreateWorkflowModalOpen: (open) => set({ isCreateWorkflowModalOpen: open }),
+    setConfirmDeleteModalOpen: (open, target = null) =>
+      set({ isConfirmDeleteModalOpen: open, confirmDeleteTarget: target }),
+    setRenameModalOpen: (open, target = null) =>
+      set({ isRenameModalOpen: open, renameTarget: target }),
+    setMoveFolderModalOpen: (open, target = null) =>
+      set({ isMoveFolderModalOpen: open, moveFolderTarget: target }),
+    setUnsavedChangesModalOpen: (open, pendingWorkflow = null) =>
+      set({ isUnsavedChangesModalOpen: open, unsavedPendingWorkflow: pendingWorkflow }),
   };
 });

@@ -207,6 +207,21 @@ export const WorkflowsModal: React.FC = () => {
             );
           })}
         </div>
+
+        {/* Footer */}
+        <div className="p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex items-center justify-between text-xs">
+          <span className="text-[11px] text-slate-400">{workflows.length} workflows saved</span>
+          <button
+            onClick={() => {
+              setWorkflowsModalOpen(false);
+              useUIStore.getState().setActiveNav('workflows');
+            }}
+            className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline flex items-center gap-1"
+          >
+            <span>Open Workflows Dashboard</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
     </div>
   );

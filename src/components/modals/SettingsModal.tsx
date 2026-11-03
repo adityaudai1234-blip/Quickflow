@@ -12,6 +12,8 @@ export const SettingsModal: React.FC = () => {
     setBrowserTarget,
     theme,
     setTheme,
+    autoSave,
+    setAutoSave,
   } = useUIStore();
 
   if (!isSettingsModalOpen) return null;
@@ -85,6 +87,29 @@ export const SettingsModal: React.FC = () => {
                 </p>
               </button>
             </div>
+          </div>
+
+          {/* Auto-Save Workflows */}
+          <div className="flex items-center justify-between p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
+            <div>
+              <span className="font-semibold block text-slate-900 dark:text-white">
+                Auto-Save Workflows
+              </span>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Automatically persist edits to storage 2 seconds after canvas interaction
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAutoSave(!autoSave)}
+              className={`w-11 h-6 flex items-center rounded-full p-1 transition ${
+                autoSave
+                  ? 'bg-indigo-600 justify-end'
+                  : 'bg-slate-300 dark:bg-slate-700 justify-start'
+              }`}
+            >
+              <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+            </button>
           </div>
 
           {/* Theme Mode */}

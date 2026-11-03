@@ -23,7 +23,7 @@ export const BottomStatusBar: React.FC = () => {
     zoomLevel,
   } = useWorkflowStore();
 
-  const { browserTarget } = useUIStore();
+  const { browserTarget, autoSave, setAutoSave } = useUIStore();
 
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(workflow.name);
@@ -131,6 +131,24 @@ export const BottomStatusBar: React.FC = () => {
               : 'Unsaved changes'}
           </span>
         </div>
+
+        <div className="h-3 w-px bg-slate-200 dark:bg-slate-800" />
+
+        {/* Auto-save toggle */}
+        <button
+          onClick={() => setAutoSave(!autoSave)}
+          className={`flex items-center gap-1 px-1.5 py-0.5 rounded transition ${
+            autoSave
+              ? 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
+              : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+          title="Toggle Auto-save (commits changes 2s after inactivity)"
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${autoSave ? 'bg-indigo-500 animate-pulse' : 'bg-slate-400'}`}
+          />
+          <span>Auto-save {autoSave ? 'ON' : 'OFF'}</span>
+        </button>
 
         <div className="h-3 w-px bg-slate-200 dark:bg-slate-800" />
 

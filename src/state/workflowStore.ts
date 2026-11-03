@@ -22,6 +22,7 @@ import { SAMPLE_WORKFLOW } from '../core/workflow/sampleWorkflow';
 import { getNodeDefinition } from '../core/workflow/nodeRegistry';
 import { validateWorkflow } from '../core/workflow/validation';
 import { workflowStorage } from '../core/storage/adapter';
+import { notify } from './toastStore';
 
 export type SaveStatus = 'saved' | 'saving' | 'unsaved_changes';
 
@@ -54,6 +55,14 @@ export interface WorkflowState {
   loadWorkflow: (workflow: Workflow) => void;
   setWorkflowName: (name: string) => void;
   setWorkflowDescription: (desc: string) => void;
+  setWorkflowFolder: (folderId: string | null) => Promise<void>;
+  setWorkflowTags: (tags: string[]) => void;
+  createNewWorkflow: (
+    name: string,
+    description?: string,
+    templateType?: string,
+    folderId?: string | null
+  ) => Promise<Workflow>;
 
   // React Flow handlers
   onNodesChange: (changes: NodeChange[]) => void;
@@ -93,7 +102,7 @@ export interface WorkflowState {
   setZoomLevel: (zoom: number) => void;
 
   // Persistence
-  saveCurrentWorkflow: () => Promise<void>;
+  saveCurrentWorkflow: (silent?: boolean) => Promise<void>;
   resetToSample: () => void;
   clearCanvas: () => void;
 }
@@ -102,6 +111,173 @@ function createHistorySnapshot(nodes: WorkflowNode[], edges: WorkflowEdge[]): Hi
   return {
     nodes: JSON.parse(JSON.stringify(nodes)),
     edges: JSON.parse(JSON.stringify(edges)),
+  };
+}
+
+export function createStarterWorkflow(
+  name: string,
+  description = '',
+  templateType = 'standard',
+  folderId: string | null = null
+): Workflow {
+  const timestamp = Date.now();
+  const id = `wf_${timestamp}_${Math.random().toString(36).substring(2, 6)}`;
+
+  let nodes: WorkflowNode[] = [];
+  let edges: WorkflowEdge[] = [];
+
+  const triggerNode: WorkflowNode = {
+    id: `node_trig_${timestamp}`,
+    type: 'quickflowNode',
+    position: { x: 120, y: 200 },
+    data: {
+      label: 'Manual Trigger',
+      description: 'Start workflow manually via extension button',
+      nodeType: 'trigger',
+      category: 'trigger',
+      config: { triggerType: 'manual' },
+    },
+  };
+
+  if (templateType === 'blank') {
+    nodes = [triggerNode];
+  } else if (templateType === 'scraper') {
+    const navNode: WorkflowNode = {
+      id: `node_nav_${timestamp}`,
+      type: 'quickflowNode',
+      position: { x: 420, y: 200 },
+      data: {
+        label: 'Navigate to Site',
+        description: 'Navigate to source data page',
+        nodeType: 'navigate',
+        category: 'browser',
+        config: { url: 'https://example.com', waitForLoad: true, timeoutMs: 15000 },
+      },
+    };
+    const waitNode: WorkflowNode = {
+      id: `node_wait_${timestamp}`,
+      type: 'quickflowNode',
+      position: { x: 720, y: 200 },
+      data: {
+        label: 'Wait for Content',
+        description: 'Wait 1500ms for DOM content',
+        nodeType: 'wait',
+        category: 'actions',
+        config: { durationMs: 1500, waitType: 'fixed' },
+      },
+    };
+    const getTextNode: WorkflowNode = {
+      id: `node_text_${timestamp}`,
+      type: 'quickflowNode',
+      position: { x: 1020, y: 200 },
+      data: {
+        label: 'Scrape Heading Text',
+        description: 'Extract text from CSS selector h1',
+        nodeType: 'get_text',
+        category: 'data',
+        config: { selector: 'h1', variableName: 'page_title', trim: true },
+      },
+    };
+    const endNode: WorkflowNode = {
+      id: `node_end_${timestamp}`,
+      type: 'quickflowNode',
+      position: { x: 1320, y: 200 },
+      data: {
+        label: 'Finish',
+        description: 'Workflow execution complete',
+        nodeType: 'end',
+        category: 'terminal',
+        config: { status: 'success', completionMessage: 'Scraping complete.' },
+      },
+    };
+    nodes = [triggerNode, navNode, waitNode, getTextNode, endNode];
+    edges = [
+      { id: `e1_${timestamp}`, source: triggerNode.id, target: navNode.id, sourceHandle: 'output', targetHandle: 'input' },
+      { id: `e2_${timestamp}`, source: navNode.id, target: waitNode.id, sourceHandle: 'output', targetHandle: 'input' },
+      { id: `e3_${timestamp}`, source: waitNode.id, target: getTextNode.id, sourceHandle: 'output', targetHandle: 'input' },
+      { id: `e4_${timestamp}`, source: getTextNode.id, target: endNode.id, sourceHandle: 'output', targetHandle: 'input' },
+    ];
+  } else if (templateType === 'form') {
+    const navNode: WorkflowNode = {
+      id: `node_nav_${timestamp}`,
+      type: 'quickflowNode',
+      position: { x: 420, y: 200 },
+      data: {
+        label: 'Navigate to Form',
+        description: 'Open login or input form',
+        nodeType: 'navigate',
+        category: 'browser',
+        config: { url: 'https://example.com/login', waitForLoad: true, timeoutMs: 15000 },
+      },
+    };
+    const typeNode: WorkflowNode = {
+      id: `node_type_${timestamp}`,
+      type: 'quickflowNode',
+      position: { x: 720, y: 200 },
+      data: {
+        label: 'Fill Form Field',
+        description: 'Type input into form selector',
+        nodeType: 'type_text',
+        category: 'actions',
+        config: { selector: 'input[name="search"]', text: 'QuickFlow test', clearFirst: true },
+      },
+    };
+    const clickNode: WorkflowNode = {
+      id: `node_click_${timestamp}`,
+      type: 'quickflowNode',
+      position: { x: 1020, y: 200 },
+      data: {
+        label: 'Click Submit Button',
+        description: 'Submit form action',
+        nodeType: 'click_element',
+        category: 'actions',
+        config: { selector: 'button[type="submit"]', clickType: 'single', waitForNavigation: true },
+      },
+    };
+    nodes = [triggerNode, navNode, typeNode, clickNode];
+    edges = [
+      { id: `e1_${timestamp}`, source: triggerNode.id, target: navNode.id, sourceHandle: 'output', targetHandle: 'input' },
+      { id: `e2_${timestamp}`, source: navNode.id, target: typeNode.id, sourceHandle: 'output', targetHandle: 'input' },
+      { id: `e3_${timestamp}`, source: typeNode.id, target: clickNode.id, sourceHandle: 'output', targetHandle: 'input' },
+    ];
+  } else {
+    // Standard template
+    const newTabNode: WorkflowNode = {
+      id: `node_tab_${timestamp}`,
+      type: 'quickflowNode',
+      position: { x: 440, y: 200 },
+      data: {
+        label: 'Open Browser Tab',
+        description: 'Open clean automation tab',
+        nodeType: 'new_tab',
+        category: 'browser',
+        config: { url: 'https://example.com', active: true, inBackground: false },
+      },
+    };
+    nodes = [triggerNode, newTabNode];
+    edges = [
+      { id: `e1_${timestamp}`, source: triggerNode.id, target: newTabNode.id, sourceHandle: 'output', targetHandle: 'input' },
+    ];
+  }
+
+  return {
+    id,
+    name: name.trim() || 'Untitled Workflow',
+    description: description.trim() || 'Custom browser automation workflow',
+    schemaVersion: SCHEMA_VERSION,
+    folderId,
+    tags: [],
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    metadata: {
+      schemaVersion: SCHEMA_VERSION,
+      targetBrowser: 'universal',
+      author: 'QuickFlow User',
+      tags: [],
+    },
+    nodes,
+    edges,
+    viewport: { x: 0, y: 0, zoom: 1 },
   };
 }
 
@@ -799,23 +975,47 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => {
       });
     },
 
+    setWorkflowFolder: async (folderId: string | null) => {
+      const { workflow } = get();
+      const updated = { ...workflow, folderId, updatedAt: Date.now() };
+      set({ workflow: updated, saveStatus: 'unsaved_changes' });
+      await workflowStorage.saveWorkflow(updated);
+      set({ saveStatus: 'saved', lastSavedAt: Date.now() });
+      notify.success('Folder Updated', 'Workflow folder location updated.');
+    },
+
+    setWorkflowTags: (tags: string[]) => {
+      const { workflow } = get();
+      const updated = { ...workflow, tags, updatedAt: Date.now() };
+      set({ workflow: updated, saveStatus: 'unsaved_changes' });
+    },
+
+    createNewWorkflow: async (
+      name: string,
+      description = '',
+      templateType = 'standard',
+      folderId: string | null = null
+    ) => {
+      const newWf = createStarterWorkflow(name, description, templateType, folderId);
+      await workflowStorage.saveWorkflow(newWf);
+      await workflowStorage.setActiveWorkflowId(newWf.id);
+      get().loadWorkflow(newWf);
+      notify.success('Workflow Created', `"${newWf.name}" is now open on the canvas.`);
+      return newWf;
+    },
+
     duplicateCurrentWorkflow: async () => {
       const { workflow } = get();
-      const clonedWorkflow: Workflow = {
-        ...JSON.parse(JSON.stringify(workflow)),
-        id: `wf_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-        name: `${workflow.name} (Copy)`,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-        metadata: {
-          ...workflow.metadata,
-          schemaVersion: SCHEMA_VERSION,
-        },
-      };
-
-      await workflowStorage.saveWorkflow(clonedWorkflow);
-      get().loadWorkflow(clonedWorkflow);
-      return clonedWorkflow;
+      try {
+        const cloned = await workflowStorage.duplicateWorkflow(workflow.id);
+        get().loadWorkflow(cloned);
+        await workflowStorage.setActiveWorkflowId(cloned.id);
+        notify.success('Workflow Duplicated', `Created "${cloned.name}".`);
+        return cloned;
+      } catch (err: any) {
+        notify.error('Duplicate Failed', err?.message || 'Could not duplicate workflow.');
+        throw err;
+      }
     },
 
     undo: () => {
@@ -876,18 +1076,23 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => {
       set({ zoomLevel: Math.round(zoom * 100) });
     },
 
-    saveCurrentWorkflow: async () => {
+    saveCurrentWorkflow: async (silent = false) => {
       const { workflow } = get();
       set({ saveStatus: 'saving' });
       try {
         await workflowStorage.saveWorkflow(workflow);
+        await workflowStorage.setActiveWorkflowId(workflow.id);
         set({
           saveStatus: 'saved',
           lastSavedAt: Date.now(),
         });
-      } catch (err) {
+        if (!silent) {
+          notify.success('Workflow Saved', `"${workflow.name}" is stored persistently.`);
+        }
+      } catch (err: any) {
         console.error('Failed to save workflow:', err);
         set({ saveStatus: 'unsaved_changes' });
+        notify.error('Save Failed', err?.message || 'Storage error while saving workflow.');
       }
     },
 

@@ -12,14 +12,23 @@ import { useReactFlow } from '@xyflow/react';
 import { useWorkflowStore } from '../../state/workflowStore';
 import { WorkflowValidationError } from '../../core/workflow/schema';
 
+import { ErrorBoundary } from '../common/ErrorBoundary';
+
 interface ValidationPopoverProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-export const ValidationPopover: React.FC<ValidationPopoverProps> = ({ isOpen, onClose }) => {
+const ValidationPopoverContent: React.FC<ValidationPopoverProps> = ({ isOpen, onClose }) => {
   const { validation, selectNode, selectEdge, workflow } = useWorkflowStore();
-  const reactFlowInstance = useReactFlow();
+  
+  let reactFlowInstance: ReturnType<typeof useReactFlow> | null = null;
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    reactFlowInstance = useReactFlow();
+  } catch {
+    // ReactFlow context not present, fallback gracefully
+  }
 
   if (!isOpen) return null;
 
@@ -171,3 +180,13 @@ export const ValidationPopover: React.FC<ValidationPopoverProps> = ({ isOpen, on
     </div>
   );
 };
+
+export const ValidationPopover: React.FC<ValidationPopoverProps> = (props) => {
+  if (!props.isOpen) return null;
+  return (
+    <ErrorBoundary fallbackTitle="Validation Inspector Error" fallbackMessage="Unable to display validation overlay.">
+      <ValidationPopoverContent {...props} />
+    </ErrorBoundary>
+  );
+};
+

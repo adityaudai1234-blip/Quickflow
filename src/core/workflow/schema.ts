@@ -1,9 +1,7 @@
 /**
  * QuickFlow - Workflow Data Model & Schema Definitions
- * Versioned schema for node-based automation workflows (Phase 1 & Phase 2)
+ * Versioned schema for node-based automation workflows (Phase 1, 2, & 3)
  */
-
-export const SCHEMA_VERSION = '1.0.0';
 
 export type BrowserTarget = 'chrome' | 'firefox' | 'universal';
 
@@ -164,6 +162,17 @@ export interface WorkflowEdge {
   };
 }
 
+export const SCHEMA_VERSION = '1.1.0';
+export const SUPPORTED_SCHEMA_VERSIONS = ['1.0.0', '1.1.0'] as const;
+
+export interface WorkflowFolder {
+  id: string;
+  name: string;
+  color?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface WorkflowMetadata {
   schemaVersion: string;
   targetBrowser: BrowserTarget;
@@ -176,11 +185,15 @@ export interface Workflow {
   id: string;
   name: string;
   description: string;
+  schemaVersion: string;
+  folderId?: string | null;
+  tags?: string[];
   createdAt: number;
   updatedAt: number;
   metadata: WorkflowMetadata;
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
+  viewport?: { x: number; y: number; zoom: number };
 }
 
 export type ValidationSeverity = 'error' | 'warning' | 'info';

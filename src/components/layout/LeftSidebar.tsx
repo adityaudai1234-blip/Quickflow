@@ -67,6 +67,7 @@ export const LeftSidebar: React.FC = () => {
   const {
     activeNav,
     setActiveNav,
+    setActiveTab,
     isLeftSidebarCollapsed,
     toggleLeftSidebar,
     theme,
@@ -79,8 +80,10 @@ export const LeftSidebar: React.FC = () => {
 
   const handleNavClick = (nav: NavItem) => {
     setActiveNav(nav);
-    if (nav === 'workflows') {
-      setWorkflowsModalOpen(true);
+    if (nav === 'canvas') {
+      setActiveTab('editor');
+    } else if (nav === 'workflows') {
+      // Switches main viewport to dedicated WorkflowsDashboard
     } else if (nav === 'templates') {
       setTemplatesModalOpen(true);
     } else if (nav === 'settings') {

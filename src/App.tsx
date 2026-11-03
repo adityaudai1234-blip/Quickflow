@@ -13,6 +13,7 @@ import { BottomStatusBar } from './components/layout/BottomStatusBar';
 import { NodePalette } from './components/canvas/NodePalette';
 import { LogsView } from './features/logs/LogsView';
 import { RunningView } from './features/running/RunningView';
+import { WorkflowsDashboard } from './features/workflows/WorkflowsDashboard';
 
 // Modals
 import { RunNoticeModal } from './components/modals/RunNoticeModal';
@@ -21,6 +22,13 @@ import { TemplatesModal } from './components/modals/TemplatesModal';
 import { ExportImportModal } from './components/modals/ExportImportModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { HelpModal } from './components/modals/HelpModal';
+import { CreateWorkflowModal } from './components/modals/CreateWorkflowModal';
+import { ConfirmDeleteModal } from './components/modals/ConfirmDeleteModal';
+import { RenameWorkflowModal } from './components/modals/RenameWorkflowModal';
+import { MoveFolderModal } from './components/modals/MoveFolderModal';
+import { UnsavedChangesModal } from './components/modals/UnsavedChangesModal';
+import { ToastContainer } from './components/common/ToastContainer';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 // State stores & storage
 import { useUIStore } from './state/uiStore';
@@ -28,7 +36,7 @@ import { useWorkflowStore } from './state/workflowStore';
 import { workflowStorage } from './core/storage/adapter';
 
 export default function App() {
-  const { activeTab, theme } = useUIStore();
+  const { activeTab, activeNav, theme, autoSave } = useUIStore();
   const {
     loadWorkflow,
     saveCurrentWorkflow,
@@ -44,6 +52,7 @@ export default function App() {
     pasteNodes,
     selectNode,
     selectEdge,
+    saveStatus,
   } = useWorkflowStore();
 
   // Initialize workflow from storage on first mount
@@ -76,6 +85,17 @@ export default function App() {
     }
   }, [theme]);
 
+  // Auto-save debounced sync when changes happen and autoSave is enabled
+  useEffect(() => {
+    if (!autoSave || saveStatus !== 'unsaved_changes') return;
+
+    const timer = setTimeout(() => {
+      saveCurrentWorkflow(true); // silent auto-save
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [saveStatus, autoSave, saveCurrentWorkflow]);
+
   // Global Keyboard Shortcuts
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -87,7 +107,7 @@ export default function App() {
       // Ctrl/Cmd + S: Save
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        saveCurrentWorkflow();
+        saveCurrentWorkflow(false);
         return;
       }
 
@@ -159,33 +179,49 @@ export default function App() {
     <ReactFlowProvider>
       <div className="flex flex-col h-screen w-screen overflow-hidden bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 select-none">
         {/* Top Application Toolbar */}
-        <TopToolbar />
+        <ErrorBoundary fallbackTitle="Toolbar Error">
+          <TopToolbar />
+        </ErrorBoundary>
 
         {/* Main Workspace Area */}
         <div className="flex-1 flex overflow-hidden relative">
           {/* Left Navigation Sidebar */}
           <LeftSidebar />
 
-          {/* Center Canvas / Tab Views */}
+          {/* Center Content: Workflows Dashboard vs Canvas / Tabs */}
           <main className="flex-1 relative overflow-hidden flex flex-col">
-            {activeTab === 'editor' && (
-              <>
-                <WorkflowCanvasInner />
-                <NodePalette />
-              </>
-            )}
+            <ErrorBoundary fallbackTitle="Workspace View Error">
+              {activeNav === 'workflows' ? (
+                <WorkflowsDashboard />
+              ) : (
+                <>
+                  {activeTab === 'editor' && (
+                    <>
+                      <WorkflowCanvasInner />
+                      <NodePalette />
+                    </>
+                  )}
 
-            {activeTab === 'logs' && <LogsView />}
+                  {activeTab === 'logs' && <LogsView />}
 
-            {activeTab === 'running' && <RunningView />}
+                  {activeTab === 'running' && <RunningView />}
+                </>
+              )}
+            </ErrorBoundary>
           </main>
 
-          {/* Right Properties Panel (visible in editor view) */}
-          {activeTab === 'editor' && <PropertiesPanel />}
+          {/* Right Properties Panel (visible in canvas editor view) */}
+          {activeNav === 'canvas' && activeTab === 'editor' && (
+            <ErrorBoundary fallbackTitle="Properties Panel Error">
+              <PropertiesPanel />
+            </ErrorBoundary>
+          )}
         </div>
 
         {/* Bottom Status Bar */}
-        <BottomStatusBar />
+        <ErrorBoundary fallbackTitle="Status Bar Error">
+          <BottomStatusBar />
+        </ErrorBoundary>
 
         {/* Modals & Dialogs */}
         <RunNoticeModal />
@@ -194,6 +230,14 @@ export default function App() {
         <ExportImportModal />
         <SettingsModal />
         <HelpModal />
+        <CreateWorkflowModal />
+        <ConfirmDeleteModal />
+        <RenameWorkflowModal />
+        <MoveFolderModal />
+        <UnsavedChangesModal />
+
+        {/* Global Toast Notifications */}
+        <ToastContainer />
       </div>
     </ReactFlowProvider>
   );

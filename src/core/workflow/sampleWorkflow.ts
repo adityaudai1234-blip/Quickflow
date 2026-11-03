@@ -4,6 +4,7 @@ export const SAMPLE_WORKFLOW: Workflow = {
   id: 'wf_sample_demo_1',
   name: 'Sample Browser Automation',
   description: 'Demonstration workflow: Trigger → New Tab → Wait → Navigate → End',
+  schemaVersion: SCHEMA_VERSION,
   createdAt: Date.now() - 3600000,
   updatedAt: Date.now() - 120000,
   metadata: {
@@ -133,6 +134,7 @@ export const TEMPLATE_WORKFLOWS: Workflow[] = [
     id: 'tmpl_form_autofill',
     name: 'Form Auto-Filler',
     description: 'Fills inputs and submits a web form automatically',
+    schemaVersion: SCHEMA_VERSION,
     createdAt: Date.now() - 86400000,
     updatedAt: Date.now() - 86400000,
     metadata: {
@@ -218,6 +220,7 @@ export const TEMPLATE_WORKFLOWS: Workflow[] = [
     id: 'tmpl_price_monitor',
     name: 'Price Scraper & Validator',
     description: 'Extracts pricing text and verifies against threshold condition',
+    schemaVersion: SCHEMA_VERSION,
     createdAt: Date.now() - 172800000,
     updatedAt: Date.now() - 172800000,
     metadata: {
