@@ -35,6 +35,7 @@ describe('QuickFlow - Workflow Storage & Persistent Management (Phase 3)', () =>
           position: { x: 100, y: 100 },
           data: {
             label: 'Trigger',
+            description: 'Manual workflow trigger',
             nodeType: 'trigger',
             category: 'trigger',
             config: { triggerType: 'manual' },
@@ -88,6 +89,7 @@ describe('QuickFlow - Workflow Storage & Persistent Management (Phase 3)', () =>
           position: { x: 100, y: 100 },
           data: {
             label: 'Trigger',
+            description: 'Manual workflow trigger',
             nodeType: 'trigger',
             category: 'trigger',
             config: { triggerType: 'manual' },

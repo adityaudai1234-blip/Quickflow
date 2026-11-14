@@ -49,6 +49,7 @@ export const WorkflowsModal: React.FC = () => {
       id: `wf_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       name,
       description: 'Custom browser automation workflow',
+      schemaVersion: SCHEMA_VERSION,
       createdAt: Date.now(),
       updatedAt: Date.now(),
       metadata: {

@@ -167,6 +167,7 @@ describe('Workflow Validation', () => {
       id: 'wf-cond',
       name: 'Condition Workflow',
       description: '',
+      schemaVersion: '1.0.0',
       createdAt: Date.now(),
       updatedAt: Date.now(),
       metadata: { schemaVersion: '1.0.0', targetBrowser: 'universal' },
