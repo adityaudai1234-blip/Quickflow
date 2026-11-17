@@ -1,20 +1,28 @@
 # QuickFlow Extension Architecture (Cross-Browser)
 
-QuickFlow is designed from the ground up to support both **Google Chrome** and **Mozilla Firefox**.
+QuickFlow supports both **Google Chrome (Manifest V3)** and **Mozilla Firefox (WebExtensions MV3)** from a single shared TypeScript/React codebase.
 
 ## Browser Engine Matrix
 
-| Feature | Google Chrome Target | Mozilla Firefox Target | Shared Layer Abstraction |
+| Feature | Google Chrome Target (`dist/chrome/`) | Mozilla Firefox Target (`dist/firefox/`) | Shared Layer Abstraction |
 |---|---|---|---|
-| Manifest Version | MV3 (`manifest_version: 3`) | MV3 / MV2 Compatible | Isolated JSON manifests |
-| Background Context | Service Worker (`type: "module"`) | Background scripts / Event Page | `IBrowserCompatibilityAdapter` |
-| Storage Engine | `chrome.storage.local` / `sync` | `browser.storage.local` / `sync` | `IBrowserStorageArea` |
-| Script Injection | `chrome.scripting.executeScript` | `browser.scripting.executeScript` | `IBrowserScripting` |
-| Tabs API | `chrome.tabs.*` (callback or promise) | `browser.tabs.*` (native promise) | `IBrowserTabs` |
-| Development Mode | Local Web preview with localStorage fallback | Local Web preview with localStorage fallback | `browserAdapter` |
+| Manifest Version | MV3 (`minimum_chrome_version: "116"`) | MV3 (`gecko.strict_min_version: "128.0"`) | `extension/<target>/manifest.json` |
+| Background Context | Service Worker (`background/background.js`, ESM) | Event-driven Background Scripts (`background/background.js`, IIFE) | `IBrowserCompatibilityAdapter` |
+| Storage Engine | `chrome.storage.local` | `browser.storage.local` | `IBrowserStorageArea` |
+| Tabs & Navigation | `chrome.tabs.*` | `browser.tabs.*` | `IBrowserTabs` |
+| Permissions | `chrome.permissions.*` (least-privilege + optional hosts) | `browser.permissions.*` (least-privilege + optional hosts) | `IBrowserPermissions` |
+| Context Menus & Commands | `chrome.contextMenus` / `chrome.commands` | `browser.contextMenus` / `browser.commands` | `IBrowserContextMenus` / `IBrowserCommands` |
+| Content Script | Isolated `content/content.js` (idempotent, restricted URL guard) | Isolated `content/content.js` (idempotent, restricted URL guard) | `messageTypes` + `messageValidation` |
+| Web Preview (Dev) | `localStorage` fallback (privileged APIs unavailable) | `localStorage` fallback (privileged APIs unavailable) | `createPreviewAdapter()` |
 
-## Packaging Strategy
+## Build Commands
 
-1. `npm run build`: Bundles the React application to `dist/`.
-2. Chrome bundle: Copies `dist/` and layers `extension/chrome/manifest.json`.
-3. Firefox bundle: Copies `dist/` and layers `extension/firefox/manifest.json`.
+- `npm run build`: Standard web preview build (`dist/`)
+- `npm run build:chrome`: Builds the unpacked Chrome MV3 extension (`dist/chrome/`)
+- `npm run build:firefox`: Builds the unpacked Firefox WebExtensions MV3 build (`dist/firefox/`)
+- `npm run build:all`: Builds web preview, Chrome, and Firefox targets
+
+## Loading Unpacked Extensions
+
+- **Chrome**: Open `chrome://extensions`, enable Developer Mode, click **Load unpacked**, and select `dist/chrome/`.
+- **Firefox**: Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on...**, and select `dist/firefox/manifest.json`.

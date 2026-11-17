@@ -18,7 +18,7 @@ export const RunNoticeModal: React.FC = () => {
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Execution Engine Notice (Phase 2)
+                Execution Engine Notice (Phase 4)
               </h3>
               <p className="text-[11px] text-slate-400">Browser Automation Roadmap</p>
             </div>
@@ -36,14 +36,13 @@ export const RunNoticeModal: React.FC = () => {
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 space-y-2">
             <h4 className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              Phase 2 Visual Editor Active:
+              Phases 1–4 Architecture Active:
             </h4>
             <ul className="text-[11px] text-slate-500 dark:text-slate-400 space-y-1 list-disc list-inside">
-              <li>Interactive graphical workflow manipulation (drag, drop, connect, select, multi-select, delete)</li>
-              <li>Searchable &amp; draggable Action Palette with 4-category taxonomy (Flow, Browser, Data, Logic)</li>
-              <li>Real-time contextual properties panel with reset-to-defaults and field validation</li>
-              <li>Interactive validation popover with click-to-focus on canvas nodes</li>
-              <li>Full undo / redo history stack and copy / paste capabilities</li>
+              <li>Interactive visual workflow canvas, action palette, and contextual properties panel</li>
+              <li>Persistent local &amp; extension storage with folders, import/export, and auto-save</li>
+              <li>Cross-browser Chrome (MV3) &amp; Firefox (WebExtensions) adapters &amp; isolated builds</li>
+              <li>Typed runtime messaging, extension popup, context menu, commands, and permissions UI</li>
             </ul>
           </div>
 
@@ -53,7 +52,7 @@ export const RunNoticeModal: React.FC = () => {
               Browser Automation Engine (Phase 5):
             </h4>
             <p className="text-[11px] text-indigo-950/80 dark:text-indigo-300/80">
-              Live browser execution, DOM element clicking, automated typing, content script injection, background service worker execution, and real-time streaming logs are scheduled for Phase 5.
+              Sequential node execution, DOM element clicking, automated typing, data extraction, and live execution logs are strictly reserved for Phase 5.
             </p>
           </div>
 

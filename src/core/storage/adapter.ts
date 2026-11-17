@@ -118,8 +118,15 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
         [ACTIVE_WORKFLOW_KEY]: workflow.id,
       });
     } catch (err: any) {
-      if (err?.name === 'QuotaExceededError' || err?.message?.includes('quota')) {
+      if (
+        err?.code === 'QUOTA_EXCEEDED' ||
+        err?.name === 'QuotaExceededError' ||
+        String(err?.message || '').toLowerCase().includes('quota')
+      ) {
         throw new Error('Storage limit reached! Please export and delete older workflows.');
+      }
+      if (err?.code === 'API_UNAVAILABLE') {
+        throw new Error('Extension storage API is unavailable. Check the "storage" permission.');
       }
       throw err;
     }
@@ -392,6 +399,8 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
   async getStorageStats(): Promise<StorageStats> {
     let usedBytes = 0;
     let workflowCount = 0;
+    let available = true;
+    let storageError: string | undefined;
 
     try {
       const all = await this.storage.get<any>(null);
@@ -402,8 +411,9 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
           workflowCount++;
         }
       }
-    } catch {
-      // Fallback
+    } catch (err: any) {
+      available = false;
+      storageError = err instanceof Error ? err.message : 'Unable to query workflow storage area.';
     }
 
     const platform = browserAdapter.platform;
@@ -421,6 +431,8 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
           ? 'Chrome MV3 Storage Area'
           : 'Firefox WebExt Storage Area'
         : 'Local Development Storage',
+      available,
+      error: storageError,
     };
   }
 

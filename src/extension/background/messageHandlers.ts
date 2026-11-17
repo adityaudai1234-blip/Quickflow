@@ -1,0 +1,259 @@
+import { IBrowserCompatibilityAdapter, BrowserAdapterError } from '../../core/browser/types';
+import {
+  QuickFlowMessageEnvelope,
+  QuickFlowResponse,
+  WorkflowSummaryItem,
+} from '../../core/browser/messaging/messageTypes';
+import {
+  isRestrictedBrowserUrl,
+  validateIncomingMessage,
+} from '../../core/browser/messaging/messageValidation';
+import { WorkflowStorageAdapter } from '../../core/storage/adapter';
+
+export const CONTEXT_MENU_OPEN_ID = 'quickflow-open-editor';
+export const EXTENSION_STATE_STORAGE_KEY = 'quickflow:ext:runtime_state';
+
+export interface PersistedBackgroundState {
+  initializedAt: number;
+  contextMenuRegistered: boolean;
+  lastActiveTabId: number | null;
+  lastUpdatedAt: number;
+}
+
+export interface BackgroundRouterDeps {
+  adapter: IBrowserCompatibilityAdapter;
+  storage: WorkflowStorageAdapter;
+  getPersistedState: () => Promise<PersistedBackgroundState>;
+}
+
+export function successResponse<T>(data: T, requestId?: string): QuickFlowResponse<T> {
+  return { ok: true, data, requestId };
+}
+
+export function errorResponse(
+  code: string,
+  message: string,
+  requestId?: string
+): QuickFlowResponse<never> {
+  return {
+    ok: false,
+    error: { code, message },
+    requestId,
+  };
+}
+
+/**
+ * Opens or focuses the QuickFlow Full Editor tab in Chrome or Firefox.
+ */
+export async function openEditorTab(
+  adapter: IBrowserCompatibilityAdapter,
+  options: { workflowId?: string; view?: string } = {}
+): Promise<{ opened: boolean; tabId: number | null; url: string }> {
+  const params = new URLSearchParams();
+  if (options.workflowId) params.set('workflowId', options.workflowId);
+  if (options.view) params.set('view', options.view);
+
+  const query = params.toString();
+  const baseUrl = adapter.runtime.getURL('index.html');
+  const targetUrl = query ? `${baseUrl}?${query}` : baseUrl;
+
+  try {
+    const existingTabs = await adapter.tabs.listTabs({});
+    const matchingTab = existingTabs.find(
+      (t) => t.id !== null && typeof t.url === 'string' && t.url.startsWith(baseUrl)
+    );
+
+    if (matchingTab && matchingTab.id !== null) {
+      await adapter.tabs.activateTab(matchingTab.id);
+      if (matchingTab.url !== targetUrl) {
+        await adapter.tabs.navigateTab(matchingTab.id, targetUrl);
+      }
+      return { opened: true, tabId: matchingTab.id, url: targetUrl };
+    }
+  } catch {
+    // `tabs` optional permission might not be granted; creating a new extension tab still works
+  }
+
+  const created = await adapter.tabs.createTab({ url: targetUrl, active: true });
+  return { opened: true, tabId: created.id, url: targetUrl };
+}
+
+/**
+ * Creates a validated, modular runtime message handler for Chrome MV3 Service Worker
+ * and Firefox WebExtensions background scripts.
+ */
+export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
+  const { adapter, storage, getPersistedState } = deps;
+
+  return async function handleBackgroundMessage(
+    rawMessage: unknown
+  ): Promise<QuickFlowResponse<unknown>> {
+    const validation = validateIncomingMessage(rawMessage);
+    if (!validation.valid || !validation.data) {
+      return errorResponse(
+        'INVALID_MESSAGE',
+        validation.error || 'Malformed QuickFlow message.'
+      );
+    }
+
+    const msg: QuickFlowMessageEnvelope = validation.data;
+    const reqId = msg.requestId;
+
+    try {
+      switch (msg.type) {
+        case 'GET_EXTENSION_STATUS': {
+          const info = adapter.getBrowserInfo();
+          const state = await getPersistedState();
+          const stats = await storage.getStorageStats();
+          return successResponse(
+            {
+              ready: true,
+              phase: 4,
+              platform: adapter.platform,
+              target: adapter.target,
+              version: info.version,
+              isExtensionContext: adapter.isExtensionContext,
+              initializedAt: state.initializedAt,
+              contextMenuRegistered: state.contextMenuRegistered,
+              lastActiveTabId: state.lastActiveTabId,
+              storageBackend: stats.backendName,
+            },
+            reqId
+          );
+        }
+
+        case 'GET_BROWSER_INFO': {
+          return successResponse(adapter.getBrowserInfo(), reqId);
+        }
+
+        case 'GET_WORKFLOWS': {
+          const allWorkflows = await storage.listWorkflows();
+          const limit = (msg.payload as { limit?: number } | undefined)?.limit;
+          const sliced = typeof limit === 'number' ? allWorkflows.slice(0, limit) : allWorkflows;
+
+          const summaries: WorkflowSummaryItem[] = sliced.map((wf) => ({
+            id: wf.id,
+            name: wf.name,
+            description: wf.description || '',
+            nodeCount: wf.nodes.length,
+            updatedAt: wf.updatedAt,
+            targetBrowser: wf.metadata?.targetBrowser || 'universal',
+          }));
+
+          return successResponse(
+            {
+              workflows: summaries,
+              fullWorkflows: sliced,
+              totalCount: allWorkflows.length,
+            },
+            reqId
+          );
+        }
+
+        case 'OPEN_EDITOR': {
+          const view = (msg.payload as { view?: string } | undefined)?.view;
+          const result = await openEditorTab(adapter, { view });
+          return successResponse(result, reqId);
+        }
+
+        case 'OPEN_WORKFLOW': {
+          const workflowId = (msg.payload as { workflowId: string }).workflowId;
+          const wf = await storage.getWorkflow(workflowId);
+          if (!wf) {
+            return errorResponse('UNKNOWN_ERROR', `Workflow "${workflowId}" was not found.`, reqId);
+          }
+          await storage.setActiveWorkflowId(workflowId);
+          const opened = await openEditorTab(adapter, { workflowId });
+          return successResponse(
+            {
+              opened: opened.opened,
+              tabId: opened.tabId,
+              workflowId,
+            },
+            reqId
+          );
+        }
+
+        case 'GET_ACTIVE_TAB': {
+          const activeTab = await adapter.tabs.getActiveTab();
+          return successResponse({ tab: activeTab }, reqId);
+        }
+
+        case 'GET_TAB_INFORMATION': {
+          const tabId = (msg.payload as { tabId: number }).tabId;
+          const tab = await adapter.tabs.getTabInfo(tabId);
+          return successResponse({ tab }, reqId);
+        }
+
+        case 'PERMISSION_STATUS': {
+          const status = await adapter.permissions.getPermissionStatus();
+          return successResponse(status, reqId);
+        }
+
+        case 'REQUEST_PERMISSIONS': {
+          const payload = msg.payload as { permissions?: string[]; origins?: string[] };
+          const granted = await adapter.permissions.request({
+            permissions: payload.permissions,
+            origins: payload.origins,
+          });
+          const status = await adapter.permissions.getPermissionStatus();
+          return successResponse({ granted, status }, reqId);
+        }
+
+        case 'CONTENT_PING': {
+          const explicitTabId = (msg.payload as { tabId?: number } | undefined)?.tabId;
+          const targetTab =
+            typeof explicitTabId === 'number'
+              ? await adapter.tabs.getTabInfo(explicitTabId)
+              : await adapter.tabs.getActiveTab();
+
+          if (!targetTab || targetTab.id === null) {
+            return errorResponse('TAB_NOT_FOUND', 'No active tab available to ping.', reqId);
+          }
+
+          if (isRestrictedBrowserUrl(targetTab.url)) {
+            return successResponse(
+              {
+                alive: false,
+                readyState: 'restricted',
+                url: targetTab.url,
+                restricted: true,
+                phase: 4,
+              },
+              reqId
+            );
+          }
+
+          const res = await adapter.tabs.sendMessage<QuickFlowResponse<any>>(targetTab.id, {
+            channel: 'quickflow',
+            version: 1,
+            type: 'CONTENT_PING',
+            timestamp: Date.now(),
+          });
+
+          if (res && res.ok) {
+            return successResponse(res.data, reqId);
+          }
+
+          return errorResponse(
+            res?.error?.code || 'RECEIVER_UNAVAILABLE',
+            res?.error?.message || 'Content script is not attached to this tab.',
+            reqId
+          );
+        }
+
+        default:
+          return errorResponse('INVALID_MESSAGE', `Unsupported message type: ${msg.type}`, reqId);
+      }
+    } catch (err) {
+      if (err instanceof BrowserAdapterError) {
+        return errorResponse(err.code, err.message, reqId);
+      }
+      return errorResponse(
+        'UNKNOWN_ERROR',
+        err instanceof Error ? err.message : 'Background error occurred.',
+        reqId
+      );
+    }
+  };
+}

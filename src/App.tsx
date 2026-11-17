@@ -34,9 +34,19 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { useUIStore } from './state/uiStore';
 import { useWorkflowStore } from './state/workflowStore';
 import { workflowStorage } from './core/storage/adapter';
+import { browserAdapter } from './core/browser/adapter';
 
 export default function App() {
-  const { activeTab, activeNav, theme, autoSave } = useUIStore();
+  const {
+    activeTab,
+    activeNav,
+    theme,
+    autoSave,
+    setActiveNav,
+    setActiveTab,
+    setSettingsModalOpen,
+    setBrowserTarget,
+  } = useUIStore();
   const {
     loadWorkflow,
     saveCurrentWorkflow,
@@ -55,10 +65,36 @@ export default function App() {
     saveStatus,
   } = useWorkflowStore();
 
-  // Initialize workflow from storage on first mount
+  // Initialize workflow from storage and respect extension URL launch params
   useEffect(() => {
+    if (browserAdapter.target !== 'universal') {
+      setBrowserTarget(browserAdapter.target);
+    }
+
     async function initWorkflow() {
       try {
+        const params = new URLSearchParams(window.location.search);
+        const requestedWorkflowId = params.get('workflowId');
+        const requestedView = params.get('view');
+
+        if (requestedView === 'workflows') {
+          setActiveNav('workflows');
+        } else if (requestedView === 'logs') {
+          setActiveNav('canvas');
+          setActiveTab('logs');
+        } else if (requestedView === 'settings') {
+          setSettingsModalOpen(true);
+        }
+
+        if (requestedWorkflowId) {
+          const targetWf = await workflowStorage.getWorkflow(requestedWorkflowId);
+          if (targetWf) {
+            await workflowStorage.setActiveWorkflowId(targetWf.id);
+            loadWorkflow(targetWf);
+            return;
+          }
+        }
+
         const activeId = await workflowStorage.getActiveWorkflowId();
         const existing = await workflowStorage.getWorkflow(activeId);
         if (existing) {
@@ -74,7 +110,7 @@ export default function App() {
       }
     }
     initWorkflow();
-  }, [loadWorkflow]);
+  }, [loadWorkflow, setActiveNav, setActiveTab, setSettingsModalOpen, setBrowserTarget]);
 
   // Synchronize dark mode class to html element
   useEffect(() => {

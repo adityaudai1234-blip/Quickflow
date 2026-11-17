@@ -83,7 +83,7 @@ export const TopToolbar: React.FC = () => {
                 QuickFlow
               </span>
               <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50">
-                Phase 3
+                Phase 4
               </span>
             </div>
           </div>

@@ -5,6 +5,8 @@ export interface StorageStats {
   workflowCount: number;
   quotaEstimate: string;
   backendName: string;
+  available: boolean;
+  error?: string;
 }
 
 export type ImportCollisionStrategy = 'copy' | 'overwrite';

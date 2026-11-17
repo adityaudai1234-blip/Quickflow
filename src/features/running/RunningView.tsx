@@ -34,7 +34,7 @@ export const RunningView: React.FC = () => {
           </h3>
 
           <p className="text-xs text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
-            When you run a workflow in Phase 2, this screen will display real-time block step execution, live browser tab status, elapsed time, paused breakpoints, and stop/cancel controls.
+            When workflow execution is enabled in Phase 5, this screen will display real-time block step execution, live browser tab status, elapsed time, paused breakpoints, and stop/cancel controls.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">

@@ -2,33 +2,64 @@
   "manifest_version": 3,
   "name": "QuickFlow — Visual Workflow Automation",
   "version": "1.0.0",
-  "description": "Visual node-based browser workflow automation extension.",
+  "description": "Cross-browser visual node-based browser workflow automation extension.",
   "permissions": [
-    "activeTab",
     "storage",
-    "scripting",
+    "activeTab",
+    "contextMenus"
+  ],
+  "optional_permissions": [
     "tabs",
+    "scripting",
     "alarms"
   ],
-  "host_permissions": [
-    "<all_urls>"
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
   ],
   "background": {
-    "scripts": ["background.js"]
+    "scripts": [
+      "background/background.js"
+    ]
   },
   "action": {
-    "default_popup": "index.html",
-    "default_title": "Open QuickFlow Editor",
+    "default_popup": "popup/index.html",
+    "default_title": "QuickFlow — Visual Workflow Automation",
     "default_icon": {
       "16": "icons/icon-16.png",
       "48": "icons/icon-48.png",
       "128": "icons/icon-128.png"
     }
   },
+  "options_ui": {
+    "page": "index.html?view=settings",
+    "open_in_tab": true
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Q",
+        "mac": "Command+Shift+Q"
+      },
+      "description": "Open QuickFlow extension popup"
+    },
+    "open-quickflow-editor": {
+      "suggested_key": {
+        "default": "Alt+Shift+Q"
+      },
+      "description": "Open QuickFlow Full Editor"
+    },
+    "open-workflow-dashboard": {
+      "suggested_key": {
+        "default": "Alt+Shift+W"
+      },
+      "description": "Open QuickFlow Workflow Dashboard"
+    }
+  },
   "browser_specific_settings": {
     "gecko": {
       "id": "quickflow@automation.dev",
-      "strict_min_version": "115.0"
+      "strict_min_version": "128.0"
     }
   },
   "icons": {
