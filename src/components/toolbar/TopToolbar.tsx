@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   Zap,
   Play,
+  Square,
   Save,
   Undo2,
   Redo2,
@@ -17,13 +18,16 @@ import {
   ChevronDown,
   Copy,
   FolderKanban,
+  Loader2,
 } from 'lucide-react';
 import { useWorkflowStore } from '../../state/workflowStore';
 import { useUIStore } from '../../state/uiStore';
+import { useExecutionStore } from '../../state/executionStore';
 import { ValidationPopover } from '../canvas/ValidationPopover';
 
 export const TopToolbar: React.FC = () => {
   const {
+    workflow,
     saveStatus,
     saveCurrentWorkflow,
     canUndo,
@@ -41,7 +45,6 @@ export const TopToolbar: React.FC = () => {
     setActiveNav,
     browserTarget,
     setBrowserTarget,
-    setRunNoticeOpen,
     setExportImportModalOpen,
     setHelpModalOpen,
     setSettingsModalOpen,
@@ -50,11 +53,26 @@ export const TopToolbar: React.FC = () => {
     isNodePaletteOpen,
   } = useUIStore();
 
+  const {
+    snapshot,
+    isRunning,
+    startExecution,
+    stopExecution,
+    lastValidationErrors,
+  } = useExecutionStore();
+
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isBrowserDropdownOpen, setIsBrowserDropdownOpen] = useState(false);
   const [isValidationOpen, setIsValidationOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const browserMenuRef = useRef<HTMLDivElement>(null);
+
+  const handleRunWorkflow = async () => {
+    const result = await startExecution(workflow);
+    if (!result.started && lastValidationErrors.length > 0) {
+      setIsValidationOpen(true);
+    }
+  };
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -83,7 +101,7 @@ export const TopToolbar: React.FC = () => {
                 QuickFlow
               </span>
               <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50">
-                Phase 4
+                Phase 5
               </span>
             </div>
           </div>
@@ -105,7 +123,10 @@ export const TopToolbar: React.FC = () => {
             Editor
           </button>
           <button
-            onClick={() => setActiveTab('logs')}
+            onClick={() => {
+              setActiveTab('logs');
+              setActiveNav('canvas');
+            }}
             className={`px-3 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${
               activeTab === 'logs'
                 ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
@@ -113,10 +134,25 @@ export const TopToolbar: React.FC = () => {
             }`}
           >
             Logs
-            <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-600" />
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                snapshot?.status === 'failed'
+                  ? 'bg-rose-500'
+                  : snapshot?.status === 'completed'
+                  ? 'bg-emerald-500'
+                  : isRunning
+                  ? 'bg-indigo-500 animate-pulse'
+                  : snapshot && snapshot.logs.length > 0
+                  ? 'bg-amber-500'
+                  : 'bg-slate-400 dark:bg-slate-600'
+              }`}
+            />
           </button>
           <button
-            onClick={() => setActiveTab('running')}
+            onClick={() => {
+              setActiveTab('running');
+              setActiveNav('canvas');
+            }}
             className={`px-3 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${
               activeTab === 'running'
                 ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
@@ -124,8 +160,14 @@ export const TopToolbar: React.FC = () => {
             }`}
           >
             Running
-            <span className="px-1.5 py-0.2 text-[9px] font-mono rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-              0
+            <span
+              className={`px-1.5 py-0.2 text-[9px] font-mono rounded ${
+                isRunning
+                  ? 'bg-emerald-500 text-white animate-pulse'
+                  : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              {isRunning ? 1 : 0}
             </span>
           </button>
         </nav>
@@ -267,16 +309,49 @@ export const TopToolbar: React.FC = () => {
 
         <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
 
-        {/* Run Button - strictly informative Phase 2 notice */}
-        <button
-          onClick={() => setRunNoticeOpen(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs shadow-emerald-600/20 transition active:scale-95"
-          title="Run Workflow (Execution engine scheduled for Phase 5)"
-          aria-label="Run Workflow"
-        >
-          <Play className="w-3.5 h-3.5 fill-white" />
-          <span>Run</span>
-        </button>
+        {/* Live Execution Status Pill when active */}
+        {isRunning && snapshot && (
+          <button
+            onClick={() => {
+              setActiveTab('running');
+              setActiveNav('canvas');
+            }}
+            className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-medium"
+            title="View live execution monitor"
+          >
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
+            <span className="font-mono">
+              {snapshot.currentStepIndex}/{snapshot.totalExecutableNodes}
+            </span>
+            {snapshot.currentNodeName && (
+              <span className="max-w-[120px] truncate">{snapshot.currentNodeName}</span>
+            )}
+          </button>
+        )}
+
+        {/* Run / Stop Execution Controls */}
+        {isRunning ? (
+          <button
+            onClick={() => void stopExecution()}
+            disabled={snapshot?.status === 'cancelling'}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white shadow-xs shadow-rose-600/20 transition active:scale-95"
+            title="Stop Running Workflow"
+            aria-label="Stop Workflow"
+          >
+            <Square className="w-3 h-3 fill-white" />
+            <span>{snapshot?.status === 'cancelling' ? 'Stopping...' : 'Stop'}</span>
+          </button>
+        ) : (
+          <button
+            onClick={() => void handleRunWorkflow()}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs shadow-emerald-600/20 transition active:scale-95"
+            title="Run Workflow"
+            aria-label="Run Workflow"
+          >
+            <Play className="w-3.5 h-3.5 fill-white" />
+            <span>Run</span>
+          </button>
+        )}
 
         {/* Save Button */}
         <button

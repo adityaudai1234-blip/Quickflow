@@ -1,4 +1,6 @@
 import { browserAdapter } from '../../core/browser/adapter';
+import { createMessageEnvelope } from '../../core/browser/messaging/messageClient';
+import { WorkflowEngine } from '../../core/execution/WorkflowEngine';
 import { workflowStorage } from '../../core/storage/adapter';
 import {
   CONTEXT_MENU_OPEN_ID,
@@ -9,6 +11,7 @@ import {
 } from './messageHandlers';
 
 const stateStorage = browserAdapter.storage.session ?? browserAdapter.storage.local;
+const workflowEngine = new WorkflowEngine(browserAdapter);
 
 async function getPersistedState(): Promise<PersistedBackgroundState> {
   try {
@@ -61,6 +64,7 @@ async function ensureContextMenu(): Promise<void> {
 async function initializeBackgroundInfrastructure(): Promise<void> {
   await updatePersistedState({ initializedAt: Date.now() });
   await ensureContextMenu();
+  await workflowEngine.recoverInterruptedExecution();
 
   // Ensure initial sample workflow exists if storage is fresh without overwriting existing data
   try {
@@ -70,11 +74,20 @@ async function initializeBackgroundInfrastructure(): Promise<void> {
   }
 }
 
+// Broadcast live workflow execution updates to any open QuickFlow editor/popup pages
+workflowEngine.subscribe((snapshot) => {
+  const envelope = createMessageEnvelope('EXECUTION_STATE_UPDATED', { snapshot });
+  void browserAdapter.runtime.sendMessage(envelope).catch(() => {
+    // Ignore when no QuickFlow UI view is currently open to receive updates
+  });
+});
+
 // 1. Register runtime message listener at top level (required for MV3 Service Worker wakeup)
 const handleMessage = createBackgroundMessageHandler({
   adapter: browserAdapter,
   storage: workflowStorage,
   getPersistedState,
+  engine: workflowEngine,
 });
 
 browserAdapter.runtime.onMessage((message) => {

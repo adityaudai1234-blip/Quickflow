@@ -4,6 +4,8 @@ import * as LucideIcons from 'lucide-react';
 import { WorkflowNodeData, NodeType } from '../../core/workflow/schema';
 import { getNodeDefinition, normalizeCategory, CATEGORY_METADATA } from '../../core/workflow/nodeRegistry';
 import { useWorkflowStore } from '../../state/workflowStore';
+import { useExecutionStore } from '../../state/executionStore';
+import { NodeExecutionState } from '../../core/execution/types';
 
 function NodeIcon({ name, className }: { name: string; className?: string }) {
   const IconComponent = (LucideIcons as Record<string, any>)[name] || LucideIcons.Activity;
@@ -16,6 +18,14 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
   const removeNode = useWorkflowStore((s) => s.removeNode);
   const duplicateNode = useWorkflowStore((s) => s.duplicateNode);
   const validation = useWorkflowStore((s) => s.validation);
+  const currentWorkflowId = useWorkflowStore((s) => s.workflow.id);
+  const snapshot = useExecutionStore((s) => s.snapshot);
+
+  const isSameWorkflowSnapshot = snapshot?.workflowId === currentWorkflowId;
+  const execState: NodeExecutionState | undefined = isSameWorkflowSnapshot
+    ? snapshot?.nodeStates[id]
+    : undefined;
+  const isCurrentlyExecuting = isSameWorkflowSnapshot && snapshot?.currentNodeId === id;
 
   // Check if this node has errors or warnings
   const nodeErrors = validation.errors.filter((e) => e.nodeId === id);
@@ -37,10 +47,21 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
       ? 'bg-amber-500'
       : 'bg-purple-500';
 
+  const executionBorderClass =
+    execState === 'running' || isCurrentlyExecuting
+      ? 'border-indigo-500 ring-2 ring-indigo-500/40 shadow-md shadow-indigo-500/10'
+      : execState === 'failed'
+      ? 'border-rose-500 ring-2 ring-rose-500/25'
+      : execState === 'completed'
+      ? 'border-emerald-500/80 ring-1 ring-emerald-500/20'
+      : '';
+
   return (
     <div
       className={`relative min-w-[240px] max-w-[280px] rounded-xl bg-white dark:bg-slate-900 border transition-all duration-150 shadow-xs group ${
-        selected
+        executionBorderClass
+          ? executionBorderClass
+          : selected
           ? 'border-indigo-500 ring-2 ring-indigo-500/25 shadow-md scale-[1.01]'
           : hasError
           ? 'border-rose-400 dark:border-rose-600/80 hover:border-rose-500'
@@ -51,6 +72,28 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
     >
       {/* Category color indicator strip on top */}
       <div className={`h-1.5 w-full rounded-t-xl ${categoryStripColor}`} />
+
+      {/* Live Execution State Badge */}
+      {execState && (
+        <div
+          className={`absolute -top-2.5 right-2.5 px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider border shadow-xs flex items-center gap-1 ${
+            execState === 'running'
+              ? 'bg-indigo-600 text-white border-indigo-500'
+              : execState === 'completed'
+              ? 'bg-emerald-600 text-white border-emerald-500'
+              : execState === 'failed'
+              ? 'bg-rose-600 text-white border-rose-500'
+              : execState === 'skipped'
+              ? 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700'
+              : 'bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+          }`}
+        >
+          {execState === 'running' && <LucideIcons.Loader2 className="w-2.5 h-2.5 animate-spin" />}
+          {execState === 'completed' && <LucideIcons.Check className="w-2.5 h-2.5" />}
+          {execState === 'failed' && <LucideIcons.X className="w-2.5 h-2.5" />}
+          <span>{execState}</span>
+        </div>
+      )}
 
       {/* Main card body */}
       <div className="p-3.5">

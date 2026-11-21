@@ -16,6 +16,15 @@ const VALID_MESSAGE_TYPES = new Set<QuickFlowMessageType>([
   'REQUEST_PERMISSIONS',
   'CONTENT_PING',
   'CONTENT_PAGE_METADATA',
+  'START_WORKFLOW_EXECUTION',
+  'STOP_WORKFLOW_EXECUTION',
+  'GET_EXECUTION_STATE',
+  'CLEAR_EXECUTION_LOGS',
+  'EXECUTION_STATE_UPDATED',
+  'EXECUTE_CLICK',
+  'EXECUTE_TYPE',
+  'EXECUTE_GET_TEXT',
+  'WAIT_FOR_ELEMENT',
 ]);
 
 const FORBIDDEN_URL_PROTOCOLS = ['javascript:', 'data:', 'vbscript:', 'file:'];
@@ -76,6 +85,20 @@ export function isRestrictedBrowserUrl(rawUrl: unknown): boolean {
   return RESTRICTED_BROWSER_PREFIXES.some((prefix) => lower.startsWith(prefix));
 }
 
+function validateSelectorField(selector: unknown, label: string): ValidationCheckResult<string> {
+  if (typeof selector !== 'string') {
+    return { valid: false, error: `${label} selector must be a string.` };
+  }
+  const trimmed = selector.trim();
+  if (!trimmed) {
+    return { valid: false, error: `${label} selector cannot be empty.` };
+  }
+  if (trimmed.length > 1000) {
+    return { valid: false, error: `${label} selector exceeds maximum length (1000 chars).` };
+  }
+  return { valid: true, data: trimmed };
+}
+
 export function isValidMessageEnvelope(msg: unknown): msg is QuickFlowMessageEnvelope {
   if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
     return false;
@@ -106,7 +129,8 @@ export function validateMessagePayload(
     case 'GET_BROWSER_INFO':
     case 'GET_ACTIVE_TAB':
     case 'PERMISSION_STATUS':
-    case 'CONTENT_PAGE_METADATA': {
+    case 'CONTENT_PAGE_METADATA':
+    case 'CLEAR_EXECUTION_LOGS': {
       return { valid: true, data: undefined };
     }
 
@@ -132,7 +156,7 @@ export function validateMessagePayload(
         return { valid: false, error: 'OPEN_EDITOR payload must be an object' };
       }
       const view = (payload as { view?: unknown }).view;
-      if (view !== undefined && !['canvas', 'workflows', 'settings', 'logs'].includes(String(view))) {
+      if (view !== undefined && !['canvas', 'workflows', 'settings', 'logs', 'running'].includes(String(view))) {
         return { valid: false, error: 'Invalid editor view specified' };
       }
       return { valid: true, data: payload };
@@ -199,6 +223,119 @@ export function validateMessagePayload(
         return { valid: false, error: 'CONTENT_PING tabId must be a valid integer' };
       }
       return { valid: true, data: payload };
+    }
+
+    case 'START_WORKFLOW_EXECUTION': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'START_WORKFLOW_EXECUTION requires a workflow payload' };
+      }
+      const wf = (payload as { workflow?: unknown }).workflow as Record<string, unknown> | undefined;
+      if (!wf || typeof wf !== 'object' || typeof wf.id !== 'string' || !Array.isArray(wf.nodes) || !Array.isArray(wf.edges)) {
+        return { valid: false, error: 'Invalid workflow structure provided for execution' };
+      }
+      return { valid: true, data: { workflow: wf } };
+    }
+
+    case 'STOP_WORKFLOW_EXECUTION':
+    case 'GET_EXECUTION_STATE': {
+      if (payload === undefined || payload === null) {
+        return { valid: true, data: {} };
+      }
+      if (typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: `${type} payload must be an object` };
+      }
+      return { valid: true, data: payload };
+    }
+
+    case 'EXECUTION_STATE_UPDATED': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTION_STATE_UPDATED requires a snapshot object' };
+      }
+      const snap = (payload as { snapshot?: unknown }).snapshot;
+      if (!snap || typeof snap !== 'object') {
+        return { valid: false, error: 'EXECUTION_STATE_UPDATED missing snapshot' };
+      }
+      return { valid: true, data: payload };
+    }
+
+    case 'EXECUTE_CLICK': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_CLICK requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_CLICK');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          clickType: p.clickType === 'double' || p.clickType === 'right' ? p.clickType : 'single',
+          waitForElement: p.waitForElement !== false,
+          timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+          delayBeforeMs: typeof p.delayBeforeMs === 'number' ? Math.min(Math.max(p.delayBeforeMs, 0), 10000) : 0,
+        },
+      };
+    }
+
+    case 'EXECUTE_TYPE': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_TYPE requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_TYPE');
+      if (!selCheck.valid) return selCheck;
+      if (typeof p.text !== 'string') {
+        return { valid: false, error: 'EXECUTE_TYPE text must be a string' };
+      }
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          text: p.text,
+          clearExisting: p.clearExisting !== false,
+          typingDelayMs: typeof p.typingDelayMs === 'number' ? Math.min(Math.max(p.typingDelayMs, 0), 1000) : 0,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+        },
+      };
+    }
+
+    case 'EXECUTE_GET_TEXT': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_GET_TEXT requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_GET_TEXT');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          extractAttribute: typeof p.extractAttribute === 'string' && p.extractAttribute.trim() ? p.extractAttribute.trim() : 'innerText',
+          trimWhitespace: p.trimWhitespace !== false,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+        },
+      };
+    }
+
+    case 'WAIT_FOR_ELEMENT': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'WAIT_FOR_ELEMENT requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'WAIT_FOR_ELEMENT');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+        },
+      };
     }
 
     default:

@@ -33,6 +33,7 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 // State stores & storage
 import { useUIStore } from './state/uiStore';
 import { useWorkflowStore } from './state/workflowStore';
+import { useExecutionStore } from './state/executionStore';
 import { workflowStorage } from './core/storage/adapter';
 import { browserAdapter } from './core/browser/adapter';
 
@@ -82,6 +83,9 @@ export default function App() {
         } else if (requestedView === 'logs') {
           setActiveNav('canvas');
           setActiveTab('logs');
+        } else if (requestedView === 'running') {
+          setActiveNav('canvas');
+          setActiveTab('running');
         } else if (requestedView === 'settings') {
           setSettingsModalOpen(true);
         }
@@ -111,6 +115,14 @@ export default function App() {
     }
     initWorkflow();
   }, [loadWorkflow, setActiveNav, setActiveTab, setSettingsModalOpen, setBrowserTarget]);
+
+  // Synchronize live workflow execution updates from extension background worker
+  useEffect(() => {
+    const { subscribeToRuntimeUpdates, syncFromBackground } = useExecutionStore.getState();
+    const unsubscribe = subscribeToRuntimeUpdates();
+    void syncFromBackground();
+    return () => unsubscribe();
+  }, []);
 
   // Synchronize dark mode class to html element
   useEffect(() => {

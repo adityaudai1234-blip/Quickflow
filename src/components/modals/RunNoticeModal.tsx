@@ -18,9 +18,9 @@ export const RunNoticeModal: React.FC = () => {
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Execution Engine Notice (Phase 4)
+                Browser Automation Engine (Phase 5)
               </h3>
-              <p className="text-[11px] text-slate-400">Browser Automation Roadmap</p>
+              <p className="text-[11px] text-slate-400">Cross-Browser Execution Architecture</p>
             </div>
           </div>
           <button
@@ -36,28 +36,28 @@ export const RunNoticeModal: React.FC = () => {
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 space-y-2">
             <h4 className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              Phases 1–4 Architecture Active:
+              Active Phase 5 Execution Capabilities:
             </h4>
             <ul className="text-[11px] text-slate-500 dark:text-slate-400 space-y-1 list-disc list-inside">
-              <li>Interactive visual workflow canvas, action palette, and contextual properties panel</li>
-              <li>Persistent local &amp; extension storage with folders, import/export, and auto-save</li>
-              <li>Cross-browser Chrome (MV3) &amp; Firefox (WebExtensions) adapters &amp; isolated builds</li>
-              <li>Typed runtime messaging, extension popup, context menu, commands, and permissions UI</li>
+              <li>Sequential edge-based execution for Trigger, New Tab, Navigate, Wait, Click, Type, Get Text, and End</li>
+              <li>Real content-script DOM queries, React-safe input typing, and visible element waiting</li>
+              <li>Live per-block canvas status badges, Running monitor, Stop cancellation, and real-time logs</li>
+              <li>Safe MV3 service-worker checkpoint recovery and restricted URL protection</li>
             </ul>
           </div>
 
           <div className="p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/50 space-y-2">
             <h4 className="font-semibold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
               <Cpu className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              Browser Automation Engine (Phase 5):
+              Extension Environment Notice:
             </h4>
             <p className="text-[11px] text-indigo-950/80 dark:text-indigo-300/80">
-              Sequential node execution, DOM element clicking, automated typing, data extraction, and live execution logs are strictly reserved for Phase 5.
+              Live tab creation, navigation, and webpage DOM interaction require running QuickFlow inside Chrome (<code className="font-mono">dist/chrome</code>) or Firefox (<code className="font-mono">dist/firefox</code>). Web Preview validates graphs honestly without simulating fake browser execution.
             </p>
           </div>
 
           <p className="text-[11px] text-slate-500">
-            Per development constraints, fake browser automation, simulated successes, and fabricated execution logs are strictly avoided.
+            Advanced conditional branching, loops, and persistent variable transformations are reserved for Phase 6.
           </p>
         </div>
 

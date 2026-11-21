@@ -8,7 +8,9 @@ import {
   isRestrictedBrowserUrl,
   validateIncomingMessage,
 } from '../../core/browser/messaging/messageValidation';
+import { WorkflowEngine } from '../../core/execution/WorkflowEngine';
 import { WorkflowStorageAdapter } from '../../core/storage/adapter';
+import { Workflow } from '../../core/workflow/schema';
 
 export const CONTEXT_MENU_OPEN_ID = 'quickflow-open-editor';
 export const EXTENSION_STATE_STORAGE_KEY = 'quickflow:ext:runtime_state';
@@ -24,6 +26,7 @@ export interface BackgroundRouterDeps {
   adapter: IBrowserCompatibilityAdapter;
   storage: WorkflowStorageAdapter;
   getPersistedState: () => Promise<PersistedBackgroundState>;
+  engine?: WorkflowEngine;
 }
 
 export function successResponse<T>(data: T, requestId?: string): QuickFlowResponse<T> {
@@ -84,6 +87,7 @@ export async function openEditorTab(
  */
 export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
   const { adapter, storage, getPersistedState } = deps;
+  const engine = deps.engine ?? new WorkflowEngine(adapter);
 
   return async function handleBackgroundMessage(
     rawMessage: unknown
@@ -240,6 +244,39 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
             res?.error?.message || 'Content script is not attached to this tab.',
             reqId
           );
+        }
+
+        case 'START_WORKFLOW_EXECUTION': {
+          const payload = msg.payload as { workflow: Workflow };
+          const result = await engine.startExecution(payload.workflow);
+          if (!result.accepted && result.error?.code === 'EXECUTION_ALREADY_RUNNING') {
+            return errorResponse(result.error.code, result.error.message, reqId);
+          }
+          return successResponse(
+            {
+              accepted: result.accepted,
+              executionId: result.executionId,
+              status: result.status,
+              snapshot: result.snapshot,
+            },
+            reqId
+          );
+        }
+
+        case 'STOP_WORKFLOW_EXECUTION': {
+          const payload = (msg.payload || {}) as { executionId?: string };
+          const stopResult = await engine.stopExecution(payload.executionId);
+          return successResponse(stopResult, reqId);
+        }
+
+        case 'GET_EXECUTION_STATE': {
+          const snapshot = await engine.getSnapshot();
+          return successResponse({ snapshot }, reqId);
+        }
+
+        case 'CLEAR_EXECUTION_LOGS': {
+          await engine.clearLogs();
+          return successResponse({ cleared: true }, reqId);
         }
 
         default:
