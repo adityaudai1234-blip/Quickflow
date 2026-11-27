@@ -7,6 +7,7 @@ import {
 } from '@xyflow/react';
 import { X } from 'lucide-react';
 import { useWorkflowStore } from '../../state/workflowStore';
+import { useExecutionStore } from '../../state/executionStore';
 
 export const QuickFlowEdge: React.FC<EdgeProps> = ({
   id,
@@ -23,6 +24,12 @@ export const QuickFlowEdge: React.FC<EdgeProps> = ({
   data,
 }) => {
   const removeEdge = useWorkflowStore((s) => s.removeEdge);
+  const currentWorkflowId = useWorkflowStore((s) => s.workflow.id);
+  const snapshot = useExecutionStore((s) => s.snapshot);
+
+  const isSameWf = snapshot?.workflowId === currentWorkflowId;
+  const isExecuted = isSameWf && Boolean(snapshot?.executedEdgeIds?.includes(id));
+  const isSkipped = isSameWf && Boolean(snapshot?.skippedEdgeIds?.includes(id));
 
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
@@ -39,7 +46,7 @@ export const QuickFlowEdge: React.FC<EdgeProps> = ({
   if (edgeType === 'condition_true') strokeColor = '#10b981';
   else if (edgeType === 'condition_false') strokeColor = '#f43f5e';
   else if (edgeType === 'loop_body') strokeColor = '#a855f7';
-  else if (edgeType === 'loop_complete') strokeColor = '#64748b';
+  else if (edgeType === 'loop_complete' || edgeType === 'loop_exit') strokeColor = '#64748b';
 
   return (
     <>
@@ -48,9 +55,11 @@ export const QuickFlowEdge: React.FC<EdgeProps> = ({
         markerEnd={markerEnd}
         style={{
           ...style,
-          stroke: selected ? '#4f46e5' : strokeColor,
-          strokeWidth: selected ? 3.5 : 2.2,
-          transition: 'stroke 0.15s ease, stroke-width 0.15s ease',
+          stroke: selected ? '#4f46e5' : isSkipped ? '#94a3b8' : strokeColor,
+          strokeWidth: selected ? 3.5 : isExecuted ? 3 : 2.2,
+          strokeDasharray: isSkipped ? '5 4' : undefined,
+          opacity: isSkipped ? 0.45 : 1,
+          transition: 'stroke 0.15s ease, stroke-width 0.15s ease, opacity 0.15s ease',
         }}
       />
       <EdgeLabelRenderer>

@@ -24,7 +24,7 @@ export type QuickFlowMessageType =
   | 'REQUEST_PERMISSIONS'
   | 'CONTENT_PING'
   | 'CONTENT_PAGE_METADATA'
-  // Phase 5 Execution & Content Script Automation Messages
+  // Phase 5 & 6 Execution & Content Script Automation Messages
   | 'START_WORKFLOW_EXECUTION'
   | 'STOP_WORKFLOW_EXECUTION'
   | 'GET_EXECUTION_STATE'
@@ -33,6 +33,10 @@ export type QuickFlowMessageType =
   | 'EXECUTE_CLICK'
   | 'EXECUTE_TYPE'
   | 'EXECUTE_GET_TEXT'
+  | 'EXECUTE_GET_ATTRIBUTE'
+  | 'EXECUTE_GET_INPUT_VALUE'
+  | 'EXECUTE_GET_ELEMENT_COUNT'
+  | 'EXECUTE_GET_ELEMENTS_DATA'
   | 'WAIT_FOR_ELEMENT';
 
 export interface ExecuteClickPayload {
@@ -63,6 +67,34 @@ export interface ExecuteGetTextPayload {
   timeoutMs?: number;
 }
 
+export interface ExecuteGetAttributePayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  attributeName: string;
+  trimWhitespace?: boolean;
+  waitForElement?: boolean;
+  timeoutMs?: number;
+}
+
+export interface ExecuteGetInputValuePayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  trimWhitespace?: boolean;
+  waitForElement?: boolean;
+  timeoutMs?: number;
+}
+
+export interface ExecuteGetElementCountPayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+}
+
+export interface ExecuteGetElementsDataPayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  maxItems?: number;
+}
+
 export interface WaitForElementPayload {
   selector: string;
   timeoutMs?: number;
@@ -88,6 +120,10 @@ export interface MessagePayloadMap {
   EXECUTE_CLICK: ExecuteClickPayload;
   EXECUTE_TYPE: ExecuteTypePayload;
   EXECUTE_GET_TEXT: ExecuteGetTextPayload;
+  EXECUTE_GET_ATTRIBUTE: ExecuteGetAttributePayload;
+  EXECUTE_GET_INPUT_VALUE: ExecuteGetInputValuePayload;
+  EXECUTE_GET_ELEMENT_COUNT: ExecuteGetElementCountPayload;
+  EXECUTE_GET_ELEMENTS_DATA: ExecuteGetElementsDataPayload;
   WAIT_FOR_ELEMENT: WaitForElementPayload;
 }
 
@@ -100,12 +136,32 @@ export interface WorkflowSummaryItem {
   targetBrowser: string;
 }
 
+export interface ElementDescriptorItem {
+  index: number;
+  tagName: string;
+  text: string;
+  value?: string;
+  href?: string;
+}
+
 export interface AutomationDomResultData {
-  action: 'click' | 'type' | 'get_text' | 'wait_for_element';
+  action:
+    | 'click'
+    | 'type'
+    | 'get_text'
+    | 'get_attribute'
+    | 'get_input_value'
+    | 'get_element_count'
+    | 'get_elements_data'
+    | 'wait_for_element';
   selector: string;
   tagName?: string;
   textPreview?: string;
   value?: string;
+  checked?: boolean;
+  attributeName?: string;
+  count?: number;
+  items?: ElementDescriptorItem[];
   length?: number;
   found?: boolean;
 }
@@ -159,6 +215,10 @@ export interface MessageResponseMap {
   EXECUTE_CLICK: AutomationDomResultData;
   EXECUTE_TYPE: AutomationDomResultData;
   EXECUTE_GET_TEXT: AutomationDomResultData;
+  EXECUTE_GET_ATTRIBUTE: AutomationDomResultData;
+  EXECUTE_GET_INPUT_VALUE: AutomationDomResultData;
+  EXECUTE_GET_ELEMENT_COUNT: AutomationDomResultData;
+  EXECUTE_GET_ELEMENTS_DATA: AutomationDomResultData;
   WAIT_FOR_ELEMENT: AutomationDomResultData;
 }
 

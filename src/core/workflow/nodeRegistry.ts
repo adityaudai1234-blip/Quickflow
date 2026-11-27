@@ -8,8 +8,14 @@ import {
   ClickElementConfig,
   TypeTextConfig,
   GetTextConfig,
+  GetAttributeConfig,
+  GetInputValueConfig,
+  GetElementCountConfig,
+  SetVariableConfig,
   ConditionConfig,
   LoopConfig,
+  BreakConfig,
+  ContinueConfig,
   EndConfig,
 } from './schema';
 
@@ -89,7 +95,7 @@ export const CATEGORY_METADATA: Record<
   },
   logic: {
     label: 'Logic',
-    description: 'Conditions, branching, and repeat loops',
+    description: 'Conditions, branching, loops, and flow signals',
     color: 'purple',
     badge: 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300',
   },
@@ -233,7 +239,7 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     type: 'navigate',
     label: 'Navigate to URL',
     shortLabel: 'Navigate',
-    description: 'Directs browser tab to a specified web address with load timeout.',
+    description: 'Directs browser tab to a specified web address with dynamic variable interpolation.',
     category: 'browser',
     icon: 'Compass',
     color: {
@@ -298,7 +304,7 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     type: 'type_text',
     label: 'Type Text',
     shortLabel: 'Type',
-    description: 'Types keystrokes into an input field or contenteditable element.',
+    description: 'Types static or dynamic variable text into an input field or contenteditable.',
     category: 'browser',
     icon: 'Keyboard',
     color: {
@@ -327,6 +333,39 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
   },
 
   // Data Category
+  set_variable: {
+    type: 'set_variable',
+    label: 'Set Variable',
+    shortLabel: 'Variable',
+    description: 'Creates or updates a typed workflow variable from a literal, variable, or expression.',
+    category: 'data',
+    icon: 'Variable',
+    color: {
+      bg: 'bg-amber-500/10 dark:bg-amber-500/20',
+      border: 'border-amber-500/30 dark:border-amber-500/40',
+      accent: 'text-amber-600 dark:text-amber-400',
+      text: 'text-amber-950 dark:text-amber-100',
+      badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300',
+    },
+    defaultConfig: {
+      variableName: 'counter',
+      variableType: 'number',
+      valueSource: 'literal',
+      value: '0',
+      sensitive: false,
+    } as SetVariableConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: SetVariableConfig) => {
+      const name = cfg.variableName || 'var';
+      const val = cfg.sensitive ? '••••' : cfg.value ?? '';
+      const preview = String(val).length > 14 ? `${String(val).slice(0, 12)}...` : String(val);
+      return `${name} = ${preview || '""'}`;
+    },
+  },
+
   get_text: {
     type: 'get_text',
     label: 'Get Text',
@@ -347,6 +386,7 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
       variableName: 'extractedPrice',
       extractAttribute: 'innerText',
       trimWhitespace: true,
+      timeoutMs: 5000,
     } as GetTextConfig,
     handles: {
       inputs: [{ id: 'input', type: 'target', position: 'left' }],
@@ -358,12 +398,104 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     },
   },
 
+  get_attribute: {
+    type: 'get_attribute',
+    label: 'Get Attribute',
+    shortLabel: 'Attr',
+    description: 'Reads an HTML attribute (href, src, data-*, alt) from an element into a variable.',
+    category: 'data',
+    icon: 'Tag',
+    color: {
+      bg: 'bg-teal-500/10 dark:bg-teal-500/20',
+      border: 'border-teal-500/30 dark:border-teal-500/40',
+      accent: 'text-teal-600 dark:text-teal-400',
+      text: 'text-teal-950 dark:text-teal-100',
+      badge: 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300',
+    },
+    defaultConfig: {
+      selector: 'a.primary-link',
+      selectorType: 'css',
+      attributeName: 'href',
+      variableName: 'linkHref',
+      trimWhitespace: true,
+      timeoutMs: 5000,
+    } as GetAttributeConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: GetAttributeConfig) => {
+      return `@${cfg.attributeName || 'attr'} → $${cfg.variableName || 'var'}`;
+    },
+  },
+
+  get_input_value: {
+    type: 'get_input_value',
+    label: 'Get Input Value',
+    shortLabel: 'Input Val',
+    description: 'Extracts the current value or checked state from a form input, select, or textarea.',
+    category: 'data',
+    icon: 'FormInput',
+    color: {
+      bg: 'bg-lime-500/10 dark:bg-lime-500/20',
+      border: 'border-lime-500/30 dark:border-lime-500/40',
+      accent: 'text-lime-600 dark:text-lime-400',
+      text: 'text-lime-950 dark:text-lime-100',
+      badge: 'bg-lime-100 text-lime-800 dark:bg-lime-900/60 dark:text-lime-300',
+    },
+    defaultConfig: {
+      selector: 'input[name="search"]',
+      selectorType: 'css',
+      variableName: 'inputValue',
+      trimWhitespace: false,
+      timeoutMs: 5000,
+    } as GetInputValueConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: GetInputValueConfig) => {
+      const sel = cfg.selector ? (cfg.selector.length > 14 ? cfg.selector.slice(0, 12) + '...' : cfg.selector) : 'input';
+      return `Input ${sel} → $${cfg.variableName || 'var'}`;
+    },
+  },
+
+  get_element_count: {
+    type: 'get_element_count',
+    label: 'Get Element Count',
+    shortLabel: 'Count',
+    description: 'Counts DOM elements matching a CSS/XPath selector and saves the number to a variable.',
+    category: 'data',
+    icon: 'Hash',
+    color: {
+      bg: 'bg-orange-500/10 dark:bg-orange-500/20',
+      border: 'border-orange-500/30 dark:border-orange-500/40',
+      accent: 'text-orange-600 dark:text-orange-400',
+      text: 'text-orange-950 dark:text-orange-100',
+      badge: 'bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-300',
+    },
+    defaultConfig: {
+      selector: '.product-card',
+      selectorType: 'css',
+      variableName: 'elementCount',
+      timeoutMs: 2000,
+    } as GetElementCountConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: GetElementCountConfig) => {
+      const sel = cfg.selector ? (cfg.selector.length > 14 ? cfg.selector.slice(0, 12) + '...' : cfg.selector) : 'items';
+      return `Count(${sel}) → $${cfg.variableName || 'count'}`;
+    },
+  },
+
   // Logic Category
   condition: {
     type: 'condition',
     label: 'Condition',
     shortLabel: 'If / Else',
-    description: 'Evaluates variables or expressions to branch workflow path into True or False.',
+    description: 'Evaluates single or grouped conditions to branch workflow path into True or False.',
     category: 'logic',
     icon: 'GitFork',
     color: {
@@ -377,6 +509,9 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
       variableName: 'extractedPrice',
       operator: 'exists',
       compareValue: '',
+      conditionMode: 'simple',
+      logicOperator: 'AND',
+      conditions: [],
     } as ConditionConfig,
     handles: {
       inputs: [{ id: 'input', type: 'target', position: 'left' }],
@@ -386,9 +521,17 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
       ],
     },
     summaryFormatter: (cfg: ConditionConfig) => {
+      if (cfg.conditionMode === 'expression' && cfg.expression) {
+        return `If (${cfg.expression.slice(0, 22)})`;
+      }
+      if (cfg.conditionMode === 'group' && Array.isArray(cfg.conditions) && cfg.conditions.length > 0) {
+        return `If ${cfg.conditions.length} rules (${cfg.logicOperator || 'AND'})`;
+      }
       const varName = cfg.variableName ? `$${cfg.variableName}` : '$var';
-      if (cfg.operator === 'exists') return `If ${varName} exists`;
-      return `If ${varName} ${cfg.operator || '='} "${cfg.compareValue || ''}"`;
+      if (['exists', 'not_exists', 'is_empty', 'is_not_empty', 'is_true', 'is_false'].includes(cfg.operator)) {
+        return `If ${varName} ${cfg.operator.replace(/_/g, ' ')}`;
+      }
+      return `If ${varName} ${cfg.operator || '='} "${cfg.compareValue ?? ''}"`;
     },
   },
 
@@ -396,7 +539,7 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     type: 'loop',
     label: 'Loop',
     shortLabel: 'Repeat',
-    description: 'Repeats a sequence of connected workflow blocks across elements or count.',
+    description: 'Repeats connected body blocks for a count, while condition, for-each array, or DOM elements.',
     category: 'logic',
     icon: 'Repeat',
     color: {
@@ -410,15 +553,17 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
       loopType: 'count',
       count: 3,
       elementsSelector: '',
+      arrayVariableName: '',
       whileCondition: '',
-      maxIterations: 10,
-      itemVariableName: 'loopIndex',
+      maxIterations: 25,
+      itemVariableName: 'currentItem',
+      indexVariableName: 'index',
     } as LoopConfig,
     handles: {
       inputs: [{ id: 'input', type: 'target', position: 'left' }],
       outputs: [
         { id: 'body', type: 'source', position: 'right', label: 'Body' },
-        { id: 'complete', type: 'source', position: 'bottom', label: 'Done' },
+        { id: 'complete', type: 'source', position: 'bottom', label: 'Exit' },
       ],
     },
     summaryFormatter: (cfg: LoopConfig) => {
@@ -426,11 +571,63 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
         const sel = cfg.elementsSelector || 'items';
         return `Loop DOM: ${sel.length > 15 ? sel.slice(0, 13) + '..' : sel}`;
       }
-      if (cfg.loopType === 'while') {
-        return `While: ${cfg.whileCondition || 'condition'}`;
+      if (cfg.loopType === 'for_each') {
+        return `ForEach $${cfg.arrayVariableName || 'items'} → $${cfg.itemVariableName || 'item'}`;
       }
-      return `Repeat ${cfg.count || 3} times`;
+      if (cfg.loopType === 'while') {
+        const expr = cfg.whileCondition || `${cfg.whileRules?.length || 0} rule(s)`;
+        return `While ${expr.length > 18 ? expr.slice(0, 16) + '..' : expr}`;
+      }
+      return `Repeat ${cfg.count ?? 3} times`;
     },
+  },
+
+  break: {
+    type: 'break',
+    label: 'Break Loop',
+    shortLabel: 'Break',
+    description: 'Exits the nearest enclosing loop immediately and jumps to Loop Exit.',
+    category: 'logic',
+    icon: 'LogOut',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      reason: 'Exit loop early',
+    } as BreakConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [],
+    },
+    summaryFormatter: (cfg: BreakConfig) => cfg.reason || 'Break enclosing loop',
+  },
+
+  continue: {
+    type: 'continue',
+    label: 'Continue Loop',
+    shortLabel: 'Continue',
+    description: 'Skips remaining blocks in the current loop iteration and advances to next iteration.',
+    category: 'logic',
+    icon: 'SkipForward',
+    color: {
+      bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
+      border: 'border-indigo-500/30 dark:border-indigo-500/40',
+      accent: 'text-indigo-600 dark:text-indigo-400',
+      text: 'text-indigo-950 dark:text-indigo-100',
+      badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300',
+    },
+    defaultConfig: {
+      reason: 'Skip to next iteration',
+    } as ContinueConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [],
+    },
+    summaryFormatter: (cfg: ContinueConfig) => cfg.reason || 'Next loop iteration',
   },
 };
 

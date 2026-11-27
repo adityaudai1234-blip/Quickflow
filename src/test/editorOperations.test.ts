@@ -101,9 +101,16 @@ describe('Editor Operations & Workflow State Management', () => {
     };
     expect(store.isValidConnection(existingConn)).toBe(false);
 
-    // New valid connection
-    const validConn = { source: node1, target: store.workflow.nodes[4].id, sourceHandle: 'output', targetHandle: 'input' };
-    expect(store.isValidConnection(validConn)).toBe(true);
+    // New valid connection from an unconnected source handle
+    const freshWait = store.addNode('wait', { x: 200, y: 300 });
+    const latestStore = useWorkflowStore.getState();
+    const validConn = {
+      source: freshWait,
+      target: latestStore.workflow.nodes[4].id,
+      sourceHandle: 'output',
+      targetHandle: 'input',
+    };
+    expect(latestStore.isValidConnection(validConn)).toBe(true);
   });
 
   it('supports undo and redo for editing operations', () => {

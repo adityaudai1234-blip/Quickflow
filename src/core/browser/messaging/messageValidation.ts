@@ -24,6 +24,10 @@ const VALID_MESSAGE_TYPES = new Set<QuickFlowMessageType>([
   'EXECUTE_CLICK',
   'EXECUTE_TYPE',
   'EXECUTE_GET_TEXT',
+  'EXECUTE_GET_ATTRIBUTE',
+  'EXECUTE_GET_INPUT_VALUE',
+  'EXECUTE_GET_ELEMENT_COUNT',
+  'EXECUTE_GET_ELEMENTS_DATA',
   'WAIT_FOR_ELEMENT',
 ]);
 
@@ -318,6 +322,81 @@ export function validateMessagePayload(
           trimWhitespace: p.trimWhitespace !== false,
           waitForElement: p.waitForElement !== false,
           timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+        },
+      };
+    }
+
+    case 'EXECUTE_GET_ATTRIBUTE': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_GET_ATTRIBUTE requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_GET_ATTRIBUTE');
+      if (!selCheck.valid) return selCheck;
+      if (typeof p.attributeName !== 'string' || !p.attributeName.trim()) {
+        return { valid: false, error: 'EXECUTE_GET_ATTRIBUTE requires a non-empty attributeName' };
+      }
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          attributeName: p.attributeName.trim(),
+          trimWhitespace: p.trimWhitespace !== false,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+        },
+      };
+    }
+
+    case 'EXECUTE_GET_INPUT_VALUE': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_GET_INPUT_VALUE requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_GET_INPUT_VALUE');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          trimWhitespace: p.trimWhitespace !== false,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+        },
+      };
+    }
+
+    case 'EXECUTE_GET_ELEMENT_COUNT': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_GET_ELEMENT_COUNT requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_GET_ELEMENT_COUNT');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+        },
+      };
+    }
+
+    case 'EXECUTE_GET_ELEMENTS_DATA': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_GET_ELEMENTS_DATA requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_GET_ELEMENTS_DATA');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          maxItems: typeof p.maxItems === 'number' ? Math.min(Math.max(Math.floor(p.maxItems), 1), 1000) : 500,
         },
       };
     }

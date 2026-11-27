@@ -1,6 +1,10 @@
 import { browserAdapter } from '../../core/browser/adapter';
 import {
   ExecuteClickPayload,
+  ExecuteGetAttributePayload,
+  ExecuteGetElementCountPayload,
+  ExecuteGetElementsDataPayload,
+  ExecuteGetInputValuePayload,
   ExecuteGetTextPayload,
   ExecuteTypePayload,
   WaitForElementPayload,
@@ -13,6 +17,10 @@ import { IContentBridgeCapabilities } from '../../core/browser/types';
 import {
   ContentActionError,
   performClickAction,
+  performGetAttributeAction,
+  performGetElementCountAction,
+  performGetElementsDataAction,
+  performGetInputValueAction,
   performGetTextAction,
   performTypeAction,
   performWaitForElement,
@@ -153,6 +161,38 @@ function initQuickFlowContentScript(): void {
 
         case 'EXECUTE_GET_TEXT': {
           const data = await performGetTextAction(document, msg.payload as ExecuteGetTextPayload);
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_GET_ATTRIBUTE': {
+          const data = await performGetAttributeAction(
+            document,
+            msg.payload as ExecuteGetAttributePayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_GET_INPUT_VALUE': {
+          const data = await performGetInputValueAction(
+            document,
+            msg.payload as ExecuteGetInputValuePayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_GET_ELEMENT_COUNT': {
+          const data = await performGetElementCountAction(
+            document,
+            msg.payload as ExecuteGetElementCountPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_GET_ELEMENTS_DATA': {
+          const data = await performGetElementsDataAction(
+            document,
+            msg.payload as ExecuteGetElementsDataPayload
+          );
           return { ok: true, requestId: msg.requestId, data };
         }
 

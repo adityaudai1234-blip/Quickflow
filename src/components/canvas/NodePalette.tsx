@@ -102,7 +102,7 @@ export const NodePalette: React.FC = () => {
                 : 'bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
-            All (10)
+            All ({allDefinitions.length})
           </button>
           {(['flow', 'browser', 'data', 'logic'] as const).map((catKey) => {
             const meta = CATEGORY_METADATA[catKey];

@@ -1,6 +1,11 @@
 import {
   AutomationDomResultData,
+  ElementDescriptorItem,
   ExecuteClickPayload,
+  ExecuteGetAttributePayload,
+  ExecuteGetElementCountPayload,
+  ExecuteGetElementsDataPayload,
+  ExecuteGetInputValuePayload,
   ExecuteGetTextPayload,
   ExecuteTypePayload,
   WaitForElementPayload,
@@ -50,6 +55,51 @@ function querySingleElement(
 
   try {
     return doc.querySelector(trimmed) as HTMLElement | null;
+  } catch (err) {
+    throw new ContentActionError(
+      'INVALID_SELECTOR',
+      `Invalid CSS selector: "${trimmed}"`,
+      err instanceof Error ? err.message : undefined
+    );
+  }
+}
+
+function queryAllElements(
+  doc: Document,
+  selector: string,
+  selectorType: 'css' | 'xpath' = 'css'
+): HTMLElement[] {
+  const trimmed = selector.trim();
+  if (!trimmed) {
+    throw new ContentActionError('INVALID_SELECTOR', 'Selector cannot be empty.');
+  }
+
+  if (selectorType === 'xpath') {
+    try {
+      const snap = doc.evaluate(
+        trimmed,
+        doc,
+        null,
+        7, // XPathResult.ORDERED_NODE_SNAPSHOT_TYPE
+        null
+      );
+      const out: HTMLElement[] = [];
+      for (let i = 0; i < snap.snapshotLength; i++) {
+        const node = snap.snapshotItem(i);
+        if (node) out.push(node as HTMLElement);
+      }
+      return out;
+    } catch (err) {
+      throw new ContentActionError(
+        'INVALID_SELECTOR',
+        `Invalid XPath selector: "${trimmed}"`,
+        err instanceof Error ? err.message : undefined
+      );
+    }
+  }
+
+  try {
+    return Array.from(doc.querySelectorAll(trimmed)) as HTMLElement[];
   } catch (err) {
     throw new ContentActionError(
       'INVALID_SELECTOR',
@@ -413,5 +463,152 @@ export async function performGetTextAction(
     tagName: tag.toLowerCase() || 'element',
     value: extracted,
     length: extracted.length,
+  };
+}
+
+export async function performGetAttributeAction(
+  doc: Document,
+  payload: ExecuteGetAttributePayload
+): Promise<AutomationDomResultData> {
+  const el = (await waitForDomElement(doc, payload.selector, {
+    waitForElement: payload.waitForElement !== false,
+    timeoutMs: payload.timeoutMs ?? 5000,
+    selectorType: payload.selectorType || 'css',
+  })) as any;
+
+  const tag = (el.tagName || '').toUpperCase();
+  const attrName = (payload.attributeName || '').trim();
+  if (!attrName) {
+    throw new ContentActionError('INVALID_SELECTOR', 'Attribute name cannot be empty.');
+  }
+
+  if (tag === 'INPUT' && String(el.type || '').toLowerCase() === 'password' && attrName === 'value') {
+    throw new ContentActionError(
+      'PERMISSION_DENIED',
+      'Extracting values from password inputs is blocked for user privacy.'
+    );
+  }
+
+  let extracted = '';
+  if (attrName === 'value' && 'value' in el) {
+    extracted = String(el.value ?? '');
+  } else if (attrName === 'href' && typeof el.href === 'string' && el.getAttribute?.('href') !== null) {
+    extracted = el.getAttribute('href') ?? el.href;
+  } else {
+    extracted = String(el.getAttribute?.(attrName) ?? '');
+  }
+
+  if (payload.trimWhitespace !== false) {
+    extracted = extracted.trim();
+  }
+
+  return {
+    action: 'get_attribute',
+    selector: payload.selector,
+    tagName: tag.toLowerCase() || 'element',
+    attributeName: attrName,
+    value: extracted,
+    length: extracted.length,
+  };
+}
+
+export async function performGetInputValueAction(
+  doc: Document,
+  payload: ExecuteGetInputValuePayload
+): Promise<AutomationDomResultData> {
+  const el = (await waitForDomElement(doc, payload.selector, {
+    waitForElement: payload.waitForElement !== false,
+    timeoutMs: payload.timeoutMs ?? 5000,
+    selectorType: payload.selectorType || 'css',
+  })) as any;
+
+  const tag = (el.tagName || '').toUpperCase();
+  const inputType = tag === 'INPUT' ? String(el.type || 'text').toLowerCase() : '';
+
+  if (tag === 'INPUT' && inputType === 'password') {
+    throw new ContentActionError(
+      'PERMISSION_DENIED',
+      'Reading values from password input fields is blocked for privacy and security.'
+    );
+  }
+
+  if (tag === 'INPUT' && (inputType === 'checkbox' || inputType === 'radio')) {
+    const checked = Boolean(el.checked);
+    return {
+      action: 'get_input_value',
+      selector: payload.selector,
+      tagName: tag.toLowerCase(),
+      value: checked ? String(el.value ?? 'true') : '',
+      checked,
+      length: checked ? 1 : 0,
+    };
+  }
+
+  let value = '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+    value = String(el.value ?? '');
+  } else if (el.isContentEditable === true || el.getAttribute?.('contenteditable') === 'true') {
+    value = String(el.textContent ?? '');
+  } else {
+    throw new ContentActionError(
+      'ELEMENT_NOT_INTERACTABLE',
+      `Element "${payload.selector}" (<${tag.toLowerCase() || 'unknown'}>) is not a form input control.`
+    );
+  }
+
+  if (payload.trimWhitespace !== false) {
+    value = value.trim();
+  }
+
+  return {
+    action: 'get_input_value',
+    selector: payload.selector,
+    tagName: tag.toLowerCase(),
+    value,
+    length: value.length,
+  };
+}
+
+export async function performGetElementCountAction(
+  doc: Document,
+  payload: ExecuteGetElementCountPayload
+): Promise<AutomationDomResultData> {
+  const matches = queryAllElements(doc, payload.selector, payload.selectorType || 'css');
+  return {
+    action: 'get_element_count',
+    selector: payload.selector,
+    count: matches.length,
+    found: matches.length > 0,
+  };
+}
+
+export async function performGetElementsDataAction(
+  doc: Document,
+  payload: ExecuteGetElementsDataPayload
+): Promise<AutomationDomResultData> {
+  const matches = queryAllElements(doc, payload.selector, payload.selectorType || 'css');
+  const maxItems = Math.min(Math.max(payload.maxItems ?? 500, 1), 1000);
+  const sliced = matches.slice(0, maxItems);
+
+  const items: ElementDescriptorItem[] = sliced.map((el: any, index: number) => {
+    const tag = String(el.tagName || 'element').toLowerCase();
+    const isPassword = tag === 'input' && String(el.type || '').toLowerCase() === 'password';
+    const rawText = (el.innerText || el.textContent || '').trim();
+    const rawVal = !isPassword && 'value' in el && el.value !== undefined ? String(el.value) : undefined;
+    const href = typeof el.getAttribute === 'function' ? el.getAttribute('href') ?? undefined : undefined;
+    return {
+      index,
+      tagName: tag,
+      text: rawText.slice(0, 500),
+      ...(rawVal !== undefined ? { value: rawVal } : {}),
+      ...(href ? { href } : {}),
+    };
+  });
+
+  return {
+    action: 'get_elements_data',
+    selector: payload.selector,
+    count: matches.length,
+    items,
   };
 }

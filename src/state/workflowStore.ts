@@ -11,6 +11,7 @@ import {
 } from '@xyflow/react';
 import {
   NodeType,
+  VariableDefinition,
   Workflow,
   WorkflowEdge,
   WorkflowNode,
@@ -57,6 +58,7 @@ export interface WorkflowState {
   setWorkflowDescription: (desc: string) => void;
   setWorkflowFolder: (folderId: string | null) => Promise<void>;
   setWorkflowTags: (tags: string[]) => void;
+  setWorkflowVariables: (variables: VariableDefinition[]) => void;
   createNewWorkflow: (
     name: string,
     description?: string,
@@ -360,11 +362,33 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => {
         return false;
       }
 
-      // Rule 3: Valid source and target handles
+      // Rule 3: Valid source and target nodes and handle cardinality
       const sourceNode = workflow.nodes.find((n) => n.id === connection.source);
       const targetNode = workflow.nodes.find((n) => n.id === connection.target);
 
       if (!sourceNode || !targetNode) {
+        return false;
+      }
+
+      const sourceType = sourceNode.data?.nodeType;
+      const targetType = targetNode.data?.nodeType;
+
+      // Terminal/control nodes with no outputs cannot be edge sources
+      if (sourceType === 'end' || sourceType === 'break' || sourceType === 'continue') {
+        return false;
+      }
+
+      // Trigger nodes cannot accept incoming edges
+      if (targetType === 'trigger') {
+        return false;
+      }
+
+      // Enforce at most 1 outgoing edge per source handle (output / true / false / body / complete)
+      const sourceHandleKey = connection.sourceHandle || 'output';
+      const handleAlreadyUsed = workflow.edges.some(
+        (e) => e.source === connection.source && (e.sourceHandle || 'output') === sourceHandleKey
+      );
+      if (handleAlreadyUsed) {
         return false;
       }
 
@@ -988,6 +1012,17 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => {
       const { workflow } = get();
       const updated = { ...workflow, tags, updatedAt: Date.now() };
       set({ workflow: updated, saveStatus: 'unsaved_changes' });
+    },
+
+    setWorkflowVariables: (variables: VariableDefinition[]) => {
+      const { workflow } = get();
+      const updated = { ...workflow, variables, updatedAt: Date.now() };
+      const validation = validateWorkflow(updated);
+      set({
+        workflow: updated,
+        saveStatus: 'unsaved_changes',
+        validation,
+      });
     },
 
     createNewWorkflow: async (

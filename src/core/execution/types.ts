@@ -1,4 +1,5 @@
-import { NodeType, Workflow, WorkflowNode } from '../workflow/schema';
+import { NodeType, VariableType, Workflow, WorkflowNode } from '../workflow/schema';
+import type { VariableManager } from './variables/VariableManager';
 
 export type ExecutionStatus =
   | 'idle'
@@ -34,7 +35,68 @@ export type ExecutionErrorCode =
   | 'BROWSER_API_FAILURE'
   | 'EXECUTION_CANCELLED'
   | 'EXECUTION_ALREADY_RUNNING'
-  | 'EXECUTION_FAILED';
+  | 'EXECUTION_FAILED'
+  // Phase 6 Variable, Logic, Expression & Control Flow error codes
+  | 'MISSING_VARIABLE'
+  | 'INVALID_VARIABLE'
+  | 'INVALID_EXPRESSION'
+  | 'EXECUTION_LIMIT_EXCEEDED'
+  | 'BREAK_OUTSIDE_LOOP'
+  | 'CONTINUE_OUTSIDE_LOOP';
+
+export interface ExecutionLimits {
+  maxExecutionSteps: number;
+  maxLoopIterations: number;
+  maxLoopDepth: number;
+  maxDurationMs: number;
+}
+
+export const DEFAULT_EXECUTION_LIMITS: ExecutionLimits = {
+  maxExecutionSteps: 500,
+  maxLoopIterations: 1000,
+  maxLoopDepth: 4,
+  maxDurationMs: 600_000,
+};
+
+export interface VariableEntry {
+  name: string;
+  type: VariableType;
+  value: unknown;
+  sensitive?: boolean;
+  updatedAt: number;
+  sourceNodeId?: string;
+}
+
+export type ExecutionSignal =
+  | { type: 'NEXT' }
+  | { type: 'BRANCH'; branch: 'true' | 'false' }
+  | { type: 'BREAK'; reason?: string }
+  | { type: 'CONTINUE'; reason?: string }
+  | { type: 'END' };
+
+export interface LoopFrame {
+  loopNodeId: string;
+  loopLabel: string;
+  loopType: 'count' | 'elements' | 'while' | 'for_each';
+  currentIteration: number; // 1-based while executing body
+  maxIterations: number;
+  totalItems?: number;
+  items?: unknown[];
+  itemVariableName?: string;
+  indexVariableName?: string;
+  bodyStartNodeId: string | null;
+  completeTargetNodeId: string | null;
+  bodyNodeIds: string[];
+}
+
+export interface BranchDecision {
+  nodeId: string;
+  nodeLabel: string;
+  result: boolean;
+  selectedHandle: 'true' | 'false';
+  summary: string;
+  evaluatedAt: number;
+}
 
 export interface ExecutionError {
   code: ExecutionErrorCode;
@@ -56,12 +118,14 @@ export interface ExecutionLogEntry {
   level: ExecutionLogLevel;
   message: string;
   errorDetails?: string;
+  category?: 'execution' | 'browser' | 'variable' | 'condition' | 'loop' | 'control';
 }
 
 export interface NodeActionResult {
   ok: boolean;
   summary: string;
   data?: Record<string, unknown>;
+  signal?: ExecutionSignal;
   error?: {
     code: ExecutionErrorCode;
     message: string;
@@ -80,8 +144,13 @@ export interface ExecutionContext {
   createdTabIds: number[];
   startedAt: number;
   completedAt: number | null;
-  /** Reserved placeholder for Phase 6 variables; Phase 5 only records basic extracted preview if needed */
   variables: Record<string, unknown>;
+  variableEntries: Record<string, VariableEntry>;
+  lastActionOutput: unknown;
+  loopStack: LoopFrame[];
+  branchDecisions: Record<string, BranchDecision>;
+  executedEdgeIds: string[];
+  skippedEdgeIds: string[];
   cancellationRequested: boolean;
   error: ExecutionError | null;
   logs: ExecutionLogEntry[];
@@ -102,6 +171,12 @@ export interface ExecutionSnapshot {
   createdTabIds: number[];
   startedAt: number;
   completedAt: number | null;
+  variables?: Record<string, unknown>;
+  variableEntries?: Record<string, VariableEntry>;
+  loopStack?: LoopFrame[];
+  branchDecisions?: Record<string, BranchDecision>;
+  executedEdgeIds?: string[];
+  skippedEdgeIds?: string[];
   error: ExecutionError | null;
   logs: ExecutionLogEntry[];
   nodeStates: Record<string, NodeExecutionState>;
@@ -135,8 +210,14 @@ export interface NodeExecutorContext {
   workflow: Workflow;
   node: WorkflowNode;
   context: ExecutionContext;
+  variableManager?: VariableManager;
   signal: AbortSignal;
-  log: (level: ExecutionLogLevel, message: string, errorDetails?: string) => void;
+  log: (
+    level: ExecutionLogLevel,
+    message: string,
+    errorDetails?: string,
+    category?: ExecutionLogEntry['category']
+  ) => void;
   setStatus: (status: ExecutionStatus) => void;
 }
 

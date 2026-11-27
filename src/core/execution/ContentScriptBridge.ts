@@ -5,9 +5,12 @@ import {
 import {
   AutomationDomResultData,
   ExecuteClickPayload,
+  ExecuteGetAttributePayload,
+  ExecuteGetElementCountPayload,
+  ExecuteGetElementsDataPayload,
+  ExecuteGetInputValuePayload,
   ExecuteGetTextPayload,
   ExecuteTypePayload,
-  QuickFlowMessageType,
   WaitForElementPayload,
 } from '../browser/messaging/messageTypes';
 import { isRestrictedBrowserUrl } from '../browser/messaging/messageValidation';
@@ -46,13 +49,27 @@ export class ContentScriptBridge {
     }
   }
 
-  private async sendAutomationCommand<K extends 'EXECUTE_CLICK' | 'EXECUTE_TYPE' | 'EXECUTE_GET_TEXT' | 'WAIT_FOR_ELEMENT'>(
+  private async sendAutomationCommand<
+    K extends
+      | 'EXECUTE_CLICK'
+      | 'EXECUTE_TYPE'
+      | 'EXECUTE_GET_TEXT'
+      | 'EXECUTE_GET_ATTRIBUTE'
+      | 'EXECUTE_GET_INPUT_VALUE'
+      | 'EXECUTE_GET_ELEMENT_COUNT'
+      | 'EXECUTE_GET_ELEMENTS_DATA'
+      | 'WAIT_FOR_ELEMENT'
+  >(
     tabId: number,
     type: K,
     payload:
       | ExecuteClickPayload
       | ExecuteTypePayload
       | ExecuteGetTextPayload
+      | ExecuteGetAttributePayload
+      | ExecuteGetInputValuePayload
+      | ExecuteGetElementCountPayload
+      | ExecuteGetElementsDataPayload
       | WaitForElementPayload,
     signal?: AbortSignal
   ): Promise<AutomationDomResultData> {
@@ -201,6 +218,38 @@ export class ContentScriptBridge {
     signal?: AbortSignal
   ): Promise<AutomationDomResultData> {
     return this.sendAutomationCommand(tabId, 'EXECUTE_GET_TEXT', payload, signal);
+  }
+
+  async executeGetAttribute(
+    tabId: number,
+    payload: ExecuteGetAttributePayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_GET_ATTRIBUTE', payload, signal);
+  }
+
+  async executeGetInputValue(
+    tabId: number,
+    payload: ExecuteGetInputValuePayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_GET_INPUT_VALUE', payload, signal);
+  }
+
+  async executeGetElementCount(
+    tabId: number,
+    payload: ExecuteGetElementCountPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_GET_ELEMENT_COUNT', payload, signal);
+  }
+
+  async executeGetElementsData(
+    tabId: number,
+    payload: ExecuteGetElementsDataPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_GET_ELEMENTS_DATA', payload, signal);
   }
 
   async waitForElement(

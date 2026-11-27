@@ -16,14 +16,20 @@ describe('Node Registry', () => {
     'click_element',
     'type_text',
     'get_text',
+    'get_attribute',
+    'get_input_value',
+    'get_element_count',
+    'set_variable',
     'condition',
     'loop',
+    'break',
+    'continue',
     'end',
   ];
 
-  it('contains exactly the 10 initial node types defined for Phase 1', () => {
+  it('contains all 16 node types registered through Phase 6', () => {
     const registeredTypes = Object.keys(NODE_REGISTRY);
-    expect(registeredTypes).toHaveLength(10);
+    expect(registeredTypes).toHaveLength(16);
     expectedTypes.forEach((type) => {
       expect(registeredTypes).toContain(type);
       expect(isValidNodeType(type)).toBe(true);
@@ -44,16 +50,24 @@ describe('Node Registry', () => {
     expect(endDef.handles.inputs.length).toBeGreaterThan(0);
     expect(endDef.handles.outputs).toHaveLength(0); // End has no outputs
 
+    const breakDef = getNodeDefinition('break');
+    expect(breakDef.handles.inputs.length).toBeGreaterThan(0);
+    expect(breakDef.handles.outputs).toHaveLength(0);
+
+    const continueDef = getNodeDefinition('continue');
+    expect(continueDef.handles.inputs.length).toBeGreaterThan(0);
+    expect(continueDef.handles.outputs).toHaveLength(0);
+
     const conditionDef = getNodeDefinition('condition');
     expect(conditionDef.handles.outputs.length).toBe(2); // True and False outputs
     expect(conditionDef.handles.outputs.map((h) => h.id)).toEqual(['true', 'false']);
 
     const loopDef = getNodeDefinition('loop');
-    expect(loopDef.handles.outputs.length).toBe(2); // Body and Done outputs
+    expect(loopDef.handles.outputs.length).toBe(2); // Body and Complete outputs
     expect(loopDef.handles.outputs.map((h) => h.id)).toEqual(['body', 'complete']);
   });
 
-  it('has functional summary formatters for all 10 node types', () => {
+  it('has functional summary formatters for all 16 node types', () => {
     getAllNodeDefinitions().forEach((def) => {
       expect(typeof def.summaryFormatter).toBe('function');
       const summary = def.summaryFormatter(def.defaultConfig);
@@ -62,7 +76,7 @@ describe('Node Registry', () => {
     });
   });
 
-  it('organizes nodes into the 4 primary Phase 2 categories', () => {
+  it('organizes nodes into the 4 primary workflow categories', () => {
     expect(getNodeDefinition('trigger').category).toBe('flow');
     expect(getNodeDefinition('wait').category).toBe('flow');
     expect(getNodeDefinition('end').category).toBe('flow');
@@ -73,8 +87,14 @@ describe('Node Registry', () => {
     expect(getNodeDefinition('type_text').category).toBe('browser');
 
     expect(getNodeDefinition('get_text').category).toBe('data');
+    expect(getNodeDefinition('get_attribute').category).toBe('data');
+    expect(getNodeDefinition('get_input_value').category).toBe('data');
+    expect(getNodeDefinition('get_element_count').category).toBe('data');
+    expect(getNodeDefinition('set_variable').category).toBe('data');
 
     expect(getNodeDefinition('condition').category).toBe('logic');
     expect(getNodeDefinition('loop').category).toBe('logic');
+    expect(getNodeDefinition('break').category).toBe('logic');
+    expect(getNodeDefinition('continue').category).toBe('logic');
   });
 });

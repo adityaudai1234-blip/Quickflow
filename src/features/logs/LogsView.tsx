@@ -313,6 +313,11 @@ export const LogsView: React.FC = () => {
                             <ArrowUpRight className="w-3 h-3" />
                           </button>
                         )}
+                        {entry.category && entry.category !== 'execution' && (
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50">
+                            {entry.category}
+                          </span>
+                        )}
                         <span className="text-slate-800 dark:text-slate-200 break-words">
                           {entry.message}
                         </span>

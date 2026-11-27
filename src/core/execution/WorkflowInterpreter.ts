@@ -1,7 +1,12 @@
-import { Workflow, WorkflowNode } from '../workflow/schema';
-import { validateWorkflow } from '../workflow/validation';
-import { PHASE5_SUPPORTED_NODE_TYPES } from './NodeExecutorRegistry';
-import { ExecutionError, ExecutionErrorCode, ExecutionPathResult } from './types';
+import { Workflow, WorkflowEdge, WorkflowNode } from '../workflow/schema';
+import { computeLoopBodyNodeIds, validateWorkflow } from '../workflow/validation';
+import { PHASE6_SUPPORTED_NODE_TYPES } from './NodeExecutorRegistry';
+import {
+  DEFAULT_EXECUTION_LIMITS,
+  ExecutionError,
+  ExecutionErrorCode,
+  ExecutionPathResult,
+} from './types';
 
 function createError(
   executionId: string,
@@ -20,10 +25,58 @@ function createError(
   };
 }
 
+export interface LoopGraphInfo {
+  bodyEdge?: WorkflowEdge;
+  completeEdge?: WorkflowEdge;
+  bodyNodeIds: Set<string>;
+}
+
+export function getOutgoingEdgesForNode(edges: WorkflowEdge[], nodeId: string): WorkflowEdge[] {
+  return edges.filter((e) => e.source === nodeId);
+}
+
+export function resolveConditionOutgoingEdges(
+  edges: WorkflowEdge[],
+  conditionNodeId: string
+): { trueEdge?: WorkflowEdge; falseEdge?: WorkflowEdge } {
+  const outgoing = getOutgoingEdgesForNode(edges, conditionNodeId);
+  const trueEdge = outgoing.find(
+    (e) => e.sourceHandle === 'true' || e.data?.edgeType === 'condition_true'
+  );
+  const falseEdge = outgoing.find(
+    (e) => e.sourceHandle === 'false' || e.data?.edgeType === 'condition_false'
+  );
+  return { trueEdge, falseEdge };
+}
+
+export function resolveLoopGraphInfo(
+  edges: WorkflowEdge[],
+  loopNodeId: string
+): LoopGraphInfo {
+  const outgoing = getOutgoingEdgesForNode(edges, loopNodeId);
+  const bodyEdge = outgoing.find(
+    (e) => e.sourceHandle === 'body' || e.data?.edgeType === 'loop_body'
+  );
+  const completeEdge = outgoing.find(
+    (e) =>
+      e.sourceHandle === 'complete' ||
+      e.sourceHandle === 'loop_exit' ||
+      e.data?.edgeType === 'loop_complete' ||
+      e.data?.edgeType === 'loop_exit'
+  );
+  const bodyNodeIds = computeLoopBodyNodeIds(loopNodeId, edges);
+  return { bodyEdge, completeEdge, bodyNodeIds };
+}
+
 /**
- * Resolves the strict edge-following sequential execution path from Trigger to End
- * and validates all Phase 5 execution prerequisites.
- * Visual node coordinates (position.x / position.y) are never used for execution ordering.
+ * Validates all Phase 6 execution prerequisites and resolves reachable nodes via graph traversal
+ * strictly following edges (never visual node coordinates).
+ *
+ * Supports:
+ * - Conditional diamond/split branches (`true` / `false`)
+ * - Loops (`count`, `while`, `for_each`, `elements`) with explicit back-edges or open body chains
+ * - `break` and `continue` strictly inside loop scopes
+ * - Rejects invalid non-loop cycles
  */
 export function validateWorkflowForExecution(
   workflow: Workflow | null | undefined,
@@ -139,7 +192,7 @@ export function validateWorkflowForExecution(
     );
   }
 
-  // Run static field/schema validation from Phase 2/3
+  // Run static field/schema validation
   const staticValidation = validateWorkflow(workflow);
   if (!staticValidation.isValid) {
     for (const valErr of staticValidation.errors) {
@@ -147,7 +200,12 @@ export function validateWorkflowForExecution(
       if (valErr.field === 'url') code = 'INVALID_URL';
       else if (valErr.field === 'selector' || valErr.field === 'elementsSelector') code = 'INVALID_SELECTOR';
       else if (valErr.code === 'SELF_CONNECTION') code = 'CYCLE_DETECTED';
-      else if (
+      else if (valErr.code === 'BREAK_OUTSIDE_LOOP') code = 'BREAK_OUTSIDE_LOOP';
+      else if (valErr.code === 'CONTINUE_OUTSIDE_LOOP') code = 'CONTINUE_OUTSIDE_LOOP';
+      else if (valErr.code === 'INVALID_VARIABLE_NAME') code = 'INVALID_VARIABLE';
+      else if (valErr.code === 'INVALID_VARIABLE_REFERENCE' || valErr.code === 'INVALID_CONDITION_CONFIG') {
+        code = 'INVALID_EXPRESSION';
+      } else if (
         valErr.code === 'INVALID_EDGE_SOURCE' ||
         valErr.code === 'INVALID_EDGE_TARGET' ||
         valErr.code === 'DUPLICATE_EDGE'
@@ -155,7 +213,6 @@ export function validateWorkflowForExecution(
         code = 'INVALID_CONNECTION';
       }
 
-      // Avoid duplicating self-connection / edge target errors already added
       const alreadyHasSimilar = errors.some(
         (e) => e.nodeId === valErr.nodeId && e.message === valErr.message
       );
@@ -165,87 +222,191 @@ export function validateWorkflowForExecution(
     }
   }
 
-  // Trace sequential execution path strictly via connected edges starting at Trigger
+  // Graph traversal & reachability validation from Trigger
   const orderedNodes: WorkflowNode[] = [];
   if (triggers.length === 1) {
-    const visited = new Set<string>();
-    let current: WorkflowNode | undefined = triggers[0];
-    let reachedEnd = false;
+    const visitedInOrder = new Set<string>();
+    const activeAncestorStack = new Set<string>();
+    const loopInfoMap = new Map<string, LoopGraphInfo>();
 
-    while (current) {
-      if (visited.has(current.id)) {
+    for (const n of workflow.nodes) {
+      if (n.data?.nodeType === 'loop') {
+        loopInfoMap.set(n.id, resolveLoopGraphInfo(workflow.edges, n.id));
+      }
+    }
+
+    let reachedAnyEnd = false;
+
+    const traverse = (nodeId: string, activeLoopStack: string[]): void => {
+      const node = nodeMap.get(nodeId);
+      if (!node) return;
+
+      // Cycle detection: if target is currently on DFS recursion stack,
+      // allow ONLY if target is an enclosing loop header in activeLoopStack (valid loop back-edge)
+      if (activeAncestorStack.has(nodeId)) {
+        if (activeLoopStack.includes(nodeId)) {
+          return; // Valid back-edge closing a loop body
+        }
         errors.push(
           createError(
             executionId,
             'CYCLE_DETECTED',
-            `Cycle detected in workflow graph at block "${current.data?.label || current.id}". Loops are not supported in Phase 5.`,
-            current.id
+            `Invalid cycle detected in workflow graph at block "${node.data?.label || node.id}". Only Loop blocks may repeat execution paths.`,
+            node.id
           )
         );
-        break;
+        return;
       }
 
-      visited.add(current.id);
-      orderedNodes.push(current);
+      const alreadyVisited = visitedInOrder.has(nodeId);
+      if (!alreadyVisited) {
+        visitedInOrder.add(nodeId);
+        orderedNodes.push(node);
+      } else {
+        // Diamond convergence or already validated subgraph
+        return;
+      }
 
-      const nodeType = current.data?.nodeType;
-      if (!nodeType || !PHASE5_SUPPORTED_NODE_TYPES.has(nodeType)) {
-        const msg =
-          nodeType === 'condition' || nodeType === 'loop'
-            ? `Block "${current.data?.label || current.id}" (${nodeType}) requires Phase 6 logic engine support and cannot execute in Phase 5.`
-            : `Unsupported block type "${String(nodeType)}" on "${current.data?.label || current.id}".`;
-        errors.push(createError(executionId, 'UNSUPPORTED_NODE', msg, current.id));
-        break;
+      const nodeType = node.data?.nodeType;
+      if (!nodeType || !PHASE6_SUPPORTED_NODE_TYPES.has(nodeType)) {
+        errors.push(
+          createError(
+            executionId,
+            'UNSUPPORTED_NODE',
+            `Unsupported block type "${String(nodeType)}" on "${node.data?.label || node.id}".`,
+            node.id
+          )
+        );
+        return;
       }
 
       if (nodeType === 'end') {
-        reachedEnd = true;
-        break;
+        reachedAnyEnd = true;
+        return;
       }
 
-      const outgoing = workflow.edges.filter((e) => e.source === current!.id);
-      if (outgoing.length === 0) {
-        errors.push(
-          createError(
-            executionId,
-            'INVALID_CONNECTION',
-            `Block "${current.data?.label || current.id}" has no outgoing connection to reach an End block.`,
-            current.id
-          )
-        );
-        break;
+      if (nodeType === 'break' || nodeType === 'continue') {
+        if (activeLoopStack.length === 0) {
+          errors.push(
+            createError(
+              executionId,
+              nodeType === 'break' ? 'BREAK_OUTSIDE_LOOP' : 'CONTINUE_OUTSIDE_LOOP',
+              `Block "${node.data?.label || nodeType}" cannot execute outside of a Loop body.`,
+              node.id
+            )
+          );
+        }
+        return;
       }
 
-      if (outgoing.length > 1) {
-        errors.push(
-          createError(
-            executionId,
-            'INVALID_CONNECTION',
-            `Block "${current.data?.label || current.id}" has ${outgoing.length} outgoing connections. Phase 5 executes a single sequential path.`,
-            current.id
-          )
-        );
-        break;
+      activeAncestorStack.add(nodeId);
+
+      if (nodeType === 'condition') {
+        const { trueEdge, falseEdge } = resolveConditionOutgoingEdges(workflow.edges, nodeId);
+        const outgoing = getOutgoingEdgesForNode(workflow.edges, nodeId);
+        if (!trueEdge && !falseEdge) {
+          errors.push(
+            createError(
+              executionId,
+              'INVALID_CONNECTION',
+              `Condition block "${node.data?.label || node.id}" must connect at least one True or False branch.`,
+              node.id
+            )
+          );
+        } else {
+          // Verify no extra ambiguous handles beyond true/false
+          const trueCount = outgoing.filter(
+            (e) => e.sourceHandle === 'true' || e.data?.edgeType === 'condition_true'
+          ).length;
+          const falseCount = outgoing.filter(
+            (e) => e.sourceHandle === 'false' || e.data?.edgeType === 'condition_false'
+          ).length;
+          if (trueCount > 1 || falseCount > 1) {
+            errors.push(
+              createError(
+                executionId,
+                'INVALID_CONNECTION',
+                `Condition block "${node.data?.label || node.id}" cannot have multiple outgoing edges on the same True/False handle.`,
+                node.id
+              )
+            );
+          }
+          if (trueEdge) traverse(trueEdge.target, activeLoopStack);
+          if (falseEdge) traverse(falseEdge.target, activeLoopStack);
+        }
+      } else if (nodeType === 'loop') {
+        const info = loopInfoMap.get(nodeId)!;
+        if (!info.bodyEdge) {
+          errors.push(
+            createError(
+              executionId,
+              'INVALID_CONNECTION',
+              `Loop block "${node.data?.label || node.id}" requires a "Body" connection to execute per iteration.`,
+              node.id
+            )
+          );
+        }
+        if (!info.completeEdge) {
+          errors.push(
+            createError(
+              executionId,
+              'INVALID_CONNECTION',
+              `Loop block "${node.data?.label || node.id}" requires a "Complete" exit connection.`,
+              node.id
+            )
+          );
+        }
+        if (activeLoopStack.length + 1 > DEFAULT_EXECUTION_LIMITS.maxLoopDepth) {
+          errors.push(
+            createError(
+              executionId,
+              'EXECUTION_LIMIT_EXCEEDED',
+              `Loop "${node.data?.label || node.id}" exceeds maximum allowed nesting depth (${DEFAULT_EXECUTION_LIMITS.maxLoopDepth}).`,
+              node.id
+            )
+          );
+        } else {
+          if (info.bodyEdge) {
+            traverse(info.bodyEdge.target, [...activeLoopStack, nodeId]);
+          }
+          if (info.completeEdge) {
+            traverse(info.completeEdge.target, activeLoopStack);
+          }
+        }
+      } else {
+        const outgoing = getOutgoingEdgesForNode(workflow.edges, nodeId);
+        if (outgoing.length === 0) {
+          // If inside a loop body, open end of body chain cleanly returns to loop header!
+          if (activeLoopStack.length === 0) {
+            errors.push(
+              createError(
+                executionId,
+                'INVALID_CONNECTION',
+                `Block "${node.data?.label || node.id}" has no outgoing connection to reach an End block.`,
+                node.id
+              )
+            );
+          }
+        } else if (outgoing.length > 1) {
+          errors.push(
+            createError(
+              executionId,
+              'INVALID_CONNECTION',
+              `Block "${node.data?.label || node.id}" has ${outgoing.length} outgoing connections. Only Condition and Loop blocks can split execution paths.`,
+              node.id
+            )
+          );
+        } else {
+          traverse(outgoing[0].target, activeLoopStack);
+        }
       }
 
-      const nextEdge = outgoing[0];
-      const nextNode = nodeMap.get(nextEdge.target);
-      if (!nextNode) {
-        errors.push(
-          createError(
-            executionId,
-            'INVALID_CONNECTION',
-            `Connection from "${current.data?.label || current.id}" points to missing target "${nextEdge.target}".`,
-            current.id
-          )
-        );
-        break;
-      }
+      activeAncestorStack.delete(nodeId);
+    };
 
-      current = nextNode;
-    }
+    traverse(triggers[0].id, []);
 
-    if (!reachedEnd && ends.length > 0 && errors.length === 0) {
+    if (!reachedAnyEnd && ends.length > 0 && errors.length === 0) {
       errors.push(
         createError(
           executionId,

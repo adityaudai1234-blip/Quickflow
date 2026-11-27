@@ -26,6 +26,15 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
     ? snapshot?.nodeStates[id]
     : undefined;
   const isCurrentlyExecuting = isSameWorkflowSnapshot && snapshot?.currentNodeId === id;
+  const activeLoopFrame = isSameWorkflowSnapshot
+    ? snapshot?.loopStack?.find((f) => f.loopNodeId === id)
+    : undefined;
+  const branchDecision = isSameWorkflowSnapshot
+    ? snapshot?.branchDecisions?.[id]
+    : undefined;
+  const usesDynamicVar = Object.values(nodeData.config || {}).some(
+    (v) => typeof v === 'string' && v.includes('{{') && v.includes('}}')
+  );
 
   // Check if this node has errors or warnings
   const nodeErrors = validation.errors.filter((e) => e.nodeId === id);
@@ -108,13 +117,38 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
               <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate leading-tight">
                 {nodeData.label || nodeDef.label}
               </h4>
-              <div className="flex items-center gap-1.5 mt-0.5">
+              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                 <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
                   {nodeDef.shortLabel}
                 </span>
                 <span className="text-[9px] px-1.5 py-0.2 rounded-full font-medium uppercase tracking-wider text-slate-500 bg-slate-100 dark:bg-slate-800">
                   {categoryMeta.label}
                 </span>
+                {usesDynamicVar && (
+                  <span
+                    className="text-[9px] px-1.5 py-0.2 rounded font-mono font-semibold text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60"
+                    title="Uses dynamic variable interpolation"
+                  >
+                    {'{{x}}'}
+                  </span>
+                )}
+                {activeLoopFrame && (
+                  <span className="text-[9px] px-1.5 py-0.2 rounded font-mono font-bold text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-950">
+                    Iter {activeLoopFrame.currentIteration}
+                    {activeLoopFrame.totalItems !== undefined ? `/${activeLoopFrame.totalItems}` : ''}
+                  </span>
+                )}
+                {branchDecision && (
+                  <span
+                    className={`text-[9px] px-1.5 py-0.2 rounded font-bold uppercase ${
+                      branchDecision.result
+                        ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300'
+                    }`}
+                  >
+                    {branchDecision.result ? 'TRUE' : 'FALSE'}
+                  </span>
+                )}
               </div>
             </div>
           </div>

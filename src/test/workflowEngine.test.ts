@@ -283,7 +283,7 @@ describe('Phase 5 Workflow Execution Engine', () => {
     ]);
   });
 
-  it('rejects workflows missing Trigger or End, cycles, and Phase 6 unsupported nodes', async () => {
+  it('rejects workflows missing Trigger or End, cycles, and unknown unsupported node types', async () => {
     const { adapter } = createMockExtensionAdapter();
     const engine = new WorkflowEngine(adapter);
 
@@ -318,32 +318,32 @@ describe('Phase 5 Workflow Execution Engine', () => {
     expect(r3.status).toBe('failed');
     expect(r3.error?.code).toBe('CYCLE_DETECTED');
 
-    const withCondition: Workflow = {
+    const withUnsupported: Workflow = {
       ...buildLinearWorkflow(),
       nodes: [
         buildLinearWorkflow().nodes[0],
         {
-          id: 'n_cond',
+          id: 'n_unknown',
           type: 'quickflowNode',
           position: { x: 250, y: 100 },
           data: {
-            label: 'Condition',
+            label: 'Unknown',
             description: '',
-            nodeType: 'condition',
-            category: 'control',
-            config: { variableName: 'x', operator: 'exists' },
+            nodeType: 'custom_unsupported' as any,
+            category: 'logic',
+            config: {},
           },
         },
         buildLinearWorkflow().nodes[4],
       ],
       edges: [
-        { id: 'ec1', source: 'n_trigger', target: 'n_cond' },
-        { id: 'ec2', source: 'n_cond', target: 'n_end', sourceHandle: 'true' },
+        { id: 'ec1', source: 'n_trigger', target: 'n_unknown' },
+        { id: 'ec2', source: 'n_unknown', target: 'n_end' },
       ],
     };
-    const r4 = await engine.executeToCompletion(withCondition);
+    const r4 = await engine.executeToCompletion(withUnsupported);
     expect(r4.status).toBe('failed');
-    expect(r4.error?.code).toBe('UNSUPPORTED_NODE');
+    expect(r4.error?.code).toBe('INVALID_WORKFLOW');
   });
 
   it('stops execution on first node failure without retrying and marks downstream nodes skipped', async () => {

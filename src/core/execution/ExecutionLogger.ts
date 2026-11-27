@@ -38,6 +38,7 @@ export class ExecutionLogger {
     nodeName?: string;
     nodeType?: string;
     errorDetails?: string;
+    category?: ExecutionLogEntry['category'];
   }): ExecutionLogEntry {
     const entry: ExecutionLogEntry = {
       id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -50,6 +51,7 @@ export class ExecutionLogger {
       level: params.level,
       message: params.message,
       errorDetails: params.errorDetails,
+      category: params.category,
     };
 
     this.entries.push(entry);
@@ -60,21 +62,36 @@ export class ExecutionLogger {
     return entry;
   }
 
-  info(message: string, meta?: { nodeId?: string; nodeName?: string; nodeType?: string }) {
+  info(
+    message: string,
+    meta?: { nodeId?: string; nodeName?: string; nodeType?: string; category?: ExecutionLogEntry['category'] }
+  ) {
     return this.append({ level: 'info', message, ...meta });
   }
 
-  success(message: string, meta?: { nodeId?: string; nodeName?: string; nodeType?: string }) {
+  success(
+    message: string,
+    meta?: { nodeId?: string; nodeName?: string; nodeType?: string; category?: ExecutionLogEntry['category'] }
+  ) {
     return this.append({ level: 'success', message, ...meta });
   }
 
-  warning(message: string, meta?: { nodeId?: string; nodeName?: string; nodeType?: string }) {
+  warning(
+    message: string,
+    meta?: { nodeId?: string; nodeName?: string; nodeType?: string; category?: ExecutionLogEntry['category'] }
+  ) {
     return this.append({ level: 'warning', message, ...meta });
   }
 
   error(
     message: string,
-    meta?: { nodeId?: string; nodeName?: string; nodeType?: string; errorDetails?: string }
+    meta?: {
+      nodeId?: string;
+      nodeName?: string;
+      nodeType?: string;
+      errorDetails?: string;
+      category?: ExecutionLogEntry['category'];
+    }
   ) {
     return this.append({ level: 'error', message, ...meta });
   }

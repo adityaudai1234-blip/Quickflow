@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   X,
   Trash2,
@@ -7,14 +7,20 @@ import {
   AlertCircle,
   Sliders,
   RotateCcw,
-  ExternalLink,
   Layers,
-  Sparkles,
+  Plus,
+  Braces,
+  Lock,
+  Repeat,
+  SquareSlash,
+  CornerDownRight,
 } from 'lucide-react';
 import { useWorkflowStore } from '../../state/workflowStore';
 import { useUIStore } from '../../state/uiStore';
 import { getNodeDefinition, normalizeCategory, CATEGORY_METADATA } from '../../core/workflow/nodeRegistry';
-import { NodeType } from '../../core/workflow/schema';
+import { NodeType, VariableDefinition, VariableType } from '../../core/workflow/schema';
+import { VariablePickerInput } from './VariablePickerInput';
+import { ConditionBuilder } from './ConditionBuilder';
 
 export const PropertiesPanel: React.FC = () => {
   const {
@@ -27,10 +33,16 @@ export const PropertiesPanel: React.FC = () => {
     resetNodeToDefault,
     removeNode,
     duplicateNode,
+    setWorkflowVariables,
     validation,
   } = useWorkflowStore();
 
   const { isPropertiesPanelOpen, setPropertiesPanelOpen } = useUIStore();
+
+  const [newVarName, setNewVarName] = useState('');
+  const [newVarType, setNewVarType] = useState<VariableType>('string');
+  const [newVarValue, setNewVarValue] = useState('');
+  const [newVarSensitive, setNewVarSensitive] = useState(false);
 
   if (!isPropertiesPanelOpen) {
     return (
@@ -88,57 +100,186 @@ export const PropertiesPanel: React.FC = () => {
   }
 
   const selectedNode = workflow.nodes.find((n) => n.id === selectedNodeId);
+  const initialVariables = workflow.variables || [];
+
+  const handleAddWorkflowVariable = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newVarName.trim();
+    if (!trimmed) return;
+    const nextEntry: VariableDefinition = {
+      name: trimmed,
+      type: newVarType,
+      value: newVarType === 'null' ? null : newVarValue,
+      sensitive: newVarSensitive,
+    };
+    const filtered = initialVariables.filter((v) => v.name !== trimmed);
+    setWorkflowVariables([...filtered, nextEntry]);
+    setNewVarName('');
+    setNewVarValue('');
+    setNewVarSensitive(false);
+  };
+
+  const handleRemoveWorkflowVariable = (varName: string) => {
+    setWorkflowVariables(initialVariables.filter((v) => v.name !== varName));
+  };
 
   if (!selectedNode) {
     return (
-      <aside className="w-84 border-l border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-5 flex flex-col justify-between z-20 select-none">
-        <div>
-          <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <Sliders className="w-3.5 h-3.5 text-indigo-500" />
-              Block Properties
-            </h3>
-            <button
-              onClick={() => setPropertiesPanelOpen(false)}
-              className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-              title="Close panel"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+      <aside className="w-84 border-l border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur flex flex-col h-[calc(100vh-56px-28px)] z-20 select-none">
+        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <Sliders className="w-3.5 h-3.5 text-indigo-500" />
+            Workflow &amp; Variables
+          </h3>
+          <button
+            onClick={() => setPropertiesPanelOpen(false)}
+            className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            title="Close panel"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-          <div className="py-12 text-center">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-3">
-              <Sliders className="w-6 h-6" />
+        <div className="flex-1 overflow-y-auto p-4 space-y-5">
+          <div className="py-4 text-center border-b border-slate-100 dark:border-slate-800">
+            <div className="w-10 h-10 mx-auto rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-2">
+              <Sliders className="w-5 h-5" />
             </div>
-            <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               No Block Selected
             </h4>
-            <p className="text-[11px] text-slate-400 max-w-[210px] mx-auto leading-relaxed">
-              Click any block on the canvas to configure parameters, locator selectors, branch conditions, or delays.
+            <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+              Click any block on the canvas to configure it, or manage initial workflow variables below.
             </p>
+          </div>
+
+          {/* Workflow Initial Variables Editor */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                <Braces className="w-3.5 h-3.5 text-indigo-500" />
+                Initial Variables ({initialVariables.length})
+              </h4>
+            </div>
+
+            {initialVariables.length > 0 && (
+              <div className="space-y-1.5">
+                {initialVariables.map((v) => (
+                  <div
+                    key={v.name}
+                    className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 truncate">
+                          {v.name}
+                        </span>
+                        <span className="text-[9px] px-1 py-0.2 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
+                          {v.type}
+                        </span>
+                        {v.sensitive && (
+                          <span title="Sensitive variable masked in logs" className="inline-flex">
+                            <Lock className="w-3 h-3 text-amber-500" />
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-mono truncate mt-0.5">
+                        {v.sensitive ? '••••••••' : String(v.value ?? 'null')}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleRemoveWorkflowVariable(v.name)}
+                      className="p-1 text-slate-400 hover:text-rose-600 transition shrink-0"
+                      title="Remove variable"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <form
+              onSubmit={handleAddWorkflowVariable}
+              className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 space-y-2 text-xs"
+            >
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Add Initial Variable
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  type="text"
+                  value={newVarName}
+                  onChange={(e) => setNewVarName(e.target.value)}
+                  placeholder="name (e.g. query)"
+                  className="px-2 py-1 text-xs font-mono rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+                <select
+                  value={newVarType}
+                  onChange={(e) => setNewVarType(e.target.value as VariableType)}
+                  className="px-2 py-1 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                >
+                  <option value="string">string</option>
+                  <option value="number">number</option>
+                  <option value="boolean">boolean</option>
+                  <option value="array">array</option>
+                  <option value="object">object</option>
+                  <option value="null">null</option>
+                </select>
+              </div>
+              {newVarType !== 'null' && (
+                <input
+                  type="text"
+                  value={newVarValue}
+                  onChange={(e) => setNewVarValue(e.target.value)}
+                  placeholder={newVarType === 'array' ? '["a", "b"]' : 'Initial value'}
+                  className="w-full px-2 py-1 text-xs font-mono rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              )}
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                  <input
+                    type="checkbox"
+                    checked={newVarSensitive}
+                    onChange={(e) => setNewVarSensitive(e.target.checked)}
+                    className="rounded text-indigo-600"
+                  />
+                  Sensitive
+                </label>
+                <button
+                  type="submit"
+                  disabled={!newVarName.trim()}
+                  className="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-[11px] font-medium flex items-center gap-1"
+                >
+                  <Plus className="w-3 h-3" />
+                  Add
+                </button>
+              </div>
+            </form>
           </div>
         </div>
 
         {/* Workflow Overview Card */}
-        <div className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800/80 text-[11px] space-y-1.5">
-          <div className="flex justify-between text-slate-500">
-            <span>Blocks in graph</span>
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
-              {workflow.nodes.length}
-            </span>
-          </div>
-          <div className="flex justify-between text-slate-500">
-            <span>Active connections</span>
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
-              {workflow.edges.length}
-            </span>
-          </div>
-          <div className="flex justify-between text-slate-500">
-            <span>Target Runtime</span>
-            <span className="font-semibold text-slate-700 dark:text-slate-300 uppercase">
-              {workflow.metadata.targetBrowser}
-            </span>
+        <div className="p-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800/80 text-[11px] space-y-1.5">
+            <div className="flex justify-between text-slate-500">
+              <span>Blocks in graph</span>
+              <span className="font-semibold text-slate-700 dark:text-slate-300">
+                {workflow.nodes.length}
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-500">
+              <span>Active connections</span>
+              <span className="font-semibold text-slate-700 dark:text-slate-300">
+                {workflow.edges.length}
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-500">
+              <span>Target Runtime</span>
+              <span className="font-semibold text-slate-700 dark:text-slate-300 uppercase">
+                {workflow.metadata.targetBrowser}
+              </span>
+            </div>
           </div>
         </div>
       </aside>
@@ -150,7 +291,6 @@ export const PropertiesPanel: React.FC = () => {
   const category = normalizeCategory(selectedNode.data.category || nodeDef.category);
   const categoryMeta = CATEGORY_METADATA[category];
 
-  // Specific validation errors for this selected node
   const nodeErrors = validation.errors.filter((e) => e.nodeId === selectedNode.id);
   const nodeWarnings = validation.warnings.filter((w) => w.nodeId === selectedNode.id);
 
@@ -210,7 +350,7 @@ export const PropertiesPanel: React.FC = () => {
         </div>
       </div>
 
-      {/* Field-level validation notice banner */}
+      {/* Validation notice banner */}
       {(nodeErrors.length > 0 || nodeWarnings.length > 0) && (
         <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800 bg-amber-50/50 dark:bg-amber-950/20 space-y-1">
           {nodeErrors.map((err, i) => (
@@ -230,7 +370,7 @@ export const PropertiesPanel: React.FC = () => {
 
       {/* Scrollable Content Body */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {/* Basic Information: Name, Label, Description */}
+        {/* Basic Information */}
         <div className="space-y-3">
           <div>
             <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
@@ -270,7 +410,7 @@ export const PropertiesPanel: React.FC = () => {
             <span className="text-[10px] text-indigo-500 font-mono">Real-time update</span>
           </div>
 
-          {/* 1. Trigger Node */}
+          {/* Trigger Node */}
           {selectedNode.data.nodeType === 'trigger' && (
             <div className="space-y-3 text-xs">
               <div>
@@ -280,7 +420,7 @@ export const PropertiesPanel: React.FC = () => {
                 <select
                   value={(config.triggerType as string) || 'manual'}
                   onChange={(e) => updateNodeConfig(selectedNode.id, { triggerType: e.target.value })}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100"
                 >
                   <option value="manual">Manual Click (Extension Action)</option>
                   <option value="page_load">On Target Web Page Load</option>
@@ -288,7 +428,6 @@ export const PropertiesPanel: React.FC = () => {
                   <option value="interval">Periodic Scheduled Interval</option>
                 </select>
               </div>
-
               {config.triggerType === 'page_load' && (
                 <div>
                   <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
@@ -299,12 +438,10 @@ export const PropertiesPanel: React.FC = () => {
                     value={(config.urlMatchPattern as string) || ''}
                     onChange={(e) => updateNodeConfig(selectedNode.id, { urlMatchPattern: e.target.value })}
                     placeholder="https://example.com/*"
-                    className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
-                  <span className="text-[10px] text-slate-400 mt-1 block">Wildcard * supported</span>
                 </div>
               )}
-
               {config.triggerType === 'shortcut' && (
                 <div>
                   <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
@@ -314,12 +451,10 @@ export const PropertiesPanel: React.FC = () => {
                     type="text"
                     value={(config.shortcutKey as string) || 'Ctrl+Shift+U'}
                     onChange={(e) => updateNodeConfig(selectedNode.id, { shortcutKey: e.target.value })}
-                    placeholder="Ctrl+Shift+U"
-                    className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                 </div>
               )}
-
               {config.triggerType === 'interval' && (
                 <div>
                   <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
@@ -331,16 +466,18 @@ export const PropertiesPanel: React.FC = () => {
                     max="1440"
                     value={(config.intervalMinutes as number) || 10}
                     onChange={(e) =>
-                      updateNodeConfig(selectedNode.id, { intervalMinutes: Math.max(1, parseInt(e.target.value, 10) || 1) })
+                      updateNodeConfig(selectedNode.id, {
+                        intervalMinutes: Math.max(1, parseInt(e.target.value, 10) || 1),
+                      })
                     }
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                 </div>
               )}
             </div>
           )}
 
-          {/* 2. New Tab Node */}
+          {/* New Tab Node */}
           {selectedNode.data.nodeType === 'new_tab' && (
             <div className="space-y-3 text-xs">
               <div>
@@ -365,14 +502,14 @@ export const PropertiesPanel: React.FC = () => {
 
               <div>
                 <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                  Initial URL destination (optional)
+                  Initial URL (optional, supports {'{{var}}'})
                 </label>
-                <input
-                  type="url"
+                <VariablePickerInput
                   value={(config.url as string) || ''}
-                  onChange={(e) => updateNodeConfig(selectedNode.id, { url: e.target.value })}
-                  placeholder="https://example.com"
-                  className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  onChange={(val) => updateNodeConfig(selectedNode.id, { url: val })}
+                  workflow={workflow}
+                  placeholder="https://example.com or https://.../{{path}}"
+                  className="font-mono"
                 />
               </div>
 
@@ -391,31 +528,20 @@ export const PropertiesPanel: React.FC = () => {
             </div>
           )}
 
-          {/* 3. Navigate Node */}
+          {/* Navigate Node */}
           {selectedNode.data.nodeType === 'navigate' && (
             <div className="space-y-3 text-xs">
               <div>
                 <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                  Target URL <span className="text-rose-500">*</span>
+                  Target URL (supports {'{{var}}'}) <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="url"
+                <VariablePickerInput
                   value={(config.url as string) || ''}
-                  onChange={(e) => updateNodeConfig(selectedNode.id, { url: e.target.value })}
-                  placeholder="https://example.com/section"
-                  className={`w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-1 ${
-                    !config.url
-                      ? 'border-rose-400 focus:ring-rose-500'
-                      : 'border-slate-200 dark:border-slate-700 focus:ring-indigo-500'
-                  }`}
+                  onChange={(val) => updateNodeConfig(selectedNode.id, { url: val })}
+                  workflow={workflow}
+                  placeholder="https://example.com/search?q={{searchQuery}}"
+                  className="font-mono"
                 />
-                {!config.url ? (
-                  <span className="text-[10px] text-rose-500 mt-1 block">URL is required</span>
-                ) : !/^https?:\/\//i.test((config.url as string) || '') && !(config.url as string).startsWith('/') ? (
-                  <span className="text-[10px] text-amber-500 mt-1 block">
-                    URL should include protocol (https://)
-                  </span>
-                ) : null}
               </div>
 
               <div>
@@ -456,7 +582,9 @@ export const PropertiesPanel: React.FC = () => {
                   max="120000"
                   value={(config.timeoutMs as number) || 15000}
                   onChange={(e) =>
-                    updateNodeConfig(selectedNode.id, { timeoutMs: Math.max(500, parseInt(e.target.value, 10) || 500) })
+                    updateNodeConfig(selectedNode.id, {
+                      timeoutMs: Math.max(500, parseInt(e.target.value, 10) || 500),
+                    })
                   }
                   className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
@@ -464,7 +592,7 @@ export const PropertiesPanel: React.FC = () => {
             </div>
           )}
 
-          {/* 4. Wait / Delay Node */}
+          {/* Wait Node */}
           {selectedNode.data.nodeType === 'wait' && (
             <div className="space-y-3 text-xs">
               <div>
@@ -505,7 +633,6 @@ export const PropertiesPanel: React.FC = () => {
                     className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                 </div>
-
                 <div>
                   <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
                     Unit
@@ -532,37 +659,33 @@ export const PropertiesPanel: React.FC = () => {
               {config.waitType === 'element_visible' && (
                 <div>
                   <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                    Wait for CSS Selector <span className="text-rose-500">*</span>
+                    Wait for Selector <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <VariablePickerInput
                     value={(config.selector as string) || ''}
-                    onChange={(e) => updateNodeConfig(selectedNode.id, { selector: e.target.value })}
-                    placeholder="#main-content or .loaded-state"
-                    className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    onChange={(val) => updateNodeConfig(selectedNode.id, { selector: val })}
+                    workflow={workflow}
+                    placeholder="#main-content"
+                    className="font-mono"
                   />
                 </div>
               )}
             </div>
           )}
 
-          {/* 5. Click Element Node */}
+          {/* Click Element Node */}
           {selectedNode.data.nodeType === 'click_element' && (
             <div className="space-y-3 text-xs">
               <div>
                 <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
                   Target Selector <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="text"
+                <VariablePickerInput
                   value={(config.selector as string) || ''}
-                  onChange={(e) => updateNodeConfig(selectedNode.id, { selector: e.target.value })}
+                  onChange={(val) => updateNodeConfig(selectedNode.id, { selector: val })}
+                  workflow={workflow}
                   placeholder="button.submit-button"
-                  className={`w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border bg-white dark:bg-slate-950 ${
-                    !config.selector
-                      ? 'border-rose-400 focus:ring-rose-500'
-                      : 'border-slate-200 dark:border-slate-700 focus:ring-indigo-500'
-                  }`}
+                  className="font-mono"
                 />
               </div>
 
@@ -609,50 +732,36 @@ export const PropertiesPanel: React.FC = () => {
                   Wait for element to appear before clicking
                 </label>
               </div>
-
-              <div>
-                <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                  Optional Timeout (ms)
-                </label>
-                <input
-                  type="number"
-                  step="500"
-                  value={(config.timeoutMs as number) || 5000}
-                  onChange={(e) =>
-                    updateNodeConfig(selectedNode.id, { timeoutMs: parseInt(e.target.value, 10) || 5000 })
-                  }
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-              </div>
             </div>
           )}
 
-          {/* 6. Type Text Node */}
+          {/* Type Text Node */}
           {selectedNode.data.nodeType === 'type_text' && (
             <div className="space-y-3 text-xs">
               <div>
                 <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
                   Target Selector <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="text"
+                <VariablePickerInput
                   value={(config.selector as string) || ''}
-                  onChange={(e) => updateNodeConfig(selectedNode.id, { selector: e.target.value })}
+                  onChange={(val) => updateNodeConfig(selectedNode.id, { selector: val })}
+                  workflow={workflow}
                   placeholder="input#search-box"
-                  className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  className="font-mono"
                 />
               </div>
 
               <div>
                 <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                  Text to Type
+                  Text to Type (supports {'{{var}}'})
                 </label>
-                <textarea
-                  rows={2}
+                <VariablePickerInput
                   value={(config.text as string) || ''}
-                  onChange={(e) => updateNodeConfig(selectedNode.id, { text: e.target.value })}
-                  placeholder="Text to type or $variable"
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 resize-none"
+                  onChange={(val) => updateNodeConfig(selectedNode.id, { text: val })}
+                  workflow={workflow}
+                  multiline
+                  rows={2}
+                  placeholder="Hello {{username}}"
                 />
               </div>
 
@@ -668,50 +777,34 @@ export const PropertiesPanel: React.FC = () => {
                   Clear existing input text before typing
                 </label>
               </div>
-
-              <div>
-                <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                  Typing Delay per Keystroke (ms)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="1000"
-                  value={(config.typingDelayMs as number) || 40}
-                  onChange={(e) =>
-                    updateNodeConfig(selectedNode.id, { typingDelayMs: parseInt(e.target.value, 10) || 0 })
-                  }
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-              </div>
             </div>
           )}
 
-          {/* 7. Get Text Node */}
+          {/* Get Text Node */}
           {selectedNode.data.nodeType === 'get_text' && (
             <div className="space-y-3 text-xs">
               <div>
                 <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
                   Source Element Selector <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="text"
+                <VariablePickerInput
                   value={(config.selector as string) || ''}
-                  onChange={(e) => updateNodeConfig(selectedNode.id, { selector: e.target.value })}
-                  placeholder=".product-price, h1.title"
-                  className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  onChange={(val) => updateNodeConfig(selectedNode.id, { selector: val })}
+                  workflow={workflow}
+                  placeholder=".product-price, h1"
+                  className="font-mono"
                 />
               </div>
 
               <div>
                 <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                  Output Variable Name <span className="text-rose-500">*</span>
+                  Store in Variable <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   value={(config.variableName as string) || ''}
                   onChange={(e) => updateNodeConfig(selectedNode.id, { variableName: e.target.value })}
-                  placeholder="scraped_price"
+                  placeholder="extractedText"
                   className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
               </div>
@@ -732,13 +825,12 @@ export const PropertiesPanel: React.FC = () => {
                 </div>
                 <div>
                   <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                    Property / Attr
+                    Property
                   </label>
                   <input
                     type="text"
                     value={(config.extractAttribute as string) || 'innerText'}
                     onChange={(e) => updateNodeConfig(selectedNode.id, { extractAttribute: e.target.value })}
-                    placeholder="innerText or href"
                     className="w-full px-2 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                 </div>
@@ -753,158 +845,417 @@ export const PropertiesPanel: React.FC = () => {
                   className="rounded text-indigo-600 focus:ring-0"
                 />
                 <label htmlFor="trim-ws" className="text-[11px] text-slate-700 dark:text-slate-300">
-                  Trim leading and trailing whitespace
+                  Trim whitespace
                 </label>
               </div>
             </div>
           )}
 
-          {/* 8. Condition Node */}
-          {selectedNode.data.nodeType === 'condition' && (
+          {/* Get Attribute Node */}
+          {selectedNode.data.nodeType === 'get_attribute' && (
             <div className="space-y-3 text-xs">
               <div>
                 <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                  Left Operand (Variable) <span className="text-rose-500">*</span>
+                  Target Element Selector <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="text"
-                  value={(config.variableName as string) || ''}
-                  onChange={(e) => updateNodeConfig(selectedNode.id, { variableName: e.target.value })}
-                  placeholder="variableName (without $)"
-                  className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                <VariablePickerInput
+                  value={(config.selector as string) || ''}
+                  onChange={(val) => updateNodeConfig(selectedNode.id, { selector: val })}
+                  workflow={workflow}
+                  placeholder="a.primary-link, img.hero"
+                  className="font-mono"
                 />
               </div>
 
               <div>
                 <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                  Comparison Operator
+                  Attribute Name <span className="text-rose-500">*</span>
                 </label>
-                <select
-                  value={(config.operator as string) || 'exists'}
-                  onChange={(e) => updateNodeConfig(selectedNode.id, { operator: e.target.value })}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                >
-                  <option value="exists">Exists &amp; Not Empty</option>
-                  <option value="equals">Equals Exactly (==)</option>
-                  <option value="not_equals">Does Not Equal (!=)</option>
-                  <option value="contains">Contains Substring</option>
-                  <option value="not_contains">Does Not Contain</option>
-                  <option value="greater_than">Numeric Greater Than (&gt;)</option>
-                  <option value="less_than">Numeric Less Than (&lt;)</option>
-                </select>
+                <input
+                  type="text"
+                  value={(config.attributeName as string) || ''}
+                  onChange={(e) => updateNodeConfig(selectedNode.id, { attributeName: e.target.value })}
+                  placeholder="href, src, title, data-id"
+                  className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {['href', 'src', 'value', 'title', 'alt'].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => updateNodeConfig(selectedNode.id, { attributeName: preset })}
+                      className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 text-slate-600 dark:text-slate-300"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {config.operator !== 'exists' && (
-                <div>
-                  <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                    Right Operand (Comparison Target)
-                  </label>
-                  <input
-                    type="text"
-                    value={(config.compareValue as string) || ''}
-                    onChange={(e) => updateNodeConfig(selectedNode.id, { compareValue: e.target.value })}
-                    placeholder="target value or number"
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                  />
-                </div>
-              )}
+              <div>
+                <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                  Store in Variable <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={(config.variableName as string) || ''}
+                  onChange={(e) => updateNodeConfig(selectedNode.id, { variableName: e.target.value })}
+                  placeholder="linkHref"
+                  className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
             </div>
           )}
 
-          {/* 9. Loop Node */}
+          {/* Get Input Value Node */}
+          {selectedNode.data.nodeType === 'get_input_value' && (
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                  Input / Select Selector <span className="text-rose-500">*</span>
+                </label>
+                <VariablePickerInput
+                  value={(config.selector as string) || ''}
+                  onChange={(val) => updateNodeConfig(selectedNode.id, { selector: val })}
+                  workflow={workflow}
+                  placeholder="input[name='email']"
+                  className="font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                  Store in Variable <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={(config.variableName as string) || ''}
+                  onChange={(e) => updateNodeConfig(selectedNode.id, { variableName: e.target.value })}
+                  placeholder="inputValue"
+                  className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+
+              <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/50 text-[10px] text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <span>Password input fields are automatically blocked for user privacy.</span>
+              </div>
+            </div>
+          )}
+
+          {/* Get Element Count Node */}
+          {selectedNode.data.nodeType === 'get_element_count' && (
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                  Elements Selector <span className="text-rose-500">*</span>
+                </label>
+                <VariablePickerInput
+                  value={(config.selector as string) || ''}
+                  onChange={(val) => updateNodeConfig(selectedNode.id, { selector: val })}
+                  workflow={workflow}
+                  placeholder=".product-card, ul > li"
+                  className="font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                  Store Count Variable (number) <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={(config.variableName as string) || ''}
+                  onChange={(e) => updateNodeConfig(selectedNode.id, { variableName: e.target.value })}
+                  placeholder="resultCount"
+                  className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Set Variable Node */}
+          {selectedNode.data.nodeType === 'set_variable' && (
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                  Variable Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={(config.variableName as string) || ''}
+                  onChange={(e) => updateNodeConfig(selectedNode.id, { variableName: e.target.value })}
+                  placeholder="counter or searchQuery"
+                  className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                    Target Type
+                  </label>
+                  <select
+                    value={(config.variableType as string) || 'string'}
+                    onChange={(e) => updateNodeConfig(selectedNode.id, { variableType: e.target.value })}
+                    className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    <option value="string">string</option>
+                    <option value="number">number</option>
+                    <option value="boolean">boolean</option>
+                    <option value="array">array (JSON)</option>
+                    <option value="object">object (JSON)</option>
+                    <option value="null">null</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                    Value Source
+                  </label>
+                  <select
+                    value={(config.valueSource as string) || 'literal'}
+                    onChange={(e) => updateNodeConfig(selectedNode.id, { valueSource: e.target.value })}
+                    className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    <option value="literal">Literal / Template</option>
+                    <option value="variable">Copy Variable</option>
+                    <option value="expression">Safe Expression</option>
+                    <option value="action_result">Last Action Output</option>
+                  </select>
+                </div>
+              </div>
+
+              {config.variableType !== 'null' && config.valueSource !== 'action_result' && (
+                <div>
+                  <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                    {config.valueSource === 'expression'
+                      ? 'Expression (e.g. counter + 1)'
+                      : config.valueSource === 'variable'
+                      ? 'Source Variable Path'
+                      : 'Value / Template'}
+                  </label>
+                  <VariablePickerInput
+                    value={(config.value as string) || ''}
+                    onChange={(val) => updateNodeConfig(selectedNode.id, { value: val })}
+                    workflow={workflow}
+                    wrapWithBraces={config.valueSource === 'literal' || !config.valueSource}
+                    multiline={config.variableType === 'array' || config.variableType === 'object'}
+                    rows={2}
+                    placeholder={
+                      config.valueSource === 'expression'
+                        ? 'counter + 1'
+                        : config.variableType === 'array'
+                        ? '["item1", "item2"]'
+                        : 'Value or {{variable}}'
+                    }
+                    className="font-mono"
+                  />
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="sv-sensitive"
+                  checked={Boolean(config.sensitive)}
+                  onChange={(e) => updateNodeConfig(selectedNode.id, { sensitive: e.target.checked })}
+                  className="rounded text-indigo-600 focus:ring-0"
+                />
+                <label htmlFor="sv-sensitive" className="text-[11px] text-slate-700 dark:text-slate-300">
+                  Sensitive value (mask in logs &amp; inspector)
+                </label>
+              </div>
+            </div>
+          )}
+
+          {/* Condition Node */}
+          {selectedNode.data.nodeType === 'condition' && (
+            <ConditionBuilder
+              config={config}
+              workflow={workflow}
+              onChange={(patch) => updateNodeConfig(selectedNode.id, patch)}
+            />
+          )}
+
+          {/* Loop Node */}
           {selectedNode.data.nodeType === 'loop' && (
             <div className="space-y-3 text-xs">
               <div>
                 <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                  Loop Execution Mode
+                  Loop Mode
                 </label>
                 <select
                   value={(config.loopType as string) || 'count'}
                   onChange={(e) => updateNodeConfig(selectedNode.id, { loopType: e.target.value })}
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                 >
-                  <option value="count">Fixed Repeat Count</option>
-                  <option value="elements">Iterate Over DOM Elements</option>
-                  <option value="while">While Condition Evaluates True</option>
+                  <option value="count">Repeat Count (Fixed / Variable)</option>
+                  <option value="for_each">For Each Array Item</option>
+                  <option value="elements">For Each Matching DOM Element</option>
+                  <option value="while">While Condition is True</option>
                 </select>
               </div>
 
               {config.loopType === 'elements' ? (
                 <div>
                   <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                    Elements CSS Selector <span className="text-rose-500">*</span>
+                    Elements Selector <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <VariablePickerInput
                     value={(config.elementsSelector as string) || ''}
-                    onChange={(e) => updateNodeConfig(selectedNode.id, { elementsSelector: e.target.value })}
+                    onChange={(val) => updateNodeConfig(selectedNode.id, { elementsSelector: val })}
+                    workflow={workflow}
                     placeholder="table tr, .product-card"
-                    className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    className="font-mono"
+                  />
+                </div>
+              ) : config.loopType === 'for_each' ? (
+                <div>
+                  <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                    Array Variable Name <span className="text-rose-500">*</span>
+                  </label>
+                  <VariablePickerInput
+                    value={(config.arrayVariableName as string) || ''}
+                    onChange={(val) => updateNodeConfig(selectedNode.id, { arrayVariableName: val })}
+                    workflow={workflow}
+                    wrapWithBraces={false}
+                    placeholder="searchTerms"
+                    className="font-mono"
                   />
                 </div>
               ) : config.loopType === 'while' ? (
                 <div>
                   <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                    While Condition Expression
+                    While Condition Expression <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <VariablePickerInput
                     value={(config.whileCondition as string) || ''}
-                    onChange={(e) => updateNodeConfig(selectedNode.id, { whileCondition: e.target.value })}
-                    placeholder="$hasMore == 'true'"
-                    className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    onChange={(val) => updateNodeConfig(selectedNode.id, { whileCondition: val })}
+                    workflow={workflow}
+                    wrapWithBraces={false}
+                    placeholder="counter < 5"
+                    className="font-mono"
                   />
                 </div>
               ) : (
                 <div>
                   <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                    Iteration Count
+                    Repeat Count (number or {'{{var}}'})
                   </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="1000"
-                    value={(config.count as number) || 3}
-                    onChange={(e) =>
-                      updateNodeConfig(selectedNode.id, { count: Math.max(1, parseInt(e.target.value, 10) || 1) })
-                    }
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  <VariablePickerInput
+                    value={String(config.count ?? 3)}
+                    onChange={(val) => {
+                      const trimmed = val.trim();
+                      const asNum = Number(trimmed);
+                      updateNodeConfig(selectedNode.id, {
+                        count: trimmed !== '' && !Number.isNaN(asNum) && !trimmed.includes('{') ? asNum : val,
+                      });
+                    }}
+                    workflow={workflow}
+                    placeholder="3 or {{maxRetries}}"
+                    className="font-mono"
                   />
                 </div>
               )}
 
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                    Item Variable
+                  </label>
+                  <input
+                    type="text"
+                    value={(config.itemVariableName as string) || 'item'}
+                    onChange={(e) => updateNodeConfig(selectedNode.id, { itemVariableName: e.target.value })}
+                    placeholder="item"
+                    className="w-full px-2 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                    Index Variable
+                  </label>
+                  <input
+                    type="text"
+                    value={(config.indexVariableName as string) || 'index'}
+                    onChange={(e) => updateNodeConfig(selectedNode.id, { indexVariableName: e.target.value })}
+                    placeholder="index"
+                    className="w-full px-2 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                  Safety Max Iterations Limit
+                  Safety Max Iterations
                 </label>
                 <input
                   type="number"
                   min="1"
-                  max="5000"
+                  max="1000"
                   value={(config.maxIterations as number) || 50}
                   onChange={(e) =>
-                    updateNodeConfig(selectedNode.id, { maxIterations: Math.max(1, parseInt(e.target.value, 10) || 50) })
+                    updateNodeConfig(selectedNode.id, {
+                      maxIterations: Math.max(1, parseInt(e.target.value, 10) || 50),
+                    })
                   }
                   className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
               </div>
 
-              <div>
-                <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                  Index Variable Name
-                </label>
-                <input
-                  type="text"
-                  value={(config.itemVariableName as string) || 'loopIndex'}
-                  onChange={(e) => updateNodeConfig(selectedNode.id, { itemVariableName: e.target.value })}
-                  placeholder="loopIndex"
-                  className="w-full px-2.5 py-1.5 font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
+              <div className="p-2 rounded-lg bg-purple-50 dark:bg-purple-950/30 border border-purple-200/60 dark:border-purple-900/50 text-[10px] text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
+                <Repeat className="w-3.5 h-3.5 shrink-0" />
+                <span>Connect Bottom handle (Body) for loop actions and Right handle (Done) to continue after loop.</span>
               </div>
             </div>
           )}
 
-          {/* 10. End Node */}
+          {/* Break Node */}
+          {selectedNode.data.nodeType === 'break' && (
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                  Break Reason (optional)
+                </label>
+                <input
+                  type="text"
+                  value={(config.reason as string) || ''}
+                  onChange={(e) => updateNodeConfig(selectedNode.id, { reason: e.target.value })}
+                  placeholder="Found target match"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/50 text-[11px] text-rose-700 dark:text-rose-300 flex items-start gap-2">
+                <SquareSlash className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>Exits the enclosing Loop immediately and resumes at its Done connection.</span>
+              </div>
+            </div>
+          )}
+
+          {/* Continue Node */}
+          {selectedNode.data.nodeType === 'continue' && (
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                  Skip Reason (optional)
+                </label>
+                <input
+                  type="text"
+                  value={(config.reason as string) || ''}
+                  onChange={(e) => updateNodeConfig(selectedNode.id, { reason: e.target.value })}
+                  placeholder="Skip current item"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div className="p-2.5 rounded-lg bg-purple-50 dark:bg-purple-950/30 border border-purple-200/60 dark:border-purple-900/50 text-[11px] text-purple-700 dark:text-purple-300 flex items-start gap-2">
+                <CornerDownRight className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>Skips remaining blocks in the current iteration and jumps to the next Loop iteration.</span>
+              </div>
+            </div>
+          )}
+
+          {/* End Node */}
           {selectedNode.data.nodeType === 'end' && (
             <div className="space-y-3 text-xs">
               <div>
@@ -937,14 +1288,13 @@ export const PropertiesPanel: React.FC = () => {
 
               <div>
                 <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                  Completion Message
+                  Completion Message (supports {'{{var}}'})
                 </label>
-                <input
-                  type="text"
+                <VariablePickerInput
                   value={(config.completionMessage as string) || ''}
-                  onChange={(e) => updateNodeConfig(selectedNode.id, { completionMessage: e.target.value })}
-                  placeholder="Workflow completed successfully."
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  onChange={(val) => updateNodeConfig(selectedNode.id, { completionMessage: val })}
+                  workflow={workflow}
+                  placeholder="Finished processing {{item}}"
                 />
               </div>
 
@@ -970,7 +1320,6 @@ export const PropertiesPanel: React.FC = () => {
         <button
           onClick={() => resetNodeToDefault(selectedNode.id)}
           className="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition flex items-center gap-1.5"
-          title="Reset block parameters to factory defaults"
         >
           <RotateCcw className="w-3 h-3" />
           Reset Defaults
