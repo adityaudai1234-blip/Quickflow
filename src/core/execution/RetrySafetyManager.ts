@@ -1,0 +1,206 @@
+import { NodeType, WorkflowNode } from '../workflow/schema';
+import { ExecutionErrorCode, RetrySafetyAssessment } from './types';
+
+const HIGH_RISK_ACTION_PATTERN =
+  /(submit|checkout|purchase|pay\b|payment|order|delete|remove|destroy|confirm|transfer|send\b|publish|billing)/i;
+
+const READ_ONLY_SAFE_TYPES = new Set<NodeType>([
+  'wait',
+  'get_text',
+  'get_attribute',
+  'get_input_value',
+  'get_element_count',
+  'set_variable',
+  'condition',
+  'trigger',
+  'end',
+  'loop',
+  'break',
+  'continue',
+]);
+
+const NON_RETRYABLE_ERROR_CODES = new Set<ExecutionErrorCode>([
+  'INVALID_WORKFLOW',
+  'MISSING_TRIGGER',
+  'MISSING_END',
+  'INVALID_CONNECTION',
+  'CYCLE_DETECTED',
+  'UNSUPPORTED_NODE',
+  'EXECUTION_LIMIT_EXCEEDED',
+  'BREAK_OUTSIDE_LOOP',
+  'CONTINUE_OUTSIDE_LOOP',
+  'EXECUTION_CANCELLED',
+]);
+
+export function assessNodeRetrySafety(
+  node: WorkflowNode,
+  errorCode?: ExecutionErrorCode
+): RetrySafetyAssessment {
+  if (errorCode && NON_RETRYABLE_ERROR_CODES.has(errorCode)) {
+    return {
+      tier: 'unsafe',
+      canRetry: false,
+      requiresConfirmation: false,
+      reason: `Error "${errorCode}" indicates a structural or safety limit violation that cannot be resolved by retrying.`,
+    };
+  }
+
+  const nodeType = node.data.nodeType;
+  const label = node.data.label || '';
+  const cfg = (node.data.config || {}) as Record<string, unknown>;
+  const selector = typeof cfg.selector === 'string' ? cfg.selector : '';
+  const combinedHint = `${label} ${selector}`.trim();
+
+  if (READ_ONLY_SAFE_TYPES.has(nodeType)) {
+    return {
+      tier: 'safe',
+      canRetry: true,
+      requiresConfirmation: false,
+      reason: `"${nodeType}" is a read-only or deterministic control block with no destructive side effects.`,
+    };
+  }
+
+  if (nodeType === 'click_element' && HIGH_RISK_ACTION_PATTERN.test(combinedHint)) {
+    return {
+      tier: 'unsafe',
+      canRetry: false,
+      requiresConfirmation: false,
+      reason:
+        'This click block targets a potentially irreversible action (submit, payment, checkout, confirm, or delete). Retry is disabled to prevent duplicate side effects.',
+      warning: 'Verify the page state manually before starting a new workflow run.',
+    };
+  }
+
+  if (nodeType === 'type_text') {
+    const isSensitiveInput = /(password|passwd|pwd|cvv|card|pin|secret|token)/i.test(selector);
+    if (isSensitiveInput) {
+      return {
+        tier: 'unsafe',
+        canRetry: false,
+        requiresConfirmation: false,
+        reason:
+          'This input block targets a sensitive credential or payment field. Retry is disabled for safety.',
+      };
+    }
+
+    return {
+      tier: 'conditional',
+      canRetry: true,
+      requiresConfirmation: true,
+      reason:
+        'Typing text modifies DOM form state. Confirm that the target page is still ready and retrying will not duplicate input.',
+      warning: 'If clearExisting is disabled, existing text may remain in the field.',
+    };
+  }
+
+  if (nodeType === 'navigate' || nodeType === 'new_tab' || nodeType === 'click_element') {
+    return {
+      tier: 'conditional',
+      canRetry: true,
+      requiresConfirmation: true,
+      reason:
+        nodeType === 'click_element'
+          ? 'Clicking an element may trigger UI transitions or state changes on the page.'
+          : 'Re-running navigation or tab creation may reload the target URL or open an additional tab.',
+      warning: 'Review the active tab state before confirming retry.',
+    };
+  }
+
+  return {
+    tier: 'unsafe',
+    canRetry: false,
+    requiresConfirmation: false,
+    reason: 'This block has unknown side effects and cannot be safely retried automatically.',
+  };
+}
+
+export function isAmbiguousActionNode(node: WorkflowNode): boolean {
+  const assessment = assessNodeRetrySafety(node);
+  return assessment.tier !== 'safe';
+}
+
+export function getErrorTroubleshootingSteps(code: ExecutionErrorCode): string[] {
+  switch (code) {
+    case 'ELEMENT_NOT_FOUND':
+      return [
+        'Verify the CSS or XPath selector matches an element currently rendered on the page.',
+        'Add a Wait block or increase element wait timeout before interacting.',
+        'Confirm the element is not inside a cross-origin iframe.',
+      ];
+    case 'ELEMENT_NOT_INTERACTABLE':
+      return [
+        'Ensure the target element is visible, enabled, and not covered by a modal or overlay.',
+        'Add a short fixed Wait block before clicking or typing.',
+      ];
+    case 'INVALID_SELECTOR':
+      return [
+        'Check CSS/XPath syntax in the block Properties Panel.',
+        'Ensure dynamic {{variable}} placeholders resolve to a non-empty valid selector.',
+      ];
+    case 'INVALID_URL':
+      return [
+        'Ensure the URL begins with https:// or http:// (javascript:, data:, and file: URLs are blocked).',
+        'Verify any {{variable}} interpolation inside the URL produces a valid URL.',
+      ];
+    case 'NAVIGATION_TIMEOUT':
+      return [
+        'Increase the navigation timeout in the Navigate block settings.',
+        'Check network connectivity and whether the target page requires authentication.',
+      ];
+    case 'TAB_CLOSED':
+      return [
+        'The target browser tab was closed before execution completed.',
+        'Ensure an active tab exists or start with a New Tab block.',
+      ];
+    case 'RESTRICTED_PAGE':
+      return [
+        'Browser internal pages (chrome://, about:, extension stores) block content script automation.',
+        'Navigate to a regular http:// or https:// webpage first.',
+      ];
+    case 'PERMISSION_DENIED':
+      return [
+        'Open Settings → Permissions in QuickFlow and grant optional tabs, scripting, or host permissions.',
+      ];
+    case 'CONTENT_SCRIPT_UNAVAILABLE':
+      return [
+        'Reload the target webpage so the QuickFlow content script attaches cleanly.',
+        'Verify host permissions allow access to this domain.',
+      ];
+    case 'MISSING_VARIABLE':
+      return [
+        'Define the variable in the workflow Variables panel or create it with a Set Variable / extraction block before referencing it.',
+      ];
+    case 'INVALID_VARIABLE':
+    case 'INVALID_EXPRESSION':
+      return [
+        'Inspect variable types and expression syntax in the Node Inspector.',
+        'Verify extracted DOM text can be converted cleanly when casting to a number or JSON.',
+      ];
+    case 'EXECUTION_LIMIT_EXCEEDED':
+      return [
+        'Review loop termination rules or maxIterations to ensure the workflow cannot loop infinitely.',
+      ];
+    case 'RECOVERY_UNSAFE':
+      return [
+        'The interrupted step may have side effects or the workflow/tab changed since interruption.',
+        'Restart the workflow cleanly or inspect the failed report.',
+      ];
+    default:
+      return [
+        'Inspect the Node Inspector inputs/outputs and Execution Logs for details.',
+        'Verify the browser tab state and workflow connections before re-running.',
+      ];
+  }
+}
+
+export class RetrySafetyManager {
+  assess(node: WorkflowNode, errorCode?: ExecutionErrorCode): RetrySafetyAssessment {
+    return assessNodeRetrySafety(node, errorCode);
+  }
+
+  getTroubleshooting(code: ExecutionErrorCode): string[] {
+    return getErrorTroubleshootingSteps(code);
+  }
+}
+
+export const retrySafetyManager = new RetrySafetyManager();

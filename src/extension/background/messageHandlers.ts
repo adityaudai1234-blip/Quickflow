@@ -247,8 +247,17 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
         }
 
         case 'START_WORKFLOW_EXECUTION': {
-          const payload = msg.payload as { workflow: Workflow };
-          const result = await engine.startExecution(payload.workflow);
+          const payload = msg.payload as {
+            workflow: Workflow;
+            mode?: 'normal' | 'debug' | 'step_over' | 'step_into' | 'step_out';
+            skipBreakpointsOnce?: boolean;
+            pauseOnEntry?: boolean;
+          };
+          const result = await engine.startExecution(payload.workflow, {
+            mode: payload.mode,
+            skipBreakpointsOnce: payload.skipBreakpointsOnce,
+            pauseOnEntry: payload.pauseOnEntry,
+          });
           if (!result.accepted && result.error?.code === 'EXECUTION_ALREADY_RUNNING') {
             return errorResponse(result.error.code, result.error.message, reqId);
           }
@@ -277,6 +286,162 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
         case 'CLEAR_EXECUTION_LOGS': {
           await engine.clearLogs();
           return successResponse({ cleared: true }, reqId);
+        }
+
+        case 'PAUSE_WORKFLOW_EXECUTION': {
+          const res = engine.pauseExecution();
+          return successResponse(res, reqId);
+        }
+
+        case 'RESUME_WORKFLOW_EXECUTION': {
+          const payload = (msg.payload || {}) as {
+            mode?: 'normal' | 'debug' | 'step_over' | 'step_into' | 'step_out';
+          };
+          const res = engine.resumeExecution(payload.mode || 'debug');
+          return successResponse(res, reqId);
+        }
+
+        case 'STEP_EXECUTION': {
+          const payload = msg.payload as {
+            stepType: 'step_over' | 'step_into' | 'step_out';
+          };
+          const res =
+            payload.stepType === 'step_into'
+              ? engine.stepInto()
+              : payload.stepType === 'step_out'
+              ? engine.stepOut()
+              : engine.stepOver();
+          return successResponse(res, reqId);
+        }
+
+        case 'RETRY_FAILED_NODE': {
+          const payload = msg.payload as {
+            workflow: Workflow;
+            failedSnapshot: import('../../core/execution/types').ExecutionSnapshot;
+            nodeId: string;
+            confirmed?: boolean;
+          };
+          const res = await engine.retryFailedNode(
+            payload.workflow,
+            payload.failedSnapshot,
+            payload.nodeId,
+            Boolean(payload.confirmed)
+          );
+          return successResponse(
+            {
+              accepted: res.accepted,
+              executionId: res.executionId,
+              status: res.status,
+              snapshot: res.snapshot,
+              errorMessage: res.error?.message,
+            },
+            reqId
+          );
+        }
+
+        case 'EXECUTE_SINGLE_NODE': {
+          const payload = msg.payload as {
+            workflow: Workflow;
+            nodeId: string;
+            initialVariables?: Record<string, unknown>;
+          };
+          const res = await engine.executeSingleNode(payload.workflow, payload.nodeId, {
+            initialVariables: payload.initialVariables,
+          });
+          return successResponse(
+            {
+              accepted: res.accepted,
+              executionId: res.executionId,
+              status: res.status,
+              snapshot: res.snapshot,
+            },
+            reqId
+          );
+        }
+
+        case 'UPDATE_DEBUG_VARIABLE': {
+          const payload = msg.payload as { name: string; value: unknown };
+          const entry = engine.updateDebugVariable(payload.name, payload.value);
+          return successResponse({ updated: true, entry }, reqId);
+        }
+
+        case 'SYNC_BREAKPOINTS': {
+          const payload = msg.payload as {
+            workflowId: string;
+            breakpoints: Array<{ nodeId: string; enabled: boolean; createdAt: number; label?: string }>;
+          };
+          await engine.breakpoints.clearWorkflowBreakpoints(payload.workflowId);
+          for (const bp of payload.breakpoints) {
+            const added = await engine.breakpoints.addBreakpoint(
+              payload.workflowId,
+              bp.nodeId,
+              bp.label
+            );
+            if (!bp.enabled && added) {
+              await engine.breakpoints.setBreakpointEnabled(
+                payload.workflowId,
+                bp.nodeId,
+                false
+              );
+            }
+          }
+          return successResponse({ synced: true }, reqId);
+        }
+
+        case 'GET_EXECUTION_HISTORY': {
+          const records = await engine.getHistory();
+          return successResponse({ records }, reqId);
+        }
+
+        case 'DELETE_EXECUTION_HISTORY': {
+          const payload = msg.payload as { executionId: string };
+          const deleted = await engine.history.deleteRecord(payload.executionId);
+          return successResponse({ deleted }, reqId);
+        }
+
+        case 'CLEAR_EXECUTION_HISTORY': {
+          const payload = (msg.payload || {}) as { keepCount?: number };
+          const removed = await engine.history.clearOldRecords(payload.keepCount ?? 0);
+          return successResponse({ removed }, reqId);
+        }
+
+        case 'CHECK_EXECUTION_RECOVERY': {
+          const detection = await engine.detectRecoveryState((id) =>
+            storage.getWorkflow(id)
+          );
+          return successResponse(detection, reqId);
+        }
+
+        case 'RESUME_INTERRUPTED_EXECUTION': {
+          const payload = msg.payload as { workflow: Workflow; executionId?: string };
+          const snap = await engine.snapshots.getLatestSnapshot(payload.executionId);
+          if (!snap) {
+            return errorResponse('RECOVERY_UNSAFE', 'Interrupted snapshot could not be found.', reqId);
+          }
+          const res = await engine.resumeFromSnapshot(payload.workflow, snap);
+          return successResponse(
+            {
+              accepted: res.accepted,
+              executionId: res.executionId,
+              status: res.status,
+              snapshot: res.snapshot,
+            },
+            reqId
+          );
+        }
+
+        case 'DISCARD_INTERRUPTED_EXECUTION': {
+          const payload = msg.payload as { executionId: string };
+          await engine.discardInterruptedSnapshot(payload.executionId);
+          return successResponse({ discarded: true }, reqId);
+        }
+
+        case 'UPDATE_RETENTION_SETTINGS': {
+          const payload = msg.payload as Partial<
+            import('../../core/execution/types').RetentionSettings
+          >;
+          const updated = await engine.updateRetentionSettings(payload);
+          return successResponse(updated, reqId);
         }
 
         default:

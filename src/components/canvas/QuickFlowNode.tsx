@@ -5,6 +5,7 @@ import { WorkflowNodeData, NodeType } from '../../core/workflow/schema';
 import { getNodeDefinition, normalizeCategory, CATEGORY_METADATA } from '../../core/workflow/nodeRegistry';
 import { useWorkflowStore } from '../../state/workflowStore';
 import { useExecutionStore } from '../../state/executionStore';
+import { useDebugStore } from '../../state/debugStore';
 import { NodeExecutionState } from '../../core/execution/types';
 
 function NodeIcon({ name, className }: { name: string; className?: string }) {
@@ -17,15 +18,28 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
   const nodeDef = getNodeDefinition(nodeData.nodeType as NodeType);
   const removeNode = useWorkflowStore((s) => s.removeNode);
   const duplicateNode = useWorkflowStore((s) => s.duplicateNode);
+  const selectNode = useWorkflowStore((s) => s.selectNode);
   const validation = useWorkflowStore((s) => s.validation);
   const currentWorkflowId = useWorkflowStore((s) => s.workflow.id);
   const snapshot = useExecutionStore((s) => s.snapshot);
+  const isRunning = useExecutionStore((s) => s.isRunning);
+  const isPaused = useExecutionStore((s) => s.isPaused);
+  const executeSingleNode = useExecutionStore((s) => s.executeSingleNode);
+  const breakpoint = useDebugStore((s) => s.breakpointsByWorkflow[currentWorkflowId]?.[id]);
+  const toggleBreakpoint = useDebugStore((s) => s.toggleBreakpoint);
+  const setDebuggerOpen = useDebugStore((s) => s.setDebuggerOpen);
+  const setDebuggerTab = useDebugStore((s) => s.setDebuggerTab);
 
   const isSameWorkflowSnapshot = snapshot?.workflowId === currentWorkflowId;
   const execState: NodeExecutionState | undefined = isSameWorkflowSnapshot
     ? snapshot?.nodeStates[id]
     : undefined;
-  const isCurrentlyExecuting = isSameWorkflowSnapshot && snapshot?.currentNodeId === id;
+  const isPausedAtNode =
+    isSameWorkflowSnapshot &&
+    isPaused &&
+    (snapshot?.debugState?.currentNodeId === id || snapshot?.currentNodeId === id);
+  const isCurrentlyExecuting =
+    isSameWorkflowSnapshot && snapshot?.currentNodeId === id && !isPausedAtNode;
   const activeLoopFrame = isSameWorkflowSnapshot
     ? snapshot?.loopStack?.find((f) => f.loopNodeId === id)
     : undefined;
@@ -57,13 +71,17 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
       : 'bg-purple-500';
 
   const executionBorderClass =
-    execState === 'running' || isCurrentlyExecuting
+    isPausedAtNode
+      ? 'border-amber-500 ring-2 ring-amber-500/45 shadow-md shadow-amber-500/15'
+      : execState === 'running' || isCurrentlyExecuting
       ? 'border-indigo-500 ring-2 ring-indigo-500/40 shadow-md shadow-indigo-500/10'
       : execState === 'failed'
       ? 'border-rose-500 ring-2 ring-rose-500/25'
       : execState === 'completed'
       ? 'border-emerald-500/80 ring-1 ring-emerald-500/20'
       : '';
+
+  const effectiveExecLabel = isPausedAtNode ? 'paused' : execState;
 
   return (
     <div
@@ -79,28 +97,57 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
           : 'border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs'
       }`}
     >
+      {/* Breakpoint gutter marker (top-left) */}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          void toggleBreakpoint(currentWorkflowId, id, nodeData.label || nodeDef.label);
+        }}
+        title={
+          breakpoint
+            ? breakpoint.enabled
+              ? 'Breakpoint active — click to remove/toggle'
+              : 'Breakpoint disabled — click to update'
+            : 'Add breakpoint before this block'
+        }
+        aria-label={`Toggle breakpoint on ${nodeData.label || nodeDef.label}`}
+        className={`nodrag absolute -top-2 -left-2 w-4 h-4 rounded-full border-2 flex items-center justify-center transition z-10 ${
+          breakpoint?.enabled
+            ? 'bg-rose-600 border-white dark:border-slate-900 shadow-sm opacity-100 scale-100'
+            : breakpoint
+            ? 'bg-white dark:bg-slate-900 border-rose-400 opacity-95'
+            : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 opacity-0 group-hover:opacity-100 hover:border-rose-500'
+        }`}
+      >
+        {breakpoint?.enabled && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+      </button>
+
       {/* Category color indicator strip on top */}
       <div className={`h-1.5 w-full rounded-t-xl ${categoryStripColor}`} />
 
       {/* Live Execution State Badge */}
-      {execState && (
+      {effectiveExecLabel && (
         <div
           className={`absolute -top-2.5 right-2.5 px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider border shadow-xs flex items-center gap-1 ${
-            execState === 'running'
+            effectiveExecLabel === 'paused'
+              ? 'bg-amber-500 text-white border-amber-400'
+              : effectiveExecLabel === 'running'
               ? 'bg-indigo-600 text-white border-indigo-500'
-              : execState === 'completed'
+              : effectiveExecLabel === 'completed'
               ? 'bg-emerald-600 text-white border-emerald-500'
-              : execState === 'failed'
+              : effectiveExecLabel === 'failed'
               ? 'bg-rose-600 text-white border-rose-500'
-              : execState === 'skipped'
+              : effectiveExecLabel === 'skipped'
               ? 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700'
               : 'bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800'
           }`}
         >
-          {execState === 'running' && <LucideIcons.Loader2 className="w-2.5 h-2.5 animate-spin" />}
-          {execState === 'completed' && <LucideIcons.Check className="w-2.5 h-2.5" />}
-          {execState === 'failed' && <LucideIcons.X className="w-2.5 h-2.5" />}
-          <span>{execState}</span>
+          {effectiveExecLabel === 'paused' && <LucideIcons.Pause className="w-2.5 h-2.5" />}
+          {effectiveExecLabel === 'running' && <LucideIcons.Loader2 className="w-2.5 h-2.5 animate-spin" />}
+          {effectiveExecLabel === 'completed' && <LucideIcons.Check className="w-2.5 h-2.5" />}
+          {effectiveExecLabel === 'failed' && <LucideIcons.X className="w-2.5 h-2.5" />}
+          <span>{effectiveExecLabel}</span>
         </div>
       )}
 
@@ -154,7 +201,22 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
           </div>
 
           {/* Quick action buttons on hover / selected */}
-          <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity nodrag">
+            {!isRunning && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  selectNode(id);
+                  setDebuggerOpen(true);
+                  setDebuggerTab('inspector');
+                  void executeSingleNode(useWorkflowStore.getState().workflow, id);
+                }}
+                title="Run this single block & inspect output"
+                className="p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition"
+              >
+                <LucideIcons.PlayCircle className="w-3 h-3" />
+              </button>
+            )}
             <button
               onClick={(e) => {
                 e.stopPropagation();

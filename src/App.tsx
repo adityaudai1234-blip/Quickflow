@@ -14,6 +14,8 @@ import { NodePalette } from './components/canvas/NodePalette';
 import { LogsView } from './features/logs/LogsView';
 import { RunningView } from './features/running/RunningView';
 import { WorkflowsDashboard } from './features/workflows/WorkflowsDashboard';
+import { HistoryView } from './features/history/HistoryView';
+import { DebuggerPanel } from './components/debugger/DebuggerPanel';
 
 // Modals
 import { RunNoticeModal } from './components/modals/RunNoticeModal';
@@ -27,6 +29,8 @@ import { ConfirmDeleteModal } from './components/modals/ConfirmDeleteModal';
 import { RenameWorkflowModal } from './components/modals/RenameWorkflowModal';
 import { MoveFolderModal } from './components/modals/MoveFolderModal';
 import { UnsavedChangesModal } from './components/modals/UnsavedChangesModal';
+import { ExecutionReportModal } from './components/modals/ExecutionReportModal';
+import { RecoveryBanner } from './components/modals/RecoveryBanner';
 import { ToastContainer } from './components/common/ToastContainer';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
@@ -34,6 +38,7 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { useUIStore } from './state/uiStore';
 import { useWorkflowStore } from './state/workflowStore';
 import { useExecutionStore } from './state/executionStore';
+import { useDebugStore } from './state/debugStore';
 import { workflowStorage } from './core/storage/adapter';
 import { browserAdapter } from './core/browser/adapter';
 
@@ -80,6 +85,8 @@ export default function App() {
 
         if (requestedView === 'workflows') {
           setActiveNav('workflows');
+        } else if (requestedView === 'history') {
+          setActiveNav('history');
         } else if (requestedView === 'logs') {
           setActiveNav('canvas');
           setActiveTab('logs');
@@ -116,11 +123,12 @@ export default function App() {
     initWorkflow();
   }, [loadWorkflow, setActiveNav, setActiveTab, setSettingsModalOpen, setBrowserTarget]);
 
-  // Synchronize live workflow execution updates from extension background worker
+  // Synchronize live workflow execution updates and initialize debug/recovery state
   useEffect(() => {
     const { subscribeToRuntimeUpdates, syncFromBackground } = useExecutionStore.getState();
     const unsubscribe = subscribeToRuntimeUpdates();
     void syncFromBackground();
+    void useDebugStore.getState().initDebugState();
     return () => unsubscribe();
   }, []);
 
@@ -231,23 +239,33 @@ export default function App() {
           <TopToolbar />
         </ErrorBoundary>
 
+        {/* Interrupted Execution Recovery Banner */}
+        <RecoveryBanner />
+
         {/* Main Workspace Area */}
         <div className="flex-1 flex overflow-hidden relative">
           {/* Left Navigation Sidebar */}
           <LeftSidebar />
 
-          {/* Center Content: Workflows Dashboard vs Canvas / Tabs */}
+          {/* Center Content: Workflows Dashboard vs History vs Canvas / Tabs */}
           <main className="flex-1 relative overflow-hidden flex flex-col">
             <ErrorBoundary fallbackTitle="Workspace View Error">
               {activeNav === 'workflows' ? (
                 <WorkflowsDashboard />
+              ) : activeNav === 'history' ? (
+                <HistoryView />
               ) : (
                 <>
                   {activeTab === 'editor' && (
-                    <>
-                      <WorkflowCanvasInner />
-                      <NodePalette />
-                    </>
+                    <div className="flex-1 flex flex-col min-h-0 overflow-hidden relative">
+                      <div className="flex-1 relative min-h-0 overflow-hidden">
+                        <WorkflowCanvasInner />
+                        <NodePalette />
+                      </div>
+                      <ErrorBoundary fallbackTitle="Debugger Panel Error">
+                        <DebuggerPanel />
+                      </ErrorBoundary>
+                    </div>
                   )}
 
                   {activeTab === 'logs' && <LogsView />}
@@ -283,6 +301,7 @@ export default function App() {
         <RenameWorkflowModal />
         <MoveFolderModal />
         <UnsavedChangesModal />
+        <ExecutionReportModal />
 
         {/* Global Toast Notifications */}
         <ToastContainer />

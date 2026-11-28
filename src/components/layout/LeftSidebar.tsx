@@ -13,6 +13,7 @@ import {
   Workflow as WorkflowIcon,
 } from 'lucide-react';
 import { useUIStore, NavItem } from '../../state/uiStore';
+import { TEMPLATE_WORKFLOWS } from '../../core/workflow/sampleWorkflow';
 
 interface NavButtonProps {
   icon: React.ComponentType<{ className?: string }>;
@@ -121,7 +122,7 @@ export const LeftSidebar: React.FC = () => {
           isActive={activeNav === 'templates'}
           onClick={() => handleNavClick('templates')}
           collapsed={isLeftSidebarCollapsed}
-          badge="3"
+          badge={TEMPLATE_WORKFLOWS.length}
         />
         <NavButton
           icon={History}

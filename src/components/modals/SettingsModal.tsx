@@ -26,6 +26,8 @@ import {
 import { workflowStorage } from '../../core/storage/adapter';
 import { StorageStats } from '../../core/storage/types';
 import { SCHEMA_VERSION } from '../../core/workflow/schema';
+import { DEFAULT_RETENTION_SETTINGS } from '../../core/execution/types';
+import { useDebugStore } from '../../state/debugStore';
 import { notify } from '../../state/toastStore';
 
 type SettingsTab = 'general' | 'permissions' | 'browser' | 'storage';
@@ -47,6 +49,13 @@ export const SettingsModal: React.FC = () => {
     autoSave,
     setAutoSave,
   } = useUIStore();
+
+  const {
+    retentionSettings,
+    updateRetentionSettings,
+    clearOldHistory,
+    historyRecords,
+  } = useDebugStore();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const [browserInfo, setBrowserInfo] = useState<BrowserInfo>(() => browserAdapter.getBrowserInfo());
@@ -598,6 +607,95 @@ export const SettingsModal: React.FC = () => {
                   <RefreshCw className="w-3 h-3" />
                   Refresh Stats
                 </button>
+              </div>
+
+              {/* Phase 7 Logs, History & Snapshot Retention Settings */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="font-semibold text-slate-900 dark:text-white text-xs">
+                      Logs, History &amp; Recovery Retention
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Control bounded local retention limits to keep extension storage lightweight.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => void updateRetentionSettings({ ...DEFAULT_RETENTION_SETTINGS })}
+                    className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline"
+                  >
+                    Reset Defaults
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label className="block">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-500 block mb-1">
+                      Max Logs / Run
+                    </span>
+                    <input
+                      type="number"
+                      min={50}
+                      max={5000}
+                      step={50}
+                      value={retentionSettings.maxLogsPerExecution}
+                      onChange={(e) =>
+                        void updateRetentionSettings({
+                          maxLogsPerExecution: Math.max(50, Number(e.target.value) || 500),
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-500 block mb-1">
+                      Max History Runs
+                    </span>
+                    <input
+                      type="number"
+                      min={5}
+                      max={500}
+                      step={5}
+                      value={retentionSettings.maxHistoryRecords}
+                      onChange={(e) =>
+                        void updateRetentionSettings({
+                          maxHistoryRecords: Math.max(5, Number(e.target.value) || 50),
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-500 block mb-1">
+                      Max Recovery Snapshots
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={retentionSettings.maxSnapshots}
+                      onChange={(e) =>
+                        void updateRetentionSettings({
+                          maxSnapshots: Math.max(1, Number(e.target.value) || 10),
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-between pt-1 border-t border-slate-200/70 dark:border-slate-800">
+                  <span className="text-[11px] text-slate-500">
+                    Stored History Records: <strong className="font-mono">{historyRecords.length}</strong>
+                  </span>
+                  <button
+                    onClick={() => void clearOldHistory(0)}
+                    disabled={historyRecords.length === 0}
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-medium text-rose-600 border border-rose-200 dark:border-rose-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-40 transition"
+                  >
+                    Clear Execution History
+                  </button>
+                </div>
               </div>
             </div>
           )}

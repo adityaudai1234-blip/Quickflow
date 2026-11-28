@@ -19,10 +19,19 @@ import {
   Lock,
   ChevronDown,
   ChevronRight,
+  Bug,
+  Pause,
+  StepForward,
+  CornerDownRight,
+  CornerUpLeft,
+  RotateCcw,
+  ShieldAlert,
 } from 'lucide-react';
 import { useUIStore } from '../../state/uiStore';
 import { useWorkflowStore } from '../../state/workflowStore';
 import { useExecutionStore } from '../../state/executionStore';
+import { useDebugStore } from '../../state/debugStore';
+import { assessNodeRetrySafety } from '../../core/execution/RetrySafetyManager';
 import { NodeExecutionState, VariableEntry } from '../../core/execution/types';
 
 function formatElapsed(ms: number): string {
@@ -47,10 +56,25 @@ function formatPreview(entry: VariableEntry): string {
 export const RunningView: React.FC = () => {
   const { setActiveTab, setActiveNav } = useUIStore();
   const { workflow, selectNode } = useWorkflowStore();
-  const { snapshot, isRunning, startExecution, stopExecution } = useExecutionStore();
+  const {
+    snapshot,
+    isRunning,
+    isPaused,
+    startExecution,
+    stopExecution,
+    pauseExecution,
+    resumeExecution,
+    stepOver,
+    stepInto,
+    stepOut,
+    restartExecution,
+    retryFailedNode,
+  } = useExecutionStore();
+  const { setDebuggerOpen, setDebuggerTab } = useDebugStore();
 
   const [now, setNow] = useState(() => Date.now());
   const [expandedVars, setExpandedVars] = useState<Record<string, boolean>>({});
+  const [confirmRetry, setConfirmRetry] = useState(false);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -88,6 +112,8 @@ export const RunningView: React.FC = () => {
     setActiveNav('canvas');
     setActiveTab('editor');
     selectNode(nodeId);
+    setDebuggerOpen(true);
+    setDebuggerTab('inspector');
   };
 
   const renderStateIcon = (state: NodeExecutionState) => {
@@ -136,22 +162,73 @@ export const RunningView: React.FC = () => {
             </button>
           )}
           {isRunning ? (
-            <button
-              onClick={() => void stopExecution()}
-              disabled={snapshot?.status === 'cancelling'}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white flex items-center gap-1.5 transition"
-            >
-              <Square className="w-3 h-3 fill-white" />
-              {snapshot?.status === 'cancelling' ? 'Stopping...' : 'Stop Execution'}
-            </button>
+            <>
+              {isPaused ? (
+                <>
+                  <button
+                    onClick={() => void resumeExecution('debug')}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 transition"
+                  >
+                    <Play className="w-3 h-3 fill-white" />
+                    Resume
+                  </button>
+                  <button
+                    onClick={() => void stepOver()}
+                    className="px-2 py-1.5 rounded-lg text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 flex items-center gap-1"
+                  >
+                    <StepForward className="w-3.5 h-3.5" />
+                    Over
+                  </button>
+                  <button
+                    onClick={() => void stepInto()}
+                    className="px-2 py-1.5 rounded-lg text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 flex items-center gap-1"
+                  >
+                    <CornerDownRight className="w-3.5 h-3.5" />
+                    Into
+                  </button>
+                  <button
+                    onClick={() => void stepOut()}
+                    className="px-2 py-1.5 rounded-lg text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 flex items-center gap-1"
+                  >
+                    <CornerUpLeft className="w-3.5 h-3.5" />
+                    Out
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={() => void pauseExecution()}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white flex items-center gap-1 transition"
+                >
+                  <Pause className="w-3 h-3" />
+                  Pause
+                </button>
+              )}
+              <button
+                onClick={() => void stopExecution()}
+                disabled={snapshot?.status === 'cancelling'}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white flex items-center gap-1.5 transition"
+              >
+                <Square className="w-3 h-3 fill-white" />
+                {snapshot?.status === 'cancelling' ? 'Stopping...' : 'Stop'}
+              </button>
+            </>
           ) : (
-            <button
-              onClick={() => void startExecution(workflow)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition"
-            >
-              <Play className="w-3 h-3 fill-white" />
-              Run Current Workflow
-            </button>
+            <>
+              <button
+                onClick={() => void startExecution(workflow)}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition"
+              >
+                <Play className="w-3 h-3 fill-white" />
+                Run
+              </button>
+              <button
+                onClick={() => void startExecution(workflow, { mode: 'debug', pauseOnEntry: true })}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5 transition"
+              >
+                <Bug className="w-3 h-3" />
+                Debug Run
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -207,7 +284,7 @@ export const RunningView: React.FC = () => {
                           ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
                           : snapshot.status === 'failed'
                           ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300'
-                          : snapshot.status === 'cancelled' || snapshot.status === 'cancelling'
+                          : snapshot.status === 'paused' || snapshot.status === 'cancelled' || snapshot.status === 'cancelling'
                           ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300'
                           : 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
                       }`}
@@ -253,7 +330,9 @@ export const RunningView: React.FC = () => {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] text-slate-500">
                   <span>
-                    {snapshot.currentNodeName
+                    {snapshot.status === 'paused'
+                      ? snapshot.debugState?.pauseReason || 'Paused in step-by-step debug mode.'
+                      : snapshot.currentNodeName
                       ? `Currently executing: ${snapshot.currentNodeName}`
                       : snapshot.status === 'completed'
                       ? 'All workflow steps completed.'
@@ -270,7 +349,7 @@ export const RunningView: React.FC = () => {
                     className={`h-full transition-all duration-200 ${
                       snapshot.status === 'failed'
                         ? 'bg-rose-500'
-                        : snapshot.status === 'cancelled'
+                        : snapshot.status === 'paused' || snapshot.status === 'cancelled'
                         ? 'bg-amber-500'
                         : snapshot.status === 'completed'
                         ? 'bg-emerald-500'
@@ -281,26 +360,71 @@ export const RunningView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Error Banner */}
-              {snapshot.error && (
-                <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-200">
-                  <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-                  <div className="flex-1 space-y-1">
-                    <div className="font-semibold flex items-center gap-2">
-                      <span>Error ({snapshot.error.code})</span>
-                      {snapshot.error.nodeId && (
-                        <button
-                          onClick={() => handleOpenNode(snapshot.error!.nodeId!)}
-                          className="text-[11px] underline text-rose-700 dark:text-rose-300"
-                        >
-                          Inspect failing block
-                        </button>
+              {/* Error Banner + Safe Retry */}
+              {snapshot.error && (() => {
+                const failedNodeId = snapshot.error!.nodeId;
+                const failedNode = failedNodeId
+                  ? workflow.nodes.find((n) => n.id === failedNodeId)
+                  : undefined;
+                const retrySafety = failedNode
+                  ? assessNodeRetrySafety(failedNode, snapshot.error!.code)
+                  : null;
+
+                return (
+                  <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-200">
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                    <div className="flex-1 space-y-1.5">
+                      <div className="font-semibold flex items-center flex-wrap gap-2">
+                        <span>Error ({snapshot.error!.code})</span>
+                        {failedNodeId && (
+                          <button
+                            onClick={() => handleOpenNode(failedNodeId)}
+                            className="text-[11px] underline text-rose-700 dark:text-rose-300"
+                          >
+                            Inspect in Debugger
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-rose-700 dark:text-rose-300">{snapshot.error!.message}</p>
+
+                      {failedNodeId && retrySafety && (
+                        <div className="pt-1 flex items-center flex-wrap gap-2">
+                          {retrySafety.tier === 'unsafe' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-200 text-[11px] font-medium">
+                              <ShieldAlert className="w-3.5 h-3.5" />
+                              Retry Blocked: {retrySafety.reason}
+                            </span>
+                          ) : retrySafety.requiresConfirmation && !confirmRetry ? (
+                            <button
+                              onClick={() => setConfirmRetry(true)}
+                              className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold flex items-center gap-1"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              Retry Step (Requires Confirmation)
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                setConfirmRetry(false);
+                                void retryFailedNode(workflow, failedNodeId, true);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold flex items-center gap-1"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              {confirmRetry ? 'Confirm & Retry Failed Block' : 'Retry Failed Step Safely'}
+                            </button>
+                          )}
+                          {confirmRetry && (
+                            <span className="text-[11px] text-amber-800 dark:text-amber-300">
+                              {retrySafety.reason}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
-                    <p className="text-rose-700 dark:text-rose-300">{snapshot.error.message}</p>
                   </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
 
             {/* Active Loop Stack & Branch Decisions Row */}

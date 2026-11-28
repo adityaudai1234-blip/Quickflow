@@ -4,6 +4,7 @@ export const ACTIVE_EXECUTION_STATUSES = new Set<ExecutionStatus>([
   'validating',
   'starting',
   'running',
+  'paused',
   'waiting',
   'cancelling',
 ]);

@@ -6,15 +6,21 @@ import {
   WorkflowEdge,
   WorkflowNode,
 } from '../workflow/schema';
+import { BreakpointManager } from './BreakpointManager';
 import { ExecutionActionError } from './ContentScriptBridge';
-import { ExecutionLogger } from './ExecutionLogger';
+import { DebugController } from './DebugController';
+import { ExecutionLogger, sanitizeStructuredRecord } from './ExecutionLogger';
+import { ExecutionSnapshotManager } from './ExecutionSnapshotManager';
 import { NodeExecutorRegistry } from './NodeExecutorRegistry';
+import { resolveSafeNodeInputs } from './NodeInputResolver';
+import { assessNodeRetrySafety, isAmbiguousActionNode } from './RetrySafetyManager';
 import {
   getOutgoingEdgesForNode,
   resolveConditionOutgoingEdges,
   resolveLoopGraphInfo,
 } from './WorkflowInterpreter';
 import {
+  BranchDecision,
   DEFAULT_EXECUTION_LIMITS,
   ExecutionCheckpoint,
   ExecutionContext,
@@ -24,19 +30,28 @@ import {
   ExecutionSnapshot,
   ExecutionStatus,
   LoopFrame,
+  NodeExecutionRecord,
   NodeExecutionState,
+  SNAPSHOT_SCHEMA_VERSION,
+  TimelineEvent,
+  TimelineEventType,
+  VariableEntry,
+  VariableHistoryEntry,
+  VersionedExecutionSnapshot,
 } from './types';
 import {
-  evaluateConditionConfig,
+  coerceVariableValue,
   evaluateRuleSet,
   evaluateSafeExpression,
-  formatVariableForLog,
   hasDynamicReferences,
   isValidVariableName,
   resolveDynamicString,
   resolveDynamicValue,
   VariableManager,
 } from './variables';
+
+const MAX_VARIABLE_HISTORY = 300;
+const MAX_TIMELINE_EVENTS = 600;
 
 export interface WorkflowRunnerOptions {
   executionId: string;
@@ -47,6 +62,24 @@ export interface WorkflowRunnerOptions {
   limits?: Partial<ExecutionLimits>;
   checkpointStorage?: IBrowserStorageArea;
   checkpointStorageKey?: string;
+  debugController?: DebugController;
+  breakpointManager?: BreakpointManager;
+  snapshotManager?: ExecutionSnapshotManager;
+  maxLogEntries?: number;
+  initialVariables?: Record<string, unknown>;
+  initialVariableEntries?: Record<string, VariableEntry>;
+  startFromNodeId?: string;
+  initialLoopStack?: LoopFrame[];
+  initialCompletedNodeIds?: string[];
+  initialNodeStates?: Record<string, NodeExecutionState>;
+  initialNodeRecords?: Record<string, NodeExecutionRecord>;
+  initialBranchDecisions?: Record<string, BranchDecision>;
+  initialTabId?: number | null;
+  initialCreatedTabIds?: number[];
+  initialStepIndex?: number;
+  singleNodeOnly?: boolean;
+  skipBreakpointsOnce?: boolean;
+  retryAttemptCount?: number;
   onSnapshotUpdate: (snapshot: ExecutionSnapshot) => void;
 }
 
@@ -81,6 +114,11 @@ export function toExecutionSnapshot(
     logs: [...context.logs],
     nodeStates: { ...context.nodeStates },
     nodeResults: { ...context.nodeResults },
+    nodeRecords: { ...context.nodeRecords },
+    variableHistory: [...context.variableHistory],
+    recentlyChangedVariables: [...context.recentlyChangedVariables],
+    timelineEvents: [...context.timelineEvents],
+    debugState: context.debugState ? { ...context.debugState } : undefined,
     currentStepIndex: context.currentStepIndex,
     totalExecutableNodes: context.totalExecutableNodes,
     lastUpdatedAt: Date.now(),
@@ -93,16 +131,46 @@ export class WorkflowRunner {
   private readonly variableManager: VariableManager;
   private readonly limits: ExecutionLimits;
   private readonly nodeMap = new Map<string, WorkflowNode>();
-  private readonly completedNodeIds: string[] = [];
+  private readonly completedNodeIds: string[];
+  private readonly debugController?: DebugController;
+  private readonly breakpointManager?: BreakpointManager;
+  private readonly snapshotManager?: ExecutionSnapshotManager;
 
   constructor(private readonly options: WorkflowRunnerOptions) {
     const { executionId, workflow, orderedNodes } = options;
-    this.logger = new ExecutionLogger(executionId, workflow.id);
+    this.logger = new ExecutionLogger(
+      executionId,
+      workflow.id,
+      [],
+      options.maxLogEntries
+    );
     this.limits = {
       ...DEFAULT_EXECUTION_LIMITS,
       ...(options.limits || {}),
     };
+    this.debugController = options.debugController;
+    this.breakpointManager = options.breakpointManager;
+    this.snapshotManager = options.snapshotManager;
     this.variableManager = new VariableManager(workflow.variables);
+
+    // Hydrate runtime variables if resuming or retrying
+    if (options.initialVariableEntries) {
+      for (const entry of Object.values(options.initialVariableEntries)) {
+        if (entry && !entry.sensitive && isValidVariableName(entry.name)) {
+          this.variableManager.setVariable(entry.name, entry.value, {
+            type: entry.type,
+            sensitive: entry.sensitive,
+            sourceNodeId: entry.sourceNodeId,
+          });
+        }
+      }
+    } else if (options.initialVariables) {
+      for (const [k, v] of Object.entries(options.initialVariables)) {
+        if (isValidVariableName(k)) {
+          this.variableManager.setVariable(k, v);
+        }
+      }
+    }
 
     for (const node of workflow.nodes) {
       this.nodeMap.set(node.id, node);
@@ -111,8 +179,12 @@ export class WorkflowRunner {
     const orderedSet = new Set(orderedNodes.map((n) => n.id));
     const initialNodeStates: Record<string, NodeExecutionState> = {};
     for (const node of workflow.nodes) {
-      initialNodeStates[node.id] = orderedSet.has(node.id) ? 'pending' : 'skipped';
+      initialNodeStates[node.id] =
+        options.initialNodeStates?.[node.id] ??
+        (orderedSet.has(node.id) ? 'pending' : 'skipped');
     }
+
+    this.completedNodeIds = [...(options.initialCompletedNodeIds || [])];
 
     this.context = {
       workflowId: workflow.id,
@@ -120,15 +192,17 @@ export class WorkflowRunner {
       executionId,
       status: 'starting',
       currentNodeId: null,
-      currentTabId: null,
-      createdTabIds: [],
+      currentTabId: options.initialTabId ?? null,
+      createdTabIds: [...(options.initialCreatedTabIds || [])],
       startedAt: Date.now(),
       completedAt: null,
       variables: this.variableManager.toRecord(),
       variableEntries: this.variableManager.toEntryRecord(),
       lastActionOutput: undefined,
-      loopStack: [],
-      branchDecisions: {},
+      loopStack: options.initialLoopStack
+        ? options.initialLoopStack.map((f) => ({ ...f, bodyNodeIds: [...f.bodyNodeIds] }))
+        : [],
+      branchDecisions: { ...(options.initialBranchDecisions || {}) },
       executedEdgeIds: [],
       skippedEdgeIds: [],
       cancellationRequested: options.signal.aborted,
@@ -136,8 +210,13 @@ export class WorkflowRunner {
       logs: [],
       nodeStates: initialNodeStates,
       nodeResults: {},
-      currentStepIndex: 0,
-      totalExecutableNodes: orderedNodes.length,
+      nodeRecords: { ...(options.initialNodeRecords || {}) },
+      variableHistory: [],
+      recentlyChangedVariables: [],
+      timelineEvents: [],
+      debugState: this.debugController?.getState(),
+      currentStepIndex: options.initialStepIndex ?? 0,
+      totalExecutableNodes: options.singleNodeOnly ? 1 : orderedNodes.length,
     };
   }
 
@@ -149,41 +228,232 @@ export class WorkflowRunner {
     );
   }
 
+  getCurrentLoopDepth(): number {
+    return this.context.loopStack.length;
+  }
+
+  private getSensitiveVariableNames(): Set<string> {
+    return new Set(
+      this.variableManager
+        .listVariables()
+        .filter((v) => v.sensitive)
+        .map((v) => v.name)
+    );
+  }
+
   private syncVariablesToContext(): void {
     this.context.variables = this.variableManager.toRecord();
     this.context.variableEntries = this.variableManager.toEntryRecord();
   }
 
+  private captureVariableSnapshot(): Map<string, VariableEntry> {
+    const map = new Map<string, VariableEntry>();
+    for (const entry of this.variableManager.listVariables()) {
+      map.set(entry.name, {
+        ...entry,
+        value: cloneSafeValue(entry.value),
+      });
+    }
+    return map;
+  }
+
+  private recordVariableChanges(
+    beforeMap: Map<string, VariableEntry>,
+    sourceNodeId?: string,
+    sourceNodeName?: string
+  ): void {
+    const changed: string[] = [];
+    const now = Date.now();
+
+    for (const current of this.variableManager.listVariables()) {
+      const prev = beforeMap.get(current.name);
+      const isSens = Boolean(current.sensitive || prev?.sensitive);
+
+      if (!prev) {
+        changed.push(current.name);
+        this.pushVariableHistory({
+          id: `vh_${now}_${Math.random().toString(36).slice(2, 7)}`,
+          variableName: current.name,
+          action: 'created',
+          previousValue: undefined,
+          newValue: isSens ? '[REDACTED]' : cloneSafeValue(current.value),
+          sensitive: isSens,
+          nodeId: sourceNodeId ?? current.sourceNodeId,
+          nodeName: sourceNodeName,
+          timestamp: now,
+        });
+      } else if (!deepEqualSimple(prev.value, current.value)) {
+        changed.push(current.name);
+        this.pushVariableHistory({
+          id: `vh_${now}_${Math.random().toString(36).slice(2, 7)}`,
+          variableName: current.name,
+          action: 'updated',
+          previousValue: isSens ? '[REDACTED]' : cloneSafeValue(prev.value),
+          newValue: isSens ? '[REDACTED]' : cloneSafeValue(current.value),
+          sensitive: isSens,
+          nodeId: sourceNodeId ?? current.sourceNodeId,
+          nodeName: sourceNodeName,
+          timestamp: now,
+        });
+      }
+    }
+
+    if (changed.length > 0) {
+      this.context.recentlyChangedVariables = changed;
+    }
+  }
+
+  private pushVariableHistory(entry: VariableHistoryEntry): void {
+    this.context.variableHistory.push(entry);
+    if (this.context.variableHistory.length > MAX_VARIABLE_HISTORY) {
+      this.context.variableHistory = this.context.variableHistory.slice(-MAX_VARIABLE_HISTORY);
+    }
+  }
+
+  private addTimelineEvent(params: {
+    type: TimelineEventType;
+    nodeId?: string;
+    nodeName?: string;
+    nodeType?: string;
+    stepIndex?: number;
+    durationMs?: number;
+    summary: string;
+    details?: Record<string, unknown>;
+  }): void {
+    const event: TimelineEvent = {
+      id: `tl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: Date.now(),
+      type: params.type,
+      nodeId: params.nodeId,
+      nodeName: params.nodeName,
+      nodeType: params.nodeType,
+      stepIndex: params.stepIndex,
+      durationMs: params.durationMs,
+      summary: params.summary,
+      details: sanitizeStructuredRecord(params.details, this.getSensitiveVariableNames()),
+    };
+
+    this.context.timelineEvents.push(event);
+    if (this.context.timelineEvents.length > MAX_TIMELINE_EVENTS) {
+      this.context.timelineEvents = this.context.timelineEvents.slice(-MAX_TIMELINE_EVENTS);
+    }
+  }
+
+  /**
+   * Allows controlled debug-time variable inspection edits while paused.
+   */
+  updateVariableInDebugger(name: string, rawValue: unknown): VariableEntry {
+    if (!this.debugController?.isPaused()) {
+      throw new ExecutionActionError(
+        'INVALID_VARIABLE',
+        'Variables can only be modified in the debugger while execution is paused.'
+      );
+    }
+
+    const existing = this.variableManager.getEntry(name);
+    if (!existing) {
+      throw new ExecutionActionError('MISSING_VARIABLE', `Variable "${name}" does not exist.`);
+    }
+
+    const before = this.captureVariableSnapshot();
+    const coerced = coerceVariableValue(rawValue, existing.type);
+    const updated = this.variableManager.setVariable(name, coerced, {
+      type: existing.type,
+      sensitive: existing.sensitive,
+      sourceNodeId: 'debugger',
+    });
+
+    this.recordVariableChanges(before, 'debugger', 'Debug Inspector');
+    this.logger.warning(
+      `Debug variable "${name}" updated manually while paused.`,
+      {
+        category: 'debugger',
+        metadata: {
+          variableName: name,
+          type: updated.type,
+          valuePreview: updated.sensitive ? '[REDACTED]' : String(updated.value),
+        },
+      }
+    );
+    this.emitSnapshot();
+    return updated;
+  }
+
   private emitSnapshot(): ExecutionSnapshot {
     this.syncVariablesToContext();
     this.context.logs = this.logger.getEntries();
+    if (this.debugController) {
+      this.context.debugState = this.debugController.getState();
+    }
     const snapshot = this.getSnapshot();
     this.options.onSnapshotUpdate(snapshot);
     return snapshot;
   }
 
-  private async saveCheckpoint(lastCompletedNodeId: string | null): Promise<void> {
-    const { checkpointStorage, checkpointStorageKey } = this.options;
-    if (!checkpointStorage || !checkpointStorageKey) return;
+  private async saveCheckpoint(
+    lastCompletedNodeId: string | null,
+    nextNodeId: string | null = null,
+    pendingAmbiguousAction = false,
+    pendingActionReason?: string
+  ): Promise<void> {
+    const { checkpointStorage, checkpointStorageKey, workflow } = this.options;
+    if (checkpointStorage && checkpointStorageKey) {
+      const checkpoint: ExecutionCheckpoint = {
+        executionId: this.context.executionId,
+        workflowId: this.context.workflowId,
+        workflowName: this.context.workflowName,
+        status: this.context.status,
+        currentNodeId: this.context.currentNodeId,
+        lastCompletedNodeId,
+        completedNodeIds: [...this.completedNodeIds],
+        currentTabId: this.context.currentTabId,
+        createdTabIds: [...this.context.createdTabIds],
+        startedAt: this.context.startedAt,
+        updatedAt: Date.now(),
+      };
 
-    const checkpoint: ExecutionCheckpoint = {
-      executionId: this.context.executionId,
-      workflowId: this.context.workflowId,
-      workflowName: this.context.workflowName,
-      status: this.context.status,
-      currentNodeId: this.context.currentNodeId,
-      lastCompletedNodeId,
-      completedNodeIds: [...this.completedNodeIds],
-      currentTabId: this.context.currentTabId,
-      createdTabIds: [...this.context.createdTabIds],
-      startedAt: this.context.startedAt,
-      updatedAt: Date.now(),
-    };
+      try {
+        await checkpointStorage.set({ [checkpointStorageKey]: checkpoint });
+      } catch {
+        // Ignore checkpoint quota/storage failures so active automation continues cleanly
+      }
+    }
 
-    try {
-      await checkpointStorage.set({ [checkpointStorageKey]: checkpoint });
-    } catch {
-      // Ignore checkpoint quota/storage failures so active automation continues cleanly
+    if (this.snapshotManager) {
+      const versioned: VersionedExecutionSnapshot = {
+        schemaVersion: SNAPSHOT_SCHEMA_VERSION,
+        snapshotId: `snap_${this.context.executionId}_${Date.now()}`,
+        executionId: this.context.executionId,
+        workflowId: workflow.id,
+        workflowName: workflow.name,
+        workflowUpdatedAt: workflow.updatedAt || 0,
+        nodeCount: workflow.nodes.length,
+        savedAt: Date.now(),
+        status: this.context.status,
+        currentNodeId: this.context.currentNodeId,
+        nextNodeId,
+        lastCompletedNodeId,
+        completedNodeIds: [...this.completedNodeIds],
+        currentTabId: this.context.currentTabId,
+        createdTabIds: [...this.context.createdTabIds],
+        startedAt: this.context.startedAt,
+        currentStepIndex: this.context.currentStepIndex,
+        totalExecutableNodes: this.context.totalExecutableNodes,
+        variables: { ...this.context.variables },
+        variableEntries: { ...this.context.variableEntries },
+        loopStack: this.context.loopStack.map((f) => ({
+          ...f,
+          bodyNodeIds: [...f.bodyNodeIds],
+        })),
+        branchDecisions: { ...this.context.branchDecisions },
+        executedEdgeIds: [...this.context.executedEdgeIds],
+        skippedEdgeIds: [...this.context.skippedEdgeIds],
+        nodeStates: { ...this.context.nodeStates },
+        nodeRecords: { ...this.context.nodeRecords },
+        pendingAmbiguousAction,
+        pendingActionReason,
+      };
+      await this.snapshotManager.saveSnapshot(versioned);
     }
   }
 
@@ -226,10 +496,18 @@ export class WorkflowRunner {
       ? this.collectReachableSubgraph(selectedEdge.target, activeLoopHeaders)
       : new Set<string>();
 
-    // Only skip nodes exclusive to the unselected branch (preserving diamond merge nodes!)
+    // Only skip nodes exclusive to the unselected branch (preserving diamond merge nodes)
     for (const nodeId of skippedReach) {
       if (!selectedReach.has(nodeId) && this.context.nodeStates[nodeId] === 'pending') {
         this.context.nodeStates[nodeId] = 'skipped';
+        const skippedNode = this.nodeMap.get(nodeId);
+        this.addTimelineEvent({
+          type: 'node_skipped',
+          nodeId,
+          nodeName: skippedNode?.data?.label || nodeId,
+          nodeType: skippedNode?.data?.nodeType,
+          summary: `Skipped unselected branch block "${skippedNode?.data?.label || nodeId}"`,
+        });
       }
     }
   }
@@ -277,8 +555,9 @@ export class WorkflowRunner {
   }
 
   private setLoopIterationVariables(frame: LoopFrame, iterationNumber: number): void {
+    const before = this.captureVariableSnapshot();
+
     if (frame.indexVariableName && isValidVariableName(frame.indexVariableName)) {
-      // Zero-based index for arrays/iterations or 0..n-1 standard index
       this.variableManager.setVariable(frame.indexVariableName, iterationNumber - 1, {
         type: 'number',
         sourceNodeId: frame.loopNodeId,
@@ -297,6 +576,7 @@ export class WorkflowRunner {
       });
     }
 
+    this.recordVariableChanges(before, frame.loopNodeId, frame.loopLabel);
     this.syncVariablesToContext();
   }
 
@@ -321,20 +601,20 @@ export class WorkflowRunner {
     return Boolean(evaluateSafeExpression(rawExpr, this.variableManager));
   }
 
-  private async handleLoopNode(loopNode: WorkflowNode): Promise<string | null> {
+  private async handleLoopNode(loopNode: WorkflowNode, stepCounter: number): Promise<string | null> {
     const cfg = (loopNode.data?.config || {}) as Partial<LoopConfig>;
     const info = resolveLoopGraphInfo(this.options.workflow.edges, loopNode.id);
     const loopLabel = loopNode.data?.label || 'Loop';
-    const configuredMax = typeof cfg.maxIterations === 'number' && cfg.maxIterations > 0
-      ? cfg.maxIterations
-      : 100;
+    const configuredMax =
+      typeof cfg.maxIterations === 'number' && cfg.maxIterations > 0
+        ? cfg.maxIterations
+        : 100;
     const effectiveMaxIterations = Math.min(configuredMax, this.limits.maxLoopIterations);
 
     const topFrame = this.context.loopStack[this.context.loopStack.length - 1];
     const isReEnteringActiveLoop = topFrame && topFrame.loopNodeId === loopNode.id;
 
     if (!isReEnteringActiveLoop) {
-      // Entering loop fresh
       if (this.context.loopStack.length + 1 > this.limits.maxLoopDepth) {
         throw new ExecutionActionError(
           'EXECUTION_LIMIT_EXCEEDED',
@@ -354,7 +634,9 @@ export class WorkflowRunner {
         let countVal: unknown = cfg.count ?? 1;
         if (typeof countVal === 'string') {
           countVal = hasDynamicReferences(countVal)
-            ? resolveDynamicValue(countVal, this.variableManager, { preserveSingleReferenceType: true })
+            ? resolveDynamicValue(countVal, this.variableManager, {
+                preserveSingleReferenceType: true,
+              })
             : Number(countVal);
         }
         const parsedCount = Number(countVal);
@@ -402,7 +684,10 @@ export class WorkflowRunner {
           ? resolveDynamicString(rawSelector, this.variableManager).trim()
           : rawSelector;
         const actions = this.options.registry.actions;
-        const tabId = await actions.resolveExecutionTabId(this.context.currentTabId, this.options.signal);
+        const tabId = await actions.resolveExecutionTabId(
+          this.context.currentTabId,
+          this.options.signal
+        );
         this.context.currentTabId = tabId;
 
         const domRes = await actions.contentBridge.executeGetElementsData(
@@ -436,6 +721,7 @@ export class WorkflowRunner {
           summary: '0 iterations (exited)',
           data: { iterations: 0, loopType },
         };
+        this.recordNodeCompleted(loopNode, stepCounter, { iterations: 0, loopType });
         this.recordExecutedEdge(info.completeEdge);
         return info.completeEdge?.target ?? null;
       }
@@ -459,8 +745,23 @@ export class WorkflowRunner {
       this.setLoopIterationVariables(frame, 1);
       this.logger.info(
         `Loop "${loopLabel}" started (${loopType}${totalItems !== undefined ? `, ${totalItems} item(s)` : ''}) — iteration 1.`,
-        { nodeId: loopNode.id, nodeName: loopLabel, nodeType: 'loop', category: 'loop' }
+        {
+          nodeId: loopNode.id,
+          nodeName: loopLabel,
+          nodeType: 'loop',
+          category: 'loop',
+          metadata: { loopType, iteration: 1, totalItems },
+        }
       );
+      this.addTimelineEvent({
+        type: 'loop_iteration',
+        nodeId: loopNode.id,
+        nodeName: loopLabel,
+        nodeType: 'loop',
+        stepIndex: stepCounter,
+        summary: `Loop "${loopLabel}" iteration 1${totalItems !== undefined ? ` of ${totalItems}` : ''}`,
+        details: { iteration: 1, totalItems, loopType },
+      });
       this.recordExecutedEdge(info.bodyEdge);
       return info.bodyEdge?.target ?? info.completeEdge?.target ?? null;
     }
@@ -468,9 +769,15 @@ export class WorkflowRunner {
     // Re-entering active loop header after a body iteration (or Continue)
     let hasNextIteration = false;
 
-    if (topFrame.loopType === 'count' || topFrame.loopType === 'for_each' || topFrame.loopType === 'elements') {
+    if (
+      topFrame.loopType === 'count' ||
+      topFrame.loopType === 'for_each' ||
+      topFrame.loopType === 'elements'
+    ) {
       const limit = topFrame.totalItems ?? 0;
-      hasNextIteration = topFrame.currentIteration < limit && topFrame.currentIteration < topFrame.maxIterations;
+      hasNextIteration =
+        topFrame.currentIteration < limit &&
+        topFrame.currentIteration < topFrame.maxIterations;
     } else if (topFrame.loopType === 'while') {
       const condPassed = this.evaluateWhileCondition(cfg);
       if (condPassed) {
@@ -487,14 +794,36 @@ export class WorkflowRunner {
     if (hasNextIteration) {
       topFrame.currentIteration += 1;
       this.setLoopIterationVariables(topFrame, topFrame.currentIteration);
-      // Reset loop body node states back to pending for clean visual feedback of active iteration
       for (const bodyId of topFrame.bodyNodeIds) {
         this.context.nodeStates[bodyId] = 'pending';
       }
       this.logger.info(
-        `Loop "${loopLabel}" starting iteration ${topFrame.currentIteration}${topFrame.totalItems !== undefined ? `/${topFrame.totalItems}` : ''}.`,
-        { nodeId: loopNode.id, nodeName: loopLabel, nodeType: 'loop', category: 'loop' }
+        `Loop "${loopLabel}" starting iteration ${topFrame.currentIteration}${
+          topFrame.totalItems !== undefined ? `/${topFrame.totalItems}` : ''
+        }.`,
+        {
+          nodeId: loopNode.id,
+          nodeName: loopLabel,
+          nodeType: 'loop',
+          category: 'loop',
+          metadata: {
+            loopType: topFrame.loopType,
+            iteration: topFrame.currentIteration,
+            totalItems: topFrame.totalItems,
+          },
+        }
       );
+      this.addTimelineEvent({
+        type: 'loop_iteration',
+        nodeId: loopNode.id,
+        nodeName: loopLabel,
+        nodeType: 'loop',
+        stepIndex: stepCounter,
+        summary: `Loop "${loopLabel}" iteration ${topFrame.currentIteration}${
+          topFrame.totalItems !== undefined ? ` of ${topFrame.totalItems}` : ''
+        }`,
+        details: { iteration: topFrame.currentIteration, totalItems: topFrame.totalItems },
+      });
       this.recordExecutedEdge(info.bodyEdge);
       return topFrame.bodyStartNodeId;
     }
@@ -508,32 +837,177 @@ export class WorkflowRunner {
       summary: `Completed ${completedCount} iteration(s)`,
       data: { iterations: completedCount, loopType: topFrame.loopType },
     };
-    this.logger.success(
-      `Loop "${loopLabel}" completed after ${completedCount} iteration(s).`,
-      { nodeId: loopNode.id, nodeName: loopLabel, nodeType: 'loop', category: 'loop' }
-    );
+    this.recordNodeCompleted(loopNode, stepCounter, {
+      iterations: completedCount,
+      loopType: topFrame.loopType,
+    });
+    this.logger.success(`Loop "${loopLabel}" completed after ${completedCount} iteration(s).`, {
+      nodeId: loopNode.id,
+      nodeName: loopLabel,
+      nodeType: 'loop',
+      category: 'loop',
+    });
     this.recordExecutedEdge(info.completeEdge);
     return info.completeEdge?.target ?? null;
+  }
+
+  private recordNodeStarted(node: WorkflowNode, stepIndex: number): void {
+    const resolvedInputs = resolveSafeNodeInputs(node, this.variableManager, {
+      currentTabId: this.context.currentTabId,
+    });
+    const activeLoop = this.context.loopStack[this.context.loopStack.length - 1];
+    const startedAt = Date.now();
+    const existing = this.context.nodeRecords[node.id];
+
+    this.context.nodeRecords[node.id] = {
+      nodeId: node.id,
+      nodeName: node.data?.label || node.data?.nodeType || node.id,
+      nodeType: node.data?.nodeType || 'unknown',
+      status: 'running',
+      stepIndex,
+      startedAt,
+      completedAt: null,
+      durationMs: null,
+      inputs: resolvedInputs,
+      retrySafety: assessNodeRetrySafety(node),
+      retryAttempts: existing?.retryAttempts ?? this.options.retryAttemptCount ?? 0,
+      loopIteration: activeLoop?.currentIteration,
+    };
+
+    this.addTimelineEvent({
+      type: 'node_started',
+      nodeId: node.id,
+      nodeName: node.data?.label || node.id,
+      nodeType: node.data?.nodeType,
+      stepIndex,
+      summary: `Started "${node.data?.label || node.data?.nodeType}"`,
+    });
+  }
+
+  private recordNodeCompleted(
+    node: WorkflowNode,
+    stepIndex: number,
+    outputData?: Record<string, unknown>
+  ): void {
+    const rec = this.context.nodeRecords[node.id];
+    const completedAt = Date.now();
+    const startedAt = rec?.startedAt ?? completedAt;
+    const durationMs = Math.max(0, completedAt - startedAt);
+    const sanitizedOutputs = sanitizeStructuredRecord(
+      outputData,
+      this.getSensitiveVariableNames()
+    );
+
+    this.context.nodeRecords[node.id] = {
+      ...(rec || {
+        nodeId: node.id,
+        nodeName: node.data?.label || node.id,
+        nodeType: node.data?.nodeType || 'unknown',
+        stepIndex,
+      }),
+      status: 'completed',
+      startedAt,
+      completedAt,
+      durationMs,
+      outputs: sanitizedOutputs,
+      branchDecision: this.context.branchDecisions[node.id],
+      retrySafety: assessNodeRetrySafety(node),
+    };
+
+    this.addTimelineEvent({
+      type: 'node_completed',
+      nodeId: node.id,
+      nodeName: node.data?.label || node.id,
+      nodeType: node.data?.nodeType,
+      stepIndex,
+      durationMs,
+      summary:
+        this.context.nodeResults[node.id]?.summary ||
+        `Completed "${node.data?.label || node.data?.nodeType}"`,
+      details: sanitizedOutputs,
+    });
+  }
+
+  private recordNodeFailed(
+    node: WorkflowNode,
+    stepIndex: number,
+    error: ExecutionError
+  ): void {
+    const rec = this.context.nodeRecords[node.id];
+    const completedAt = Date.now();
+    const startedAt = rec?.startedAt ?? completedAt;
+    const durationMs = Math.max(0, completedAt - startedAt);
+
+    this.context.nodeRecords[node.id] = {
+      ...(rec || {
+        nodeId: node.id,
+        nodeName: node.data?.label || node.id,
+        nodeType: node.data?.nodeType || 'unknown',
+        stepIndex,
+      }),
+      status: 'failed',
+      startedAt,
+      completedAt,
+      durationMs,
+      error,
+      retrySafety: assessNodeRetrySafety(node, error.code),
+    };
+
+    this.addTimelineEvent({
+      type: 'node_failed',
+      nodeId: node.id,
+      nodeName: node.data?.label || node.id,
+      nodeType: node.data?.nodeType,
+      stepIndex,
+      durationMs,
+      summary: `Failed "${node.data?.label || node.data?.nodeType}": ${error.message}`,
+      details: { code: error.code },
+    });
   }
 
   async run(): Promise<ExecutionSnapshot> {
     const { workflow, registry, signal } = this.options;
     const triggerNode = workflow.nodes.find((n) => n.data?.nodeType === 'trigger');
 
-    if (!triggerNode) {
+    if (!this.options.startFromNodeId && !triggerNode) {
       throw new ExecutionActionError('MISSING_TRIGGER', 'Workflow does not contain a Trigger block.');
     }
 
+    const startNodeId = this.options.startFromNodeId ?? triggerNode!.id;
+
     this.context.status = 'running';
     this.logger.info(
-      `Started execution of "${workflow.name}" (${this.options.orderedNodes.length} reachable block${this.options.orderedNodes.length === 1 ? '' : 's'}).`
+      this.options.singleNodeOnly
+        ? `Executing single node debug run for "${this.nodeMap.get(startNodeId)?.data?.label || startNodeId}".`
+        : `Started execution of "${workflow.name}" (${this.options.orderedNodes.length} reachable block${
+            this.options.orderedNodes.length === 1 ? '' : 's'
+          }).`,
+      {
+        category: this.options.singleNodeOnly ? 'debugger' : 'workflow',
+        metadata: {
+          mode: this.debugController?.getMode() ?? 'normal',
+          totalNodes: this.context.totalExecutableNodes,
+        },
+      }
     );
-    this.emitSnapshot();
-    await this.saveCheckpoint(null);
+    this.addTimelineEvent({
+      type: 'workflow_started',
+      summary: this.options.singleNodeOnly
+        ? `Single-node execution started`
+        : `Started workflow "${workflow.name}"`,
+    });
 
-    let lastCompletedNodeId: string | null = null;
-    let currentNodeId: string | null = triggerNode.id;
-    let stepCounter = 0;
+    this.emitSnapshot();
+    await this.saveCheckpoint(
+      this.completedNodeIds[this.completedNodeIds.length - 1] ?? null,
+      startNodeId,
+      false
+    );
+
+    let lastCompletedNodeId: string | null =
+      this.completedNodeIds[this.completedNodeIds.length - 1] ?? null;
+    let currentNodeId: string | null = startNodeId;
+    let stepCounter = this.options.initialStepIndex ?? 0;
 
     while (currentNodeId) {
       const node = this.nodeMap.get(currentNodeId);
@@ -545,25 +1019,80 @@ export class WorkflowRunner {
       }
 
       if (signal.aborted) {
-        this.context.cancellationRequested = true;
-        this.markAllPendingSkipped();
-        this.context.status = 'cancelled';
-        this.context.currentNodeId = null;
-        this.context.completedAt = Date.now();
-        this.context.error = {
-          code: 'EXECUTION_CANCELLED',
-          message: 'Workflow execution was stopped by user.',
-          nodeId: node.id,
-          executionId: this.context.executionId,
-          recoverable: false,
-        };
-        this.logger.warning(`Execution cancelled before block "${node.data?.label || node.id}".`, {
-          nodeId: node.id,
-          nodeName: node.data?.label,
-          nodeType: node.data?.nodeType,
+        return await this.finalizeCancellation(node, lastCompletedNodeId);
+      }
+
+      // Phase 7 Debug / Breakpoint / Step-Execution Gate (safe boundary BEFORE executing node)
+      if (this.debugController) {
+        this.debugController.setNavigationPointers({
+          previousNodeId: lastCompletedNodeId,
+          currentNodeId: node.id,
+          nextNodeId: node.id,
         });
-        await this.saveCheckpoint(lastCompletedNodeId);
-        return this.emitSnapshot();
+
+        const hasActiveBreakpoint = Boolean(
+          this.breakpointManager?.isBreakpointActive(workflow.id, node.id) &&
+            !this.options.skipBreakpointsOnce
+        );
+
+        const pauseDecision = this.debugController.evaluatePauseBeforeNode({
+          nodeId: node.id,
+          loopDepth: this.context.loopStack.length,
+          hasActiveBreakpoint,
+          isTriggerStart: stepCounter === 0 && node.data?.nodeType === 'trigger',
+        });
+
+        if (pauseDecision.shouldPause && pauseDecision.reason) {
+          this.context.status = 'paused';
+          this.context.currentNodeId = node.id;
+          const reasonLabel =
+            pauseDecision.reason === 'breakpoint'
+              ? `Breakpoint hit at "${node.data?.label || node.id}"`
+              : pauseDecision.reason === 'user_pause'
+              ? `Execution paused safely before "${node.data?.label || node.id}"`
+              : `Paused (${pauseDecision.reason.replace('_', ' ')}) before "${node.data?.label || node.id}"`;
+
+          this.logger.info(reasonLabel, {
+            nodeId: node.id,
+            nodeName: node.data?.label,
+            nodeType: node.data?.nodeType,
+            category: 'debugger',
+            metadata: { pauseReason: pauseDecision.reason },
+          });
+          this.addTimelineEvent({
+            type: pauseDecision.reason === 'breakpoint' ? 'breakpoint_hit' : 'paused',
+            nodeId: node.id,
+            nodeName: node.data?.label || node.id,
+            nodeType: node.data?.nodeType,
+            stepIndex: stepCounter,
+            summary: reasonLabel,
+          });
+          this.emitSnapshot();
+          await this.saveCheckpoint(lastCompletedNodeId, node.id, false);
+
+          await this.debugController.waitAtPauseGate(
+            pauseDecision.reason,
+            node.id,
+            signal
+          );
+
+          if (signal.aborted) {
+            return await this.finalizeCancellation(node, lastCompletedNodeId);
+          }
+
+          const resumeMode = this.debugController.getMode();
+          this.logger.info(`Resumed execution (${resumeMode.replace('_', ' ')}).`, {
+            nodeId: node.id,
+            nodeName: node.data?.label,
+            category: 'debugger',
+          });
+          this.addTimelineEvent({
+            type: 'resumed',
+            nodeId: node.id,
+            nodeName: node.data?.label || node.id,
+            summary: `Resumed (${resumeMode.replace('_', ' ')})`,
+          });
+        }
       }
 
       stepCounter += 1;
@@ -575,6 +1104,7 @@ export class WorkflowRunner {
         );
         const execError = this.normalizeExecutionError(limitErr, node.id);
         this.context.nodeStates[node.id] = 'failed';
+        this.recordNodeFailed(node, stepCounter, execError);
         this.markAllPendingSkipped();
         this.context.status = 'failed';
         this.context.currentNodeId = null;
@@ -584,8 +1114,14 @@ export class WorkflowRunner {
           nodeId: node.id,
           nodeName: node.data?.label,
           nodeType: node.data?.nodeType,
+          category: 'node',
         });
-        await this.saveCheckpoint(lastCompletedNodeId);
+        this.addTimelineEvent({
+          type: 'workflow_failed',
+          nodeId: node.id,
+          summary: execError.message,
+        });
+        await this.saveCheckpoint(lastCompletedNodeId, null, false);
         return this.emitSnapshot();
       }
 
@@ -593,6 +1129,7 @@ export class WorkflowRunner {
       this.context.currentStepIndex = stepCounter;
       this.context.status = 'running';
       this.context.nodeStates[node.id] = 'running';
+      this.recordNodeStarted(node, stepCounter);
 
       this.logger.info(
         `Executing step ${stepCounter}: ${node.data?.label || node.data?.nodeType}`,
@@ -600,23 +1137,42 @@ export class WorkflowRunner {
           nodeId: node.id,
           nodeName: node.data?.label,
           nodeType: node.data?.nodeType,
+          category: 'node',
         }
       );
       this.emitSnapshot();
-      await this.saveCheckpoint(lastCompletedNodeId);
+
+      const ambiguous = isAmbiguousActionNode(node);
+      await this.saveCheckpoint(
+        lastCompletedNodeId,
+        node.id,
+        ambiguous,
+        ambiguous
+          ? `Interrupted while executing "${node.data?.label || node.data?.nodeType}". Completion is uncertain so automatic replay is disabled.`
+          : undefined
+      );
+
+      const varsBefore = this.captureVariableSnapshot();
 
       try {
         this.checkLimits(node.id);
 
-        // Special graph-controlled execution for Loop nodes
         if (node.data.nodeType === 'loop') {
-          const nextNodeId = await this.handleLoopNode(node);
+          const nextNodeId = await this.handleLoopNode(node, stepCounter);
           lastCompletedNodeId = node.id;
           if (!this.completedNodeIds.includes(node.id)) {
             this.completedNodeIds.push(node.id);
           }
+
+          if (this.options.singleNodeOnly) {
+            this.emitSnapshot();
+            await this.saveCheckpoint(lastCompletedNodeId, null, false);
+            currentNodeId = null;
+            continue;
+          }
+
           this.emitSnapshot();
-          await this.saveCheckpoint(lastCompletedNodeId);
+          await this.saveCheckpoint(lastCompletedNodeId, nextNodeId, false);
           currentNodeId = nextNodeId;
           continue;
         }
@@ -628,7 +1184,7 @@ export class WorkflowRunner {
           context: this.context,
           variableManager: this.variableManager,
           signal,
-          log: (level, message, errorDetails, category) => {
+          log: (level, message, errorDetails, category, metadata) => {
             this.logger.append({
               level,
               message,
@@ -637,6 +1193,7 @@ export class WorkflowRunner {
               nodeType: node.data?.nodeType,
               errorDetails,
               category,
+              metadata,
             });
             this.emitSnapshot();
           },
@@ -645,6 +1202,8 @@ export class WorkflowRunner {
             this.emitSnapshot();
           },
         });
+
+        this.recordVariableChanges(varsBefore, node.id, node.data?.label);
 
         if (!result.ok) {
           const errCode: ExecutionErrorCode = result.error?.code || 'EXECUTION_FAILED';
@@ -658,16 +1217,36 @@ export class WorkflowRunner {
 
         this.context.nodeResults[node.id] = result;
         this.context.nodeStates[node.id] = 'completed';
+        this.recordNodeCompleted(node, stepCounter, result.data);
         lastCompletedNodeId = node.id;
         if (!this.completedNodeIds.includes(node.id)) {
           this.completedNodeIds.push(node.id);
         }
 
-        // Determine next node based on execution signal + graph topology
+        if (node.data.nodeType === 'condition' && this.context.branchDecisions[node.id]) {
+          const dec = this.context.branchDecisions[node.id];
+          this.addTimelineEvent({
+            type: 'branch_evaluated',
+            nodeId: node.id,
+            nodeName: node.data?.label || node.id,
+            nodeType: 'condition',
+            stepIndex: stepCounter,
+            summary: `Condition "${dec.nodeLabel}" → ${dec.selectedHandle.toUpperCase()}`,
+            details: { result: dec.result, summary: dec.summary },
+          });
+        }
+
+        if (this.options.singleNodeOnly) {
+          this.emitSnapshot();
+          await this.saveCheckpoint(lastCompletedNodeId, null, false);
+          currentNodeId = null;
+          continue;
+        }
+
         const execSignal = result.signal;
         if (execSignal?.type === 'END' || node.data.nodeType === 'end') {
           this.emitSnapshot();
-          await this.saveCheckpoint(lastCompletedNodeId);
+          await this.saveCheckpoint(lastCompletedNodeId, null, false);
           currentNodeId = null;
           continue;
         }
@@ -675,7 +1254,10 @@ export class WorkflowRunner {
         if (execSignal?.type === 'BREAK') {
           const activeFrame = this.context.loopStack.pop();
           if (!activeFrame) {
-            throw new ExecutionActionError('BREAK_OUTSIDE_LOOP', 'Break executed without an active loop.');
+            throw new ExecutionActionError(
+              'BREAK_OUTSIDE_LOOP',
+              'Break executed without an active loop.'
+            );
           }
           this.context.nodeStates[activeFrame.loopNodeId] = 'completed';
           this.context.nodeResults[activeFrame.loopNodeId] = {
@@ -686,7 +1268,11 @@ export class WorkflowRunner {
           const loopInfo = resolveLoopGraphInfo(workflow.edges, activeFrame.loopNodeId);
           this.recordExecutedEdge(loopInfo.completeEdge);
           this.emitSnapshot();
-          await this.saveCheckpoint(lastCompletedNodeId);
+          await this.saveCheckpoint(
+            lastCompletedNodeId,
+            activeFrame.completeTargetNodeId,
+            false
+          );
           currentNodeId = activeFrame.completeTargetNodeId;
           continue;
         }
@@ -694,10 +1280,13 @@ export class WorkflowRunner {
         if (execSignal?.type === 'CONTINUE') {
           const activeFrame = this.context.loopStack[this.context.loopStack.length - 1];
           if (!activeFrame) {
-            throw new ExecutionActionError('CONTINUE_OUTSIDE_LOOP', 'Continue executed without an active loop.');
+            throw new ExecutionActionError(
+              'CONTINUE_OUTSIDE_LOOP',
+              'Continue executed without an active loop.'
+            );
           }
           this.emitSnapshot();
-          await this.saveCheckpoint(lastCompletedNodeId);
+          await this.saveCheckpoint(lastCompletedNodeId, activeFrame.loopNodeId, false);
           currentNodeId = activeFrame.loopNodeId;
           continue;
         }
@@ -709,33 +1298,35 @@ export class WorkflowRunner {
           this.recordExecutedEdge(chosenEdge);
           this.markBranchSkipped(chosenEdge, unselectedEdge);
 
-          this.emitSnapshot();
-          await this.saveCheckpoint(lastCompletedNodeId);
-
+          let nextId: string | null = null;
           if (chosenEdge) {
-            currentNodeId = chosenEdge.target;
+            nextId = chosenEdge.target;
           } else {
-            // If inside a loop and unselected/selected side merges cleanly back to loop
             const activeFrame = this.context.loopStack[this.context.loopStack.length - 1];
-            currentNodeId = activeFrame ? activeFrame.loopNodeId : null;
+            nextId = activeFrame ? activeFrame.loopNodeId : null;
           }
+
+          this.emitSnapshot();
+          await this.saveCheckpoint(lastCompletedNodeId, nextId, false);
+          currentNodeId = nextId;
           continue;
         }
 
-        // Standard single outgoing edge progression
         const outgoing = getOutgoingEdgesForNode(workflow.edges, node.id);
-        this.emitSnapshot();
-        await this.saveCheckpoint(lastCompletedNodeId);
-
+        let nextId: string | null = null;
         if (outgoing.length > 0) {
           this.recordExecutedEdge(outgoing[0]);
-          currentNodeId = outgoing[0].target;
+          nextId = outgoing[0].target;
         } else {
-          // If inside a loop body without an explicit return arrow, return to active loop header!
           const activeFrame = this.context.loopStack[this.context.loopStack.length - 1];
-          currentNodeId = activeFrame ? activeFrame.loopNodeId : null;
+          nextId = activeFrame ? activeFrame.loopNodeId : null;
         }
+
+        this.emitSnapshot();
+        await this.saveCheckpoint(lastCompletedNodeId, nextId, false);
+        currentNodeId = nextId;
       } catch (err) {
+        this.recordVariableChanges(varsBefore, node.id, node.data?.label);
         const execError = this.normalizeExecutionError(err, node.id);
         const wasCancelled = signal.aborted || execError.code === 'EXECUTION_CANCELLED';
 
@@ -757,31 +1348,41 @@ export class WorkflowRunner {
               nodeId: node.id,
               nodeName: node.data?.label,
               nodeType: node.data?.nodeType,
+              category: 'control',
             }
           );
-          await this.saveCheckpoint(lastCompletedNodeId);
+          this.addTimelineEvent({
+            type: 'workflow_cancelled',
+            nodeId: node.id,
+            summary: `Cancelled during "${node.data?.label || node.id}"`,
+          });
+          await this.saveCheckpoint(lastCompletedNodeId, null, false);
           return this.emitSnapshot();
         }
 
-        // Runtime error: stop cleanly without retrying
         this.context.nodeStates[node.id] = 'failed';
+        this.recordNodeFailed(node, stepCounter, execError);
         this.markAllPendingSkipped();
         this.context.status = 'failed';
         this.context.currentNodeId = null;
         this.context.completedAt = Date.now();
         this.context.error = execError;
 
-        this.logger.error(
-          `Step failed (${execError.code}): ${execError.message}`,
-          {
-            nodeId: node.id,
-            nodeName: node.data?.label,
-            nodeType: node.data?.nodeType,
-            errorDetails: execError.details,
-          }
-        );
+        this.logger.error(`Step failed (${execError.code}): ${execError.message}`, {
+          nodeId: node.id,
+          nodeName: node.data?.label,
+          nodeType: node.data?.nodeType,
+          errorDetails: execError.details,
+          category: 'node',
+        });
+        this.addTimelineEvent({
+          type: 'workflow_failed',
+          nodeId: node.id,
+          summary: execError.message,
+          details: { code: execError.code },
+        });
 
-        await this.saveCheckpoint(lastCompletedNodeId);
+        await this.saveCheckpoint(lastCompletedNodeId, null, false);
         return this.emitSnapshot();
       }
     }
@@ -789,13 +1390,77 @@ export class WorkflowRunner {
     this.context.status = 'completed';
     this.context.currentNodeId = null;
     this.context.completedAt = this.context.completedAt ?? Date.now();
+    const durationMs = Math.max(0, this.context.completedAt - this.context.startedAt);
     this.logger.success(
-      `Workflow "${workflow.name}" finished successfully in ${Math.max(
-        0,
-        this.context.completedAt - this.context.startedAt
-      )}ms.`
+      this.options.singleNodeOnly
+        ? `Single-node run finished in ${durationMs}ms.`
+        : `Workflow "${workflow.name}" finished successfully in ${durationMs}ms.`,
+      { category: 'workflow', metadata: { durationMs } }
     );
-    await this.saveCheckpoint(lastCompletedNodeId);
+    this.addTimelineEvent({
+      type: 'workflow_completed',
+      durationMs,
+      summary: this.options.singleNodeOnly
+        ? `Single-node execution finished (${durationMs}ms)`
+        : `Completed workflow "${workflow.name}" (${durationMs}ms)`,
+    });
+    await this.saveCheckpoint(lastCompletedNodeId, null, false);
     return this.emitSnapshot();
   }
+
+  private async finalizeCancellation(
+    node: WorkflowNode,
+    lastCompletedNodeId: string | null
+  ): Promise<ExecutionSnapshot> {
+    this.context.cancellationRequested = true;
+    this.markAllPendingSkipped();
+    this.context.status = 'cancelled';
+    this.context.currentNodeId = null;
+    this.context.completedAt = Date.now();
+    this.context.error = {
+      code: 'EXECUTION_CANCELLED',
+      message: 'Workflow execution was stopped by user.',
+      nodeId: node.id,
+      executionId: this.context.executionId,
+      recoverable: false,
+    };
+    this.logger.warning(
+      `Execution cancelled before block "${node.data?.label || node.id}".`,
+      {
+        nodeId: node.id,
+        nodeName: node.data?.label,
+        nodeType: node.data?.nodeType,
+        category: 'control',
+      }
+    );
+    this.addTimelineEvent({
+      type: 'workflow_cancelled',
+      nodeId: node.id,
+      summary: `Execution stopped before "${node.data?.label || node.id}"`,
+    });
+    await this.saveCheckpoint(lastCompletedNodeId, null, false);
+    return this.emitSnapshot();
+  }
+}
+
+function cloneSafeValue(val: unknown): unknown {
+  if (val === null || val === undefined || typeof val !== 'object') return val;
+  try {
+    return JSON.parse(JSON.stringify(val));
+  } catch {
+    return val;
+  }
+}
+
+function deepEqualSimple(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== typeof b || a === null || b === null) return false;
+  if (typeof a === 'object') {
+    try {
+      return JSON.stringify(a) === JSON.stringify(b);
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }

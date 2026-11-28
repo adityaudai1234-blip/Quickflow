@@ -21,6 +21,20 @@ const VALID_MESSAGE_TYPES = new Set<QuickFlowMessageType>([
   'GET_EXECUTION_STATE',
   'CLEAR_EXECUTION_LOGS',
   'EXECUTION_STATE_UPDATED',
+  'PAUSE_WORKFLOW_EXECUTION',
+  'RESUME_WORKFLOW_EXECUTION',
+  'STEP_EXECUTION',
+  'RETRY_FAILED_NODE',
+  'EXECUTE_SINGLE_NODE',
+  'UPDATE_DEBUG_VARIABLE',
+  'SYNC_BREAKPOINTS',
+  'GET_EXECUTION_HISTORY',
+  'DELETE_EXECUTION_HISTORY',
+  'CLEAR_EXECUTION_HISTORY',
+  'CHECK_EXECUTION_RECOVERY',
+  'RESUME_INTERRUPTED_EXECUTION',
+  'DISCARD_INTERRUPTED_EXECUTION',
+  'UPDATE_RETENTION_SETTINGS',
   'EXECUTE_CLICK',
   'EXECUTE_TYPE',
   'EXECUTE_GET_TEXT',
@@ -134,7 +148,10 @@ export function validateMessagePayload(
     case 'GET_ACTIVE_TAB':
     case 'PERMISSION_STATUS':
     case 'CONTENT_PAGE_METADATA':
-    case 'CLEAR_EXECUTION_LOGS': {
+    case 'CLEAR_EXECUTION_LOGS':
+    case 'PAUSE_WORKFLOW_EXECUTION':
+    case 'GET_EXECUTION_HISTORY':
+    case 'CHECK_EXECUTION_RECOVERY': {
       return { valid: true, data: undefined };
     }
 
@@ -160,7 +177,10 @@ export function validateMessagePayload(
         return { valid: false, error: 'OPEN_EDITOR payload must be an object' };
       }
       const view = (payload as { view?: unknown }).view;
-      if (view !== undefined && !['canvas', 'workflows', 'settings', 'logs', 'running'].includes(String(view))) {
+      if (
+        view !== undefined &&
+        !['canvas', 'workflows', 'settings', 'logs', 'running', 'history'].includes(String(view))
+      ) {
         return { valid: false, error: 'Invalid editor view specified' };
       }
       return { valid: true, data: payload };
@@ -233,11 +253,142 @@ export function validateMessagePayload(
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
         return { valid: false, error: 'START_WORKFLOW_EXECUTION requires a workflow payload' };
       }
-      const wf = (payload as { workflow?: unknown }).workflow as Record<string, unknown> | undefined;
+      const p = payload as Record<string, unknown>;
+      const wf = p.workflow as Record<string, unknown> | undefined;
       if (!wf || typeof wf !== 'object' || typeof wf.id !== 'string' || !Array.isArray(wf.nodes) || !Array.isArray(wf.edges)) {
         return { valid: false, error: 'Invalid workflow structure provided for execution' };
       }
-      return { valid: true, data: { workflow: wf } };
+      const allowedModes = ['normal', 'debug', 'step_over', 'step_into', 'step_out'];
+      const mode = typeof p.mode === 'string' && allowedModes.includes(p.mode) ? p.mode : 'normal';
+      return {
+        valid: true,
+        data: {
+          workflow: wf,
+          mode,
+          skipBreakpointsOnce: Boolean(p.skipBreakpointsOnce),
+          pauseOnEntry: Boolean(p.pauseOnEntry),
+        },
+      };
+    }
+
+    case 'RESUME_WORKFLOW_EXECUTION': {
+      if (payload === undefined || payload === null) {
+        return { valid: true, data: { mode: 'debug' } };
+      }
+      if (typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'RESUME_WORKFLOW_EXECUTION payload must be an object' };
+      }
+      const mode = (payload as { mode?: unknown }).mode;
+      const allowed = ['normal', 'debug', 'step_over', 'step_into', 'step_out'];
+      if (mode !== undefined && !allowed.includes(String(mode))) {
+        return { valid: false, error: 'Invalid debug resume mode' };
+      }
+      return { valid: true, data: { mode: mode || 'debug' } };
+    }
+
+    case 'STEP_EXECUTION': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'STEP_EXECUTION requires a stepType payload' };
+      }
+      const stepType = (payload as { stepType?: unknown }).stepType;
+      if (stepType !== 'step_over' && stepType !== 'step_into' && stepType !== 'step_out') {
+        return { valid: false, error: 'STEP_EXECUTION requires step_over, step_into, or step_out' };
+      }
+      return { valid: true, data: { stepType } };
+    }
+
+    case 'RETRY_FAILED_NODE': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'RETRY_FAILED_NODE requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      if (!p.workflow || !p.failedSnapshot || typeof p.nodeId !== 'string' || !p.nodeId.trim()) {
+        return { valid: false, error: 'RETRY_FAILED_NODE requires workflow, failedSnapshot, and nodeId' };
+      }
+      return {
+        valid: true,
+        data: {
+          workflow: p.workflow,
+          failedSnapshot: p.failedSnapshot,
+          nodeId: p.nodeId.trim(),
+          confirmed: Boolean(p.confirmed),
+        },
+      };
+    }
+
+    case 'EXECUTE_SINGLE_NODE': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_SINGLE_NODE requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      if (!p.workflow || typeof p.nodeId !== 'string' || !p.nodeId.trim()) {
+        return { valid: false, error: 'EXECUTE_SINGLE_NODE requires workflow and nodeId' };
+      }
+      return {
+        valid: true,
+        data: {
+          workflow: p.workflow,
+          nodeId: p.nodeId.trim(),
+          initialVariables:
+            p.initialVariables && typeof p.initialVariables === 'object' ? p.initialVariables : undefined,
+        },
+      };
+    }
+
+    case 'UPDATE_DEBUG_VARIABLE': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'UPDATE_DEBUG_VARIABLE requires name and value' };
+      }
+      const p = payload as Record<string, unknown>;
+      if (typeof p.name !== 'string' || !p.name.trim()) {
+        return { valid: false, error: 'UPDATE_DEBUG_VARIABLE requires a valid variable name' };
+      }
+      return { valid: true, data: { name: p.name.trim(), value: p.value } };
+    }
+
+    case 'SYNC_BREAKPOINTS': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'SYNC_BREAKPOINTS requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      if (typeof p.workflowId !== 'string' || !Array.isArray(p.breakpoints)) {
+        return { valid: false, error: 'SYNC_BREAKPOINTS requires workflowId and breakpoints array' };
+      }
+      return { valid: true, data: payload };
+    }
+
+    case 'DELETE_EXECUTION_HISTORY':
+    case 'DISCARD_INTERRUPTED_EXECUTION': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: `${type} requires an executionId` };
+      }
+      const executionId = (payload as { executionId?: unknown }).executionId;
+      if (typeof executionId !== 'string' || !executionId.trim()) {
+        return { valid: false, error: `${type} requires a valid executionId` };
+      }
+      return { valid: true, data: { executionId: executionId.trim() } };
+    }
+
+    case 'CLEAR_EXECUTION_HISTORY':
+    case 'UPDATE_RETENTION_SETTINGS': {
+      if (payload === undefined || payload === null) {
+        return { valid: true, data: {} };
+      }
+      if (typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: `${type} payload must be an object` };
+      }
+      return { valid: true, data: payload };
+    }
+
+    case 'RESUME_INTERRUPTED_EXECUTION': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'RESUME_INTERRUPTED_EXECUTION requires workflow' };
+      }
+      const p = payload as Record<string, unknown>;
+      if (!p.workflow || typeof p.workflow !== 'object') {
+        return { valid: false, error: 'RESUME_INTERRUPTED_EXECUTION requires a valid workflow' };
+      }
+      return { valid: true, data: payload };
     }
 
     case 'STOP_WORKFLOW_EXECUTION':

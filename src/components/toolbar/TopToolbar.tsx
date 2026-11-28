@@ -19,10 +19,17 @@ import {
   Copy,
   FolderKanban,
   Loader2,
+  Bug,
+  Pause,
+  StepForward,
+  CornerDownRight,
+  CornerUpLeft,
+  RotateCcw,
 } from 'lucide-react';
 import { useWorkflowStore } from '../../state/workflowStore';
 import { useUIStore } from '../../state/uiStore';
 import { useExecutionStore } from '../../state/executionStore';
+import { useDebugStore } from '../../state/debugStore';
 import { ValidationPopover } from '../canvas/ValidationPopover';
 
 export const TopToolbar: React.FC = () => {
@@ -56,22 +63,56 @@ export const TopToolbar: React.FC = () => {
   const {
     snapshot,
     isRunning,
+    isPaused,
     startExecution,
     stopExecution,
+    pauseExecution,
+    resumeExecution,
+    stepOver,
+    stepInto,
+    stepOut,
+    restartExecution,
     lastValidationErrors,
   } = useExecutionStore();
+
+  const {
+    isDebuggerOpen,
+    toggleDebuggerPanel,
+    setDebuggerOpen,
+    breakpointsByWorkflow,
+  } = useDebugStore();
 
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isBrowserDropdownOpen, setIsBrowserDropdownOpen] = useState(false);
   const [isValidationOpen, setIsValidationOpen] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const browserMenuRef = useRef<HTMLDivElement>(null);
 
-  const handleRunWorkflow = async () => {
-    const result = await startExecution(workflow);
+  const activeBreakpointCount = Object.values(
+    breakpointsByWorkflow[workflow.id] || {}
+  ).filter((b) => b.enabled).length;
+
+  const handleRunWorkflow = async (debugMode = false) => {
+    if (debugMode) {
+      setDebuggerOpen(true);
+    }
+    const result = await startExecution(
+      workflow,
+      debugMode ? { mode: 'debug', pauseOnEntry: true } : undefined
+    );
     if (!result.started && lastValidationErrors.length > 0) {
       setIsValidationOpen(true);
     }
+  };
+
+  const handleRestartWorkflow = async () => {
+    if (isRunning && !confirmRestart) {
+      setConfirmRestart(true);
+      return;
+    }
+    setConfirmRestart(false);
+    await restartExecution(workflow, { mode: isPaused ? 'debug' : 'normal' });
   };
 
   useEffect(() => {
@@ -101,7 +142,7 @@ export const TopToolbar: React.FC = () => {
                 QuickFlow
               </span>
               <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50">
-                Phase 6
+                Phase 7
               </span>
             </div>
           </div>
@@ -309,6 +350,31 @@ export const TopToolbar: React.FC = () => {
 
         <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
 
+        {/* Debugger Drawer Toggle */}
+        <button
+          onClick={() => {
+            if (activeTab !== 'editor') {
+              setActiveNav('canvas');
+              setActiveTab('editor');
+            }
+            toggleDebuggerPanel();
+          }}
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
+            isDebuggerOpen && activeTab === 'editor'
+              ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-700 text-indigo-600 dark:text-indigo-300'
+              : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+          }`}
+          title="Toggle Integrated Debugger Panel"
+        >
+          <Bug className="w-3.5 h-3.5" />
+          <span className="hidden xl:inline">Debugger</span>
+          {activeBreakpointCount > 0 && (
+            <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono tabular-nums bg-rose-600 text-white">
+              {activeBreakpointCount}
+            </span>
+          )}
+        </button>
+
         {/* Live Execution Status Pill when active */}
         {isRunning && snapshot && (
           <button
@@ -316,41 +382,128 @@ export const TopToolbar: React.FC = () => {
               setActiveTab('running');
               setActiveNav('canvas');
             }}
-            className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-medium"
+            className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium ${
+              isPaused
+                ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300'
+                : 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300'
+            }`}
             title="View live execution monitor"
           >
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
-            <span className="font-mono">
+            {isPaused ? (
+              <Pause className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            ) : (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
+            )}
+            <span className="font-mono tabular-nums">
               {snapshot.currentStepIndex}/{snapshot.totalExecutableNodes}
             </span>
-            {snapshot.currentNodeName && (
-              <span className="max-w-[120px] truncate">{snapshot.currentNodeName}</span>
-            )}
           </button>
         )}
 
-        {/* Run / Stop Execution Controls */}
+        {/* Run / Debug / Pause / Step / Stop Controls */}
         {isRunning ? (
-          <button
-            onClick={() => void stopExecution()}
-            disabled={snapshot?.status === 'cancelling'}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white shadow-xs shadow-rose-600/20 transition active:scale-95"
-            title="Stop Running Workflow"
-            aria-label="Stop Workflow"
-          >
-            <Square className="w-3 h-3 fill-white" />
-            <span>{snapshot?.status === 'cancelling' ? 'Stopping...' : 'Stop'}</span>
-          </button>
+          <div className="flex items-center gap-1">
+            {isPaused ? (
+              <>
+                <button
+                  onClick={() => void resumeExecution('debug')}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition"
+                  title="Resume execution"
+                >
+                  <Play className="w-3 h-3 fill-white" />
+                  <span>Resume</span>
+                </button>
+                <button
+                  onClick={() => void stepOver()}
+                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition"
+                  title="Step Over"
+                >
+                  <StepForward className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => void stepInto()}
+                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition"
+                  title="Step Into"
+                >
+                  <CornerDownRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => void stepOut()}
+                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition"
+                  title="Step Out"
+                >
+                  <CornerUpLeft className="w-3.5 h-3.5" />
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => void pauseExecution()}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white transition"
+                title="Pause safely before next block"
+              >
+                <Pause className="w-3 h-3" />
+                <span>Pause</span>
+              </button>
+            )}
+
+            {confirmRestart ? (
+              <div className="flex items-center gap-1 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-lg px-2 py-1 text-[10px]">
+                <span className="text-amber-800 dark:text-amber-200 font-medium">Restart?</span>
+                <button
+                  onClick={() => void handleRestartWorkflow()}
+                  className="px-1.5 py-0.5 rounded bg-amber-600 text-white font-semibold"
+                >
+                  Yes
+                </button>
+                <button
+                  onClick={() => setConfirmRestart(false)}
+                  className="px-1 py-0.5 rounded text-slate-500"
+                >
+                  No
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => void handleRestartWorkflow()}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                title="Restart Execution"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            )}
+
+            <button
+              onClick={() => void stopExecution()}
+              disabled={snapshot?.status === 'cancelling'}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white shadow-xs shadow-rose-600/20 transition active:scale-95"
+              title="Stop Running Workflow"
+              aria-label="Stop Workflow"
+            >
+              <Square className="w-3 h-3 fill-white" />
+              <span>{snapshot?.status === 'cancelling' ? 'Stopping...' : 'Stop'}</span>
+            </button>
+          </div>
         ) : (
-          <button
-            onClick={() => void handleRunWorkflow()}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs shadow-emerald-600/20 transition active:scale-95"
-            title="Run Workflow"
-            aria-label="Run Workflow"
-          >
-            <Play className="w-3.5 h-3.5 fill-white" />
-            <span>Run</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => void handleRunWorkflow(false)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs shadow-emerald-600/20 transition active:scale-95"
+              title="Run Workflow"
+              aria-label="Run Workflow"
+            >
+              <Play className="w-3.5 h-3.5 fill-white" />
+              <span>Run</span>
+            </button>
+            <button
+              onClick={() => void handleRunWorkflow(true)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs shadow-indigo-600/20 transition active:scale-95"
+              title="Debug Run (pause on entry & inspect step-by-step)"
+              aria-label="Debug Workflow"
+            >
+              <Bug className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Debug</span>
+            </button>
+          </div>
         )}
 
         {/* Save Button */}

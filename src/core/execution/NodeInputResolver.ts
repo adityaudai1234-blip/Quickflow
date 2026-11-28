@@ -1,0 +1,254 @@
+import { WorkflowNode } from '../workflow/schema';
+import { sanitizeTypedTextForLog } from './ExecutionLogger';
+import { hasDynamicReferences, resolveDynamicString, resolveDynamicValue, VariableManager } from './variables';
+
+const SENSITIVE_VAR_PATTERN = /(password|passwd|pwd|secret|token|apikey|api_key|auth|credential|cvv|ssn)/i;
+
+/**
+ * Resolves and sanitizes a node's runtime inputs right before execution
+ * so the Node Inspector displays exact evaluated parameters without leaking secrets.
+ */
+export function resolveSafeNodeInputs(
+  node: WorkflowNode,
+  variableManager: VariableManager,
+  contextMeta?: { currentTabId: number | null }
+): Record<string, unknown> {
+  const cfg = (node.data.config || {}) as Record<string, unknown>;
+  const nodeType = node.data.nodeType;
+  const sensitiveNames = new Set(
+    variableManager
+      .listVariables()
+      .filter((v) => v.sensitive)
+      .map((v) => v.name)
+  );
+
+  const safeResolveString = (raw: unknown): string => {
+    if (typeof raw !== 'string') return '';
+    if (!hasDynamicReferences(raw)) return raw;
+    try {
+      // If referencing a sensitive variable, mask the reference output
+      const matches = raw.match(/\{\{\s*([^}]+)\s*\}\}/g);
+      if (matches) {
+        for (const m of matches) {
+          const inner = m.slice(2, -2).trim().split('.')[0].split('[')[0];
+          if (sensitiveNames.has(inner) || SENSITIVE_VAR_PATTERN.test(inner)) {
+            return '[REDACTED]';
+          }
+        }
+      }
+      return resolveDynamicString(raw, variableManager);
+    } catch {
+      return raw;
+    }
+  };
+
+  switch (nodeType) {
+    case 'trigger':
+      return {
+        triggerType: cfg.triggerType || 'manual',
+      };
+    case 'new_tab':
+      return {
+        url: safeResolveString(cfg.url || '') || 'about:blank',
+        active: cfg.active !== false,
+        inBackground: Boolean(cfg.inBackground),
+      };
+    case 'navigate':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        url: safeResolveString(cfg.url || ''),
+        waitForLoad: cfg.waitForLoad !== false,
+        timeoutMs: cfg.timeoutMs ?? 15000,
+      };
+    case 'wait':
+      return {
+        waitType: cfg.waitType || 'fixed',
+        durationMs: cfg.durationMs ?? 1000,
+        selector: cfg.selector ? safeResolveString(cfg.selector) : undefined,
+        timeoutMs: cfg.timeoutMs,
+      };
+    case 'click_element':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        selectorType: cfg.selectorType || 'css',
+        clickType: cfg.clickType || 'single',
+        waitForElement: cfg.waitForElement !== false,
+      };
+    case 'type_text': {
+      const selector = safeResolveString(cfg.selector || '');
+      const rawText = typeof cfg.text === 'string' ? cfg.text : '';
+      const resolvedText = safeResolveString(rawText);
+      const masked =
+        resolvedText === '[REDACTED]'
+          ? '[REDACTED]'
+          : sanitizeTypedTextForLog(selector, resolvedText);
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector,
+        selectorType: cfg.selectorType || 'css',
+        text: masked,
+        clearExisting: cfg.clearExisting !== false,
+        typingDelayMs: cfg.typingDelayMs ?? 0,
+      };
+    }
+    case 'get_text':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        selectorType: cfg.selectorType || 'css',
+        extractAttribute: cfg.extractAttribute || 'innerText',
+        targetVariable: cfg.variableName,
+      };
+    case 'get_attribute':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        attributeName: cfg.attributeName,
+        targetVariable: cfg.variableName,
+      };
+    case 'get_input_value':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        targetVariable: cfg.variableName,
+      };
+    case 'get_element_count':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        targetVariable: cfg.variableName,
+      };
+    case 'set_variable': {
+      const isSensitive = Boolean(cfg.sensitive);
+      let previewValue: unknown = cfg.value;
+      if (isSensitive) {
+        previewValue = '[REDACTED]';
+      } else if (cfg.valueSource === 'variable') {
+        const refName = String(cfg.value || '').trim();
+        if (sensitiveNames.has(refName)) {
+          previewValue = '[REDACTED]';
+        } else {
+          try {
+            previewValue = variableManager.resolvePath(refName).value;
+          } catch {
+            previewValue = cfg.value;
+          }
+        }
+      } else if (typeof cfg.value === 'string' && hasDynamicReferences(cfg.value)) {
+        try {
+          previewValue = resolveDynamicValue(cfg.value, variableManager, {
+            preserveSingleReferenceType: true,
+          });
+        } catch {
+          previewValue = cfg.value;
+        }
+      }
+
+      return {
+        variableName: cfg.variableName,
+        variableType: cfg.variableType || 'string',
+        valueSource: cfg.valueSource || 'literal',
+        resolvedValue: previewValue,
+        sensitive: isSensitive,
+      };
+    }
+    case 'condition':
+      return {
+        conditionMode: cfg.conditionMode || 'simple',
+        variableName: cfg.variableName,
+        operator: cfg.operator,
+        compareValue:
+          typeof cfg.compareValue === 'string'
+            ? safeResolveString(cfg.compareValue)
+            : cfg.compareValue,
+        expression: cfg.expression,
+        logicOperator: cfg.logicOperator,
+      };
+    case 'loop':
+      return {
+        loopType: cfg.loopType || 'count',
+        count: cfg.count,
+        elementsSelector: cfg.elementsSelector
+          ? safeResolveString(cfg.elementsSelector)
+          : undefined,
+        arrayVariableName: cfg.arrayVariableName,
+        whileCondition: cfg.whileCondition,
+        maxIterations: cfg.maxIterations ?? 100,
+      };
+    case 'break':
+    case 'continue':
+      return {
+        reason: cfg.reason || undefined,
+      };
+    case 'end':
+      return {
+        status: cfg.status || 'success',
+        completionMessage: safeResolveString(cfg.completionMessage || ''),
+        closeTab: Boolean(cfg.closeTab),
+      };
+    default:
+      return {};
+  }
+}
+
+/**
+ * Extracts all variable names referenced by a node (configs, selectors, target variables)
+ * so the Variable Inspector can highlight variables relevant to the selected node.
+ */
+export function getVariablesReferencedByNode(node: WorkflowNode | null): Set<string> {
+  const vars = new Set<string>();
+  if (!node) return vars;
+
+  const cfg = (node.data.config || {}) as Record<string, unknown>;
+  const directFields = [
+    cfg.variableName,
+    cfg.arrayVariableName,
+    cfg.itemVariableName,
+    cfg.indexVariableName,
+  ];
+  for (const field of directFields) {
+    if (typeof field === 'string' && field.trim()) {
+      vars.add(field.trim());
+    }
+  }
+
+  if (cfg.valueSource === 'variable' && typeof cfg.value === 'string' && cfg.value.trim()) {
+    vars.add(cfg.value.trim().split('.')[0].split('[')[0]);
+  }
+
+  const scanString = (str: string) => {
+    const matches = str.matchAll(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)(?:[.[][^}]*)?\s*\}\}/g);
+    for (const m of matches) {
+      if (m[1]) vars.add(m[1]);
+    }
+  };
+
+  for (const val of Object.values(cfg)) {
+    if (typeof val === 'string') {
+      scanString(val);
+    } else if (Array.isArray(val)) {
+      for (const item of val) {
+        if (item && typeof item === 'object') {
+          const r = item as Record<string, unknown>;
+          if (typeof r.leftOperand === 'string') scanString(r.leftOperand);
+          if (typeof r.rightOperand === 'string') scanString(r.rightOperand);
+          if (typeof r.leftOperand === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(r.leftOperand.trim())) {
+            vars.add(r.leftOperand.trim());
+          }
+        }
+      }
+    }
+  }
+
+  if (typeof cfg.expression === 'string') {
+    const ids = cfg.expression.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\b/g);
+    for (const m of ids) {
+      if (m[1] && !['true', 'false', 'null', 'and', 'or', 'not'].includes(m[1].toLowerCase())) {
+        vars.add(m[1]);
+      }
+    }
+  }
+
+  return vars;
+}

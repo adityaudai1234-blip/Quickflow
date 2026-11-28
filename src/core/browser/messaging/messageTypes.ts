@@ -30,6 +30,21 @@ export type QuickFlowMessageType =
   | 'GET_EXECUTION_STATE'
   | 'CLEAR_EXECUTION_LOGS'
   | 'EXECUTION_STATE_UPDATED'
+  // Phase 7 Debugging, Step Execution, Breakpoints, Retry, History & Recovery Messages
+  | 'PAUSE_WORKFLOW_EXECUTION'
+  | 'RESUME_WORKFLOW_EXECUTION'
+  | 'STEP_EXECUTION'
+  | 'RETRY_FAILED_NODE'
+  | 'EXECUTE_SINGLE_NODE'
+  | 'UPDATE_DEBUG_VARIABLE'
+  | 'SYNC_BREAKPOINTS'
+  | 'GET_EXECUTION_HISTORY'
+  | 'DELETE_EXECUTION_HISTORY'
+  | 'CLEAR_EXECUTION_HISTORY'
+  | 'CHECK_EXECUTION_RECOVERY'
+  | 'RESUME_INTERRUPTED_EXECUTION'
+  | 'DISCARD_INTERRUPTED_EXECUTION'
+  | 'UPDATE_RETENTION_SETTINGS'
   | 'EXECUTE_CLICK'
   | 'EXECUTE_TYPE'
   | 'EXECUTE_GET_TEXT'
@@ -104,7 +119,7 @@ export interface MessagePayloadMap {
   GET_EXTENSION_STATUS: undefined;
   GET_BROWSER_INFO: undefined;
   GET_WORKFLOWS: { limit?: number } | undefined;
-  OPEN_EDITOR: { view?: 'canvas' | 'workflows' | 'settings' | 'logs' | 'running' } | undefined;
+  OPEN_EDITOR: { view?: 'canvas' | 'workflows' | 'settings' | 'logs' | 'running' | 'history' } | undefined;
   OPEN_WORKFLOW: { workflowId: string };
   GET_ACTIVE_TAB: undefined;
   GET_TAB_INFORMATION: { tabId: number };
@@ -112,11 +127,49 @@ export interface MessagePayloadMap {
   REQUEST_PERMISSIONS: PermissionRequest;
   CONTENT_PING: { tabId?: number } | undefined;
   CONTENT_PAGE_METADATA: undefined;
-  START_WORKFLOW_EXECUTION: { workflow: Workflow };
+  START_WORKFLOW_EXECUTION: {
+    workflow: Workflow;
+    mode?: 'normal' | 'debug' | 'step_over' | 'step_into' | 'step_out';
+    skipBreakpointsOnce?: boolean;
+    pauseOnEntry?: boolean;
+  };
   STOP_WORKFLOW_EXECUTION: { executionId?: string; workflowId?: string } | undefined;
   GET_EXECUTION_STATE: { executionId?: string } | undefined;
   CLEAR_EXECUTION_LOGS: undefined;
   EXECUTION_STATE_UPDATED: { snapshot: ExecutionSnapshot };
+  PAUSE_WORKFLOW_EXECUTION: undefined;
+  RESUME_WORKFLOW_EXECUTION: { mode?: 'normal' | 'debug' | 'step_over' | 'step_into' | 'step_out' } | undefined;
+  STEP_EXECUTION: { stepType: 'step_over' | 'step_into' | 'step_out' };
+  RETRY_FAILED_NODE: {
+    workflow: Workflow;
+    failedSnapshot: ExecutionSnapshot;
+    nodeId: string;
+    confirmed?: boolean;
+  };
+  EXECUTE_SINGLE_NODE: {
+    workflow: Workflow;
+    nodeId: string;
+    initialVariables?: Record<string, unknown>;
+  };
+  UPDATE_DEBUG_VARIABLE: {
+    name: string;
+    value: unknown;
+  };
+  SYNC_BREAKPOINTS: {
+    workflowId: string;
+    breakpoints: Array<{ nodeId: string; enabled: boolean; createdAt: number; label?: string }>;
+  };
+  GET_EXECUTION_HISTORY: undefined;
+  DELETE_EXECUTION_HISTORY: { executionId: string };
+  CLEAR_EXECUTION_HISTORY: { keepCount?: number } | undefined;
+  CHECK_EXECUTION_RECOVERY: undefined;
+  RESUME_INTERRUPTED_EXECUTION: { workflow: Workflow; executionId?: string };
+  DISCARD_INTERRUPTED_EXECUTION: { executionId: string };
+  UPDATE_RETENTION_SETTINGS: {
+    maxLogsPerExecution?: number;
+    maxHistoryRecords?: number;
+    maxSnapshots?: number;
+  };
   EXECUTE_CLICK: ExecuteClickPayload;
   EXECUTE_TYPE: ExecuteTypePayload;
   EXECUTE_GET_TEXT: ExecuteGetTextPayload;
@@ -212,6 +265,58 @@ export interface MessageResponseMap {
   EXECUTION_STATE_UPDATED: {
     received: boolean;
   };
+  PAUSE_WORKFLOW_EXECUTION: {
+    paused: boolean;
+    status: ExecutionStatus;
+  };
+  RESUME_WORKFLOW_EXECUTION: {
+    resumed: boolean;
+    status: ExecutionStatus;
+  };
+  STEP_EXECUTION: {
+    stepped: boolean;
+    status: ExecutionStatus;
+  };
+  RETRY_FAILED_NODE: {
+    accepted: boolean;
+    executionId: string;
+    status: ExecutionStatus;
+    snapshot: ExecutionSnapshot;
+    errorMessage?: string;
+  };
+  EXECUTE_SINGLE_NODE: {
+    accepted: boolean;
+    executionId: string;
+    status: ExecutionStatus;
+    snapshot: ExecutionSnapshot;
+  };
+  UPDATE_DEBUG_VARIABLE: {
+    updated: boolean;
+    entry?: import('../../execution/types').VariableEntry;
+  };
+  SYNC_BREAKPOINTS: {
+    synced: boolean;
+  };
+  GET_EXECUTION_HISTORY: {
+    records: import('../../execution/types').ExecutionHistoryRecord[];
+  };
+  DELETE_EXECUTION_HISTORY: {
+    deleted: boolean;
+  };
+  CLEAR_EXECUTION_HISTORY: {
+    removed: number;
+  };
+  CHECK_EXECUTION_RECOVERY: import('../../execution/types').RecoveryDetectionResult;
+  RESUME_INTERRUPTED_EXECUTION: {
+    accepted: boolean;
+    executionId: string;
+    status: ExecutionStatus;
+    snapshot: ExecutionSnapshot;
+  };
+  DISCARD_INTERRUPTED_EXECUTION: {
+    discarded: boolean;
+  };
+  UPDATE_RETENTION_SETTINGS: import('../../execution/types').RetentionSettings;
   EXECUTE_CLICK: AutomationDomResultData;
   EXECUTE_TYPE: AutomationDomResultData;
   EXECUTE_GET_TEXT: AutomationDomResultData;

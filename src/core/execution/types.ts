@@ -6,6 +6,7 @@ export type ExecutionStatus =
   | 'validating'
   | 'starting'
   | 'running'
+  | 'paused'
   | 'waiting'
   | 'completed'
   | 'failed'
@@ -14,7 +15,133 @@ export type ExecutionStatus =
 
 export type NodeExecutionState = 'pending' | 'running' | 'completed' | 'failed' | 'skipped';
 
-export type ExecutionLogLevel = 'info' | 'success' | 'warning' | 'error';
+export type ExecutionLogLevel = 'debug' | 'info' | 'success' | 'warning' | 'error';
+
+export type ExecutionLogCategory =
+  | 'workflow'
+  | 'node'
+  | 'browser'
+  | 'navigation'
+  | 'variable'
+  | 'condition'
+  | 'loop'
+  | 'debugger'
+  | 'recovery'
+  | 'permission'
+  | 'system'
+  | 'execution'
+  | 'control';
+
+export type DebugExecutionMode = 'normal' | 'debug' | 'step_over' | 'step_into' | 'step_out';
+
+export type RetrySafetyTier = 'safe' | 'conditional' | 'unsafe';
+
+export interface RetrySafetyAssessment {
+  tier: RetrySafetyTier;
+  canRetry: boolean;
+  requiresConfirmation: boolean;
+  reason: string;
+  warning?: string;
+}
+
+export interface NodeBreakpoint {
+  nodeId: string;
+  enabled: boolean;
+  createdAt: number;
+  label?: string;
+}
+
+export interface VariableHistoryEntry {
+  id: string;
+  variableName: string;
+  action: 'created' | 'updated';
+  previousValue: unknown;
+  newValue: unknown;
+  sensitive?: boolean;
+  nodeId?: string;
+  nodeName?: string;
+  timestamp: number;
+}
+
+export interface NodeExecutionRecord {
+  nodeId: string;
+  nodeName: string;
+  nodeType: NodeType | string;
+  status: NodeExecutionState;
+  stepIndex: number;
+  startedAt: number | null;
+  completedAt: number | null;
+  durationMs: number | null;
+  inputs?: Record<string, unknown>;
+  outputs?: Record<string, unknown>;
+  error?: ExecutionError;
+  retrySafety?: RetrySafetyAssessment;
+  retryAttempts?: number;
+  branchDecision?: BranchDecision;
+  loopIteration?: number;
+}
+
+export type TimelineEventType =
+  | 'workflow_started'
+  | 'node_started'
+  | 'node_completed'
+  | 'node_failed'
+  | 'node_skipped'
+  | 'paused'
+  | 'resumed'
+  | 'breakpoint_hit'
+  | 'step_executed'
+  | 'branch_evaluated'
+  | 'loop_iteration'
+  | 'retry_attempted'
+  | 'workflow_completed'
+  | 'workflow_failed'
+  | 'workflow_cancelled';
+
+export interface TimelineEvent {
+  id: string;
+  timestamp: number;
+  type: TimelineEventType;
+  nodeId?: string;
+  nodeName?: string;
+  nodeType?: NodeType | string;
+  stepIndex?: number;
+  durationMs?: number;
+  summary: string;
+  details?: Record<string, unknown>;
+}
+
+export type PauseReason =
+  | 'breakpoint'
+  | 'user_pause'
+  | 'step_over'
+  | 'step_into'
+  | 'step_out'
+  | 'single_node';
+
+export interface DebugExecutionState {
+  mode: DebugExecutionMode;
+  paused: boolean;
+  pauseReason?: PauseReason;
+  currentNodeId: string | null;
+  previousNodeId: string | null;
+  nextNodeId: string | null;
+  skipBreakpointsOnce: boolean;
+  breakpointsHitCount: number;
+  stepCount: number;
+}
+
+export interface RetentionSettings {
+  maxLogsPerExecution: number;
+  maxHistoryRecords: number;
+  maxSnapshots: number;
+}
+
+export const DEFAULT_RETENTION_SETTINGS: RetentionSettings = {
+  maxLogsPerExecution: 1000,
+  maxHistoryRecords: 50,
+  maxSnapshots: 10,
+};
 
 export type ExecutionErrorCode =
   | 'INVALID_WORKFLOW'
@@ -42,7 +169,10 @@ export type ExecutionErrorCode =
   | 'INVALID_EXPRESSION'
   | 'EXECUTION_LIMIT_EXCEEDED'
   | 'BREAK_OUTSIDE_LOOP'
-  | 'CONTINUE_OUTSIDE_LOOP';
+  | 'CONTINUE_OUTSIDE_LOOP'
+  // Phase 7 Recovery & Debug safety codes
+  | 'RECOVERY_UNSAFE'
+  | 'RETRY_BLOCKED';
 
 export interface ExecutionLimits {
   maxExecutionSteps: number;
@@ -118,7 +248,8 @@ export interface ExecutionLogEntry {
   level: ExecutionLogLevel;
   message: string;
   errorDetails?: string;
-  category?: 'execution' | 'browser' | 'variable' | 'condition' | 'loop' | 'control';
+  category?: ExecutionLogCategory;
+  metadata?: Record<string, unknown>;
 }
 
 export interface NodeActionResult {
@@ -156,6 +287,11 @@ export interface ExecutionContext {
   logs: ExecutionLogEntry[];
   nodeStates: Record<string, NodeExecutionState>;
   nodeResults: Record<string, NodeActionResult>;
+  nodeRecords: Record<string, NodeExecutionRecord>;
+  variableHistory: VariableHistoryEntry[];
+  recentlyChangedVariables: string[];
+  timelineEvents: TimelineEvent[];
+  debugState?: DebugExecutionState;
   currentStepIndex: number;
   totalExecutableNodes: number;
 }
@@ -181,6 +317,11 @@ export interface ExecutionSnapshot {
   logs: ExecutionLogEntry[];
   nodeStates: Record<string, NodeExecutionState>;
   nodeResults: Record<string, NodeActionResult>;
+  nodeRecords?: Record<string, NodeExecutionRecord>;
+  variableHistory?: VariableHistoryEntry[];
+  recentlyChangedVariables?: string[];
+  timelineEvents?: TimelineEvent[];
+  debugState?: DebugExecutionState;
   currentStepIndex: number;
   totalExecutableNodes: number;
   lastUpdatedAt: number;
@@ -200,6 +341,75 @@ export interface ExecutionCheckpoint {
   updatedAt: number;
 }
 
+export const SNAPSHOT_SCHEMA_VERSION = '1.0.0';
+
+export interface VersionedExecutionSnapshot {
+  schemaVersion: string;
+  snapshotId: string;
+  executionId: string;
+  workflowId: string;
+  workflowName: string;
+  workflowUpdatedAt: number;
+  nodeCount: number;
+  savedAt: number;
+  status: ExecutionStatus;
+  currentNodeId: string | null;
+  nextNodeId: string | null;
+  lastCompletedNodeId: string | null;
+  completedNodeIds: string[];
+  currentTabId: number | null;
+  createdTabIds: number[];
+  startedAt: number;
+  currentStepIndex: number;
+  totalExecutableNodes: number;
+  variables: Record<string, unknown>;
+  variableEntries: Record<string, VariableEntry>;
+  loopStack: LoopFrame[];
+  branchDecisions: Record<string, BranchDecision>;
+  executedEdgeIds: string[];
+  skippedEdgeIds: string[];
+  nodeStates: Record<string, NodeExecutionState>;
+  nodeRecords: Record<string, NodeExecutionRecord>;
+  pendingAmbiguousAction: boolean;
+  pendingActionReason?: string;
+}
+
+export interface RecoveryDetectionResult {
+  hasInterruptedRun: boolean;
+  snapshot: VersionedExecutionSnapshot | null;
+  canResumeSafely: boolean;
+  reason: string;
+  workflowExists: boolean;
+  workflowModified: boolean;
+  tabExists: boolean | null;
+  hasAmbiguousAction: boolean;
+  recommendedAction: 'resume' | 'restart' | 'report_only' | 'discard';
+}
+
+export interface ExecutionHistoryRecord {
+  executionId: string;
+  workflowId: string;
+  workflowName: string;
+  workflowVersion: string;
+  startedAt: number;
+  completedAt: number;
+  durationMs: number;
+  status: 'completed' | 'failed' | 'cancelled';
+  totalSteps: number;
+  completedSteps: number;
+  failedSteps: number;
+  skippedSteps: number;
+  errorSummary?: string;
+  error?: ExecutionError | null;
+  retryOfExecutionId?: string;
+  nodeRecords: Record<string, NodeExecutionRecord>;
+  timelineEvents: TimelineEvent[];
+  branchDecisions: Record<string, BranchDecision>;
+  variableSummary: Record<string, VariableEntry>;
+  variableHistory: VariableHistoryEntry[];
+  logs: ExecutionLogEntry[];
+}
+
 export interface ExecutionPathResult {
   valid: boolean;
   orderedNodes: WorkflowNode[];
@@ -216,7 +426,8 @@ export interface NodeExecutorContext {
     level: ExecutionLogLevel,
     message: string,
     errorDetails?: string,
-    category?: ExecutionLogEntry['category']
+    category?: ExecutionLogEntry['category'],
+    metadata?: Record<string, unknown>
   ) => void;
   setStatus: (status: ExecutionStatus) => void;
 }
