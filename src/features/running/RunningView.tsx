@@ -204,6 +204,14 @@ export const RunningView: React.FC = () => {
                 </button>
               )}
               <button
+                onClick={() => void restartExecution(workflow, { mode: isPaused ? 'debug' : 'normal' })}
+                title="Restart Execution"
+                className="px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 flex items-center gap-1 transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Restart
+              </button>
+              <button
                 onClick={() => void stopExecution()}
                 disabled={snapshot?.status === 'cancelling'}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white flex items-center gap-1.5 transition"

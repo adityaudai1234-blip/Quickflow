@@ -150,6 +150,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 0, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Trigger',
             nodeType: 'trigger',
             category: 'trigger',
@@ -161,6 +162,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 200, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Set API Key',
             nodeType: 'set_variable',
             category: 'logic',
@@ -178,6 +180,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 400, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Set Query',
             nodeType: 'set_variable',
             category: 'logic',
@@ -194,6 +197,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 600, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Compose Summary',
             nodeType: 'set_variable',
             category: 'logic',
@@ -210,6 +214,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 800, y: 0 },
           data: {
+            description: 'Test node',
             label: 'End',
             nodeType: 'end',
             category: 'flow',
@@ -257,8 +262,9 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
     expect(secretRec).toBeDefined();
     expect(secretRec?.status).toBe('completed');
     expect(typeof secretRec?.durationMs).toBe('number');
-    expect(secretRec?.inputs?.value).toBe('[REDACTED]');
-    expect(secretRec?.outputs?.value).toBe('[REDACTED]');
+    expect(secretRec?.inputs?.resolvedValue).toBe('[REDACTED]');
+    expect(secretRec?.outputs?.value).toBe('••••••••');
+    expect(JSON.stringify(secretRec)).not.toContain('super-secret-xyz');
 
     // Variable history tracks creation, debug update, and redacts sensitive history
     const history = done?.variableHistory || [];
@@ -353,6 +359,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 0, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Trigger',
             nodeType: 'trigger',
             category: 'trigger',
@@ -364,6 +371,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 200, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Set A',
             nodeType: 'set_variable',
             category: 'logic',
@@ -380,6 +388,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 400, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Set B',
             nodeType: 'set_variable',
             category: 'logic',
@@ -396,6 +405,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 600, y: 0 },
           data: {
+            description: 'Test node',
             label: 'End',
             nodeType: 'end',
             category: 'flow',
@@ -411,6 +421,8 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
     );
 
     const openTab = await adapter.tabs.createTab({ url: 'https://example.com' });
+    expect(openTab.id).not.toBeNull();
+    const tabId = openTab.id!;
 
     // 1. Corrupt / wrong-version / oversized snapshots are rejected safely
     await adapter.storage.local.set({
@@ -436,8 +448,8 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
       nextNodeId: 'v2',
       lastCompletedNodeId: 'v1',
       completedNodeIds: ['t1', 'v1'],
-      currentTabId: openTab.id,
-      createdTabIds: [openTab.id],
+      currentTabId: tabId,
+      createdTabIds: [tabId],
       startedAt: Date.now() - 500,
       currentStepIndex: 2,
       totalExecutableNodes: 4,
@@ -502,7 +514,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
     expect(blockedResume.error?.code).toBe('RECOVERY_UNSAFE');
 
     // 4. Closed tab / modified workflow block resume
-    tabsMap.delete(openTab.id);
+    tabsMap.delete(tabId);
     const closedTabCheck = await recoveryMgr.evaluateSnapshotSafety(persisted!);
     expect(closedTabCheck.canResumeSafely).toBe(false);
     expect(closedTabCheck.tabExists).toBe(false);
@@ -550,25 +562,25 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
       id: 'n_safe',
       type: 'quickflowNode',
       position: { x: 0, y: 0 },
-      data: { label: 'Read Price', nodeType: 'get_text', category: 'data', config: { selector: '.price' } },
+      data: { description: 'Test node', label: 'Read Price', nodeType: 'get_text', category: 'data', config: { selector: '.price' } },
     };
     const conditionalNode: WorkflowNode = {
       id: 'n_cond',
       type: 'quickflowNode',
       position: { x: 0, y: 0 },
-      data: { label: 'Click Next Page', nodeType: 'click_element', category: 'actions', config: { selector: '.next-btn' } },
+      data: { description: 'Test node', label: 'Click Next Page', nodeType: 'click_element', category: 'actions', config: { selector: '.next-btn' } },
     };
     const unsafeClickNode: WorkflowNode = {
       id: 'n_unsafe',
       type: 'quickflowNode',
       position: { x: 0, y: 0 },
-      data: { label: 'Submit Payment', nodeType: 'click_element', category: 'actions', config: { selector: '#pay-submit' } },
+      data: { description: 'Test node', label: 'Submit Payment', nodeType: 'click_element', category: 'actions', config: { selector: '#pay-submit' } },
     };
     const unsafePasswordNode: WorkflowNode = {
       id: 'n_pwd',
       type: 'quickflowNode',
       position: { x: 0, y: 0 },
-      data: { label: 'Type Password', nodeType: 'type_text', category: 'actions', config: { selector: 'input[type="password"]' } },
+      data: { description: 'Test node', label: 'Type Password', nodeType: 'type_text', category: 'actions', config: { selector: 'input[type="password"]' } },
     };
 
     expect(assessNodeRetrySafety(safeNode, 'ELEMENT_NOT_FOUND').tier).toBe('safe');
@@ -589,6 +601,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 0, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Trigger',
             nodeType: 'trigger',
             category: 'trigger',
@@ -600,6 +613,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 180, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Open Tab',
             nodeType: 'new_tab',
             category: 'browser',
@@ -611,6 +625,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 360, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Get Price',
             nodeType: 'get_text',
             category: 'data',
@@ -622,6 +637,7 @@ describe('QuickFlow Phase 7 - Inspectors, Structured Logs, History, Recovery & S
           type: 'quickflowNode',
           position: { x: 540, y: 0 },
           data: {
+            description: 'Test node',
             label: 'End',
             nodeType: 'end',
             category: 'flow',

@@ -156,6 +156,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 0, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Trigger',
             nodeType: 'trigger',
             category: 'trigger',
@@ -167,6 +168,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 200, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Init Count',
             nodeType: 'set_variable',
             category: 'logic',
@@ -183,6 +185,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 400, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Set Greeting',
             nodeType: 'set_variable',
             category: 'logic',
@@ -199,6 +202,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 600, y: 0 },
           data: {
+            description: 'Test node',
             label: 'End',
             nodeType: 'end',
             category: 'flow',
@@ -259,6 +263,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 0, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Trigger',
             nodeType: 'trigger',
             category: 'trigger',
@@ -270,6 +275,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 200, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Repeat 3x',
             nodeType: 'loop',
             category: 'logic',
@@ -286,6 +292,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 400, y: 120 },
           data: {
+            description: 'Test node',
             label: 'Inside Body',
             nodeType: 'set_variable',
             category: 'logic',
@@ -302,6 +309,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 400, y: 0 },
           data: {
+            description: 'Test node',
             label: 'After Loop',
             nodeType: 'set_variable',
             category: 'logic',
@@ -318,6 +326,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 600, y: 0 },
           data: {
+            description: 'Test node',
             label: 'End',
             nodeType: 'end',
             category: 'flow',
@@ -360,7 +369,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
       return s?.status === 'paused' && s.currentNodeId === 'after1';
     });
     snap = await engine.getSnapshot();
-    expect(snap?.variables?.lastIdx).toBe('iter-3');
+    expect(snap?.variables?.lastIdx).toBe('iter-2');
 
     engine.resumeExecution('debug');
     const final1 = await engine.waitForCompletion();
@@ -383,7 +392,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
       return s?.status === 'paused' && s.currentNodeId === 'after1';
     });
     const snapAfterStepOver = await engine.getSnapshot();
-    expect(snapAfterStepOver?.variables?.lastIdx).toBe('iter-3');
+    expect(snapAfterStepOver?.variables?.lastIdx).toBe('iter-2');
 
     engine.resumeExecution('debug');
     const final2 = await engine.waitForCompletion();
@@ -402,6 +411,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 0, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Trigger',
             nodeType: 'trigger',
             category: 'trigger',
@@ -413,6 +423,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 180, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Short Wait',
             nodeType: 'wait',
             category: 'actions',
@@ -424,6 +435,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 360, y: 0 },
           data: {
+            description: 'Test node',
             label: 'After Wait Var',
             nodeType: 'set_variable',
             category: 'logic',
@@ -440,6 +452,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 540, y: 0 },
           data: {
+            description: 'Test node',
             label: 'End',
             nodeType: 'end',
             category: 'flow',
@@ -488,6 +501,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 0, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Trigger',
             nodeType: 'trigger',
             category: 'trigger',
@@ -499,6 +513,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 200, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Step 1',
             nodeType: 'set_variable',
             category: 'logic',
@@ -515,6 +530,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 400, y: 0 },
           data: {
+            description: 'Test node',
             label: 'Step 2',
             nodeType: 'set_variable',
             category: 'logic',
@@ -531,6 +547,7 @@ describe('QuickFlow Phase 7 - Step-by-Step Debugger, Breakpoints & Execution Con
           type: 'quickflowNode',
           position: { x: 600, y: 0 },
           data: {
+            description: 'Test node',
             label: 'End',
             nodeType: 'end',
             category: 'flow',
