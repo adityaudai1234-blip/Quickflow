@@ -70,7 +70,16 @@ export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibili
       // Firefox contextMenus.create returns the menu item ID and uses a callback for lastError
       return new Promise<void>((resolve, reject) => {
         try {
-          contextMenuApi.create(options, () => {
+          const cleanOptions: Record<string, unknown> = {
+            id: options.id,
+            title: options.title,
+          };
+          if (options.parentId) cleanOptions.parentId = options.parentId;
+          if (options.type) cleanOptions.type = options.type;
+          if (typeof options.enabled === 'boolean') cleanOptions.enabled = options.enabled;
+          if (options.contexts) cleanOptions.contexts = options.contexts;
+
+          contextMenuApi.create(cleanOptions, () => {
             const err = browserNs?.runtime?.lastError;
             if (err && !String(err.message || '').includes('duplicate')) {
               reject(new BrowserAdapterError('UNKNOWN_ERROR', err.message || 'Context menu error', 'firefox-webext', err));
@@ -274,6 +283,23 @@ export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibili
     },
   };
 
+  const notifications = {
+    async show(opts: { id?: string; title: string; message: string }): Promise<boolean> {
+      if (!browserNs?.notifications?.create) return false;
+      try {
+        await browserNs.notifications.create(opts.id || `quickflow-${Date.now()}`, {
+          type: 'basic',
+          iconUrl: runtime.getURL('icons/icon48.png'),
+          title: opts.title,
+          message: opts.message,
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+
   return {
     platform: 'firefox-webext',
     target: 'firefox',
@@ -289,6 +315,7 @@ export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibili
     contextMenus,
     commands,
     runtime,
+    notifications,
 
     getBrowserInfo(): BrowserInfo {
       const manifest = runtime.getManifest();

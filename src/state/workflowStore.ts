@@ -24,6 +24,7 @@ import { getNodeDefinition } from '../core/workflow/nodeRegistry';
 import { validateWorkflow } from '../core/workflow/validation';
 import { workflowStorage } from '../core/storage/adapter';
 import { notify } from './toastStore';
+import { usePreferencesStore } from './preferencesStore';
 
 export type SaveStatus = 'saved' | 'saving' | 'unsaved_changes';
 
@@ -75,9 +76,11 @@ export interface WorkflowState {
   // Node operations
   selectNode: (id: string | null) => void;
   setSelectedNodes: (ids: string[]) => void;
+  selectAllNodes: () => void;
   selectEdge: (id: string | null) => void;
   setSelectedEdges: (ids: string[]) => void;
   addNode: (type: NodeType, position?: { x: number; y: number }) => string;
+  addNodeRelativeToSelected: (type: NodeType) => { nodeId: string; connected: boolean };
   updateNodeData: (id: string, dataPatch: Partial<WorkflowNodeData>) => void;
   updateNodeConfig: (id: string, configPatch: Record<string, unknown>) => void;
   updateNodePosition: (id: string, position: { x: number; y: number }) => void;
@@ -95,6 +98,7 @@ export interface WorkflowState {
 
   // Workflow operations
   duplicateCurrentWorkflow: () => Promise<Workflow>;
+  toggleCurrentWorkflowFavorite: () => Promise<boolean>;
 
   // History operations
   undo: () => void;
@@ -591,9 +595,24 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => {
       });
     },
 
+    selectAllNodes: () => {
+      const { workflow } = get();
+      const allIds = workflow.nodes.map((n) => n.id);
+      const updatedNodes = workflow.nodes.map((n) => ({ ...n, selected: true }));
+      set({
+        workflow: { ...workflow, nodes: updatedNodes },
+        selectedNodeIds: allIds,
+        selectedNodeId: allIds[allIds.length - 1] ?? null,
+        selectedEdgeId: null,
+        selectedEdgeIds: [],
+      });
+    },
+
     addNode: (type: NodeType, position?: { x: number; y: number }) => {
       const { workflow, past } = get();
       const def = getNodeDefinition(type);
+      const defaults = usePreferencesStore.getState().preferences.workflowDefaults;
+      void usePreferencesStore.getState().recordRecentNode(type);
 
       const newPast = [...past.slice(-(MAX_HISTORY - 1)), createHistorySnapshot(workflow.nodes, workflow.edges)];
 
@@ -610,6 +629,18 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => {
         }
       }
 
+      const config = JSON.parse(JSON.stringify(def.defaultConfig)) as Record<string, unknown>;
+      if (type === 'navigate') {
+        config.timeoutMs = defaults.defaultNavigationTimeoutMs;
+      } else if (type === 'wait') {
+        config.durationMs = defaults.defaultWaitMs;
+      } else if (type === 'type_text') {
+        config.typingDelayMs = defaults.defaultTypingDelayMs;
+        config.waitForElement = defaults.waitForElementByDefault;
+      } else if (type === 'click_element') {
+        config.waitForElement = defaults.waitForElementByDefault;
+      }
+
       const newNodeId = `node_${type}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 5)}`;
       const newNode: WorkflowNode = {
         id: newNodeId,
@@ -621,7 +652,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => {
           description: def.description,
           nodeType: type,
           category: def.category,
-          config: JSON.parse(JSON.stringify(def.defaultConfig)),
+          config,
         },
       };
 
@@ -650,6 +681,60 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => {
       });
 
       return newNodeId;
+    },
+
+    addNodeRelativeToSelected: (type: NodeType) => {
+      const { selectedNodeId, workflow, addNode, onConnect } = get();
+      const sourceNode = selectedNodeId
+        ? workflow.nodes.find((n) => n.id === selectedNodeId)
+        : undefined;
+
+      if (!sourceNode) {
+        const nodeId = addNode(type);
+        return { nodeId, connected: false };
+      }
+
+      const sourceType = sourceNode.data?.nodeType;
+      const canHaveOutgoing =
+        sourceType !== 'end' &&
+        sourceType !== 'break' &&
+        sourceType !== 'continue' &&
+        type !== 'trigger';
+
+      let chosenHandle: string | undefined = undefined;
+      if (canHaveOutgoing) {
+        const candidateHandles =
+          sourceType === 'condition'
+            ? ['true', 'false']
+            : sourceType === 'loop'
+            ? ['body', 'complete']
+            : ['output'];
+
+        chosenHandle = candidateHandles.find(
+          (h) =>
+            !workflow.edges.some(
+              (e) => e.source === sourceNode.id && (e.sourceHandle || 'output') === h
+            )
+        );
+      }
+
+      const pos = {
+        x: sourceNode.position.x + 290,
+        y: chosenHandle === 'false' || chosenHandle === 'complete' ? sourceNode.position.y + 130 : sourceNode.position.y,
+      };
+      const nodeId = addNode(type, pos);
+
+      if (chosenHandle) {
+        onConnect({
+          source: sourceNode.id,
+          sourceHandle: chosenHandle,
+          target: nodeId,
+          targetHandle: 'input',
+        });
+        return { nodeId, connected: true };
+      }
+
+      return { nodeId, connected: false };
     },
 
     updateNodeData: (id: string, dataPatch: Partial<WorkflowNodeData>) => {
@@ -1051,6 +1136,15 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => {
         notify.error('Duplicate Failed', err?.message || 'Could not duplicate workflow.');
         throw err;
       }
+    },
+
+    toggleCurrentWorkflowFavorite: async () => {
+      const { workflow } = get();
+      const nextFav = await workflowStorage.toggleFavorite(workflow.id);
+      set({
+        workflow: { ...workflow, isFavorite: nextFav },
+      });
+      return nextFav;
     },
 
     undo: () => {

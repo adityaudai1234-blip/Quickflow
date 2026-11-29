@@ -25,11 +25,15 @@ import {
   CornerDownRight,
   CornerUpLeft,
   RotateCcw,
+  Star,
+  LayoutTemplate,
 } from 'lucide-react';
 import { useWorkflowStore } from '../../state/workflowStore';
 import { useUIStore } from '../../state/uiStore';
 import { useExecutionStore } from '../../state/executionStore';
 import { useDebugStore } from '../../state/debugStore';
+import { usePreferencesStore } from '../../state/preferencesStore';
+import { formatShortcutCombo } from '../../core/shortcuts/shortcutRegistry';
 import { ValidationPopover } from '../canvas/ValidationPopover';
 
 export const TopToolbar: React.FC = () => {
@@ -44,6 +48,7 @@ export const TopToolbar: React.FC = () => {
     validation,
     resetToSample,
     duplicateCurrentWorkflow,
+    toggleCurrentWorkflowFavorite,
   } = useWorkflowStore();
 
   const {
@@ -56,9 +61,12 @@ export const TopToolbar: React.FC = () => {
     setHelpModalOpen,
     setSettingsModalOpen,
     setCreateWorkflowModalOpen,
+    setSaveAsTemplateModalOpen,
     toggleNodePalette,
     isNodePaletteOpen,
   } = useUIStore();
+
+  const preferences = usePreferencesStore((s) => s.preferences);
 
   const {
     snapshot,
@@ -142,7 +150,7 @@ export const TopToolbar: React.FC = () => {
                 QuickFlow
               </span>
               <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50">
-                Phase 7
+                v1.0
               </span>
             </div>
           </div>
@@ -226,12 +234,12 @@ export const TopToolbar: React.FC = () => {
             <div className="flex items-center gap-1.5">
               {browserTarget === 'chrome' ? (
                 <>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
                   <span>Chrome MV3</span>
                 </>
               ) : (
                 <>
-                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
                   <span>Firefox WebExt</span>
                 </>
               )}
@@ -309,6 +317,20 @@ export const TopToolbar: React.FC = () => {
 
       {/* Right: Actions, Undo/Redo, Run, Save, More */}
       <div className="flex items-center gap-2">
+        {/* Favorite Workflow Toggle */}
+        <button
+          onClick={() => void toggleCurrentWorkflowFavorite()}
+          className={`p-1.5 rounded-lg border transition ${
+            workflow.isFavorite
+              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-500'
+              : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 hover:text-amber-500'
+          }`}
+          title={workflow.isFavorite ? 'Remove workflow from favorites' : 'Pin workflow to favorites'}
+          aria-label={workflow.isFavorite ? 'Unfavorite workflow' : 'Favorite workflow'}
+        >
+          <Star className={`w-3.5 h-3.5 ${workflow.isFavorite ? 'fill-amber-400 text-amber-500' : ''}`} />
+        </button>
+
         {/* Add Block Palette Toggle */}
         <button
           onClick={toggleNodePalette}
@@ -317,7 +339,7 @@ export const TopToolbar: React.FC = () => {
               ? 'bg-indigo-600 text-white shadow-xs'
               : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
           }`}
-          title="Add Action Block (Palette)"
+          title={`Add Action Block (${formatShortcutCombo(preferences.shortcuts.search_nodes)})`}
           aria-label="Add Action Block"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -332,7 +354,7 @@ export const TopToolbar: React.FC = () => {
             onClick={undo}
             disabled={!canUndo}
             className="p-1.5 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition"
-            title="Undo (Ctrl+Z / Cmd+Z)"
+            title={`Undo (${formatShortcutCombo(preferences.shortcuts.undo)})`}
             aria-label="Undo action"
           >
             <Undo2 className="w-4 h-4" />
@@ -341,7 +363,7 @@ export const TopToolbar: React.FC = () => {
             onClick={redo}
             disabled={!canRedo}
             className="p-1.5 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition"
-            title="Redo (Ctrl+Shift+Z / Cmd+Shift+Z)"
+            title={`Redo (${formatShortcutCombo(preferences.shortcuts.redo)})`}
             aria-label="Redo action"
           >
             <Redo2 className="w-4 h-4" />
@@ -488,7 +510,7 @@ export const TopToolbar: React.FC = () => {
             <button
               onClick={() => void handleRunWorkflow(false)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs shadow-emerald-600/20 transition active:scale-95"
-              title="Run Workflow"
+              title={`Run Workflow (${formatShortcutCombo(preferences.shortcuts.run_workflow)})`}
               aria-label="Run Workflow"
             >
               <Play className="w-3.5 h-3.5 fill-white" />
@@ -516,7 +538,7 @@ export const TopToolbar: React.FC = () => {
               ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-600 border-indigo-200 animate-pulse'
               : 'bg-indigo-600 hover:bg-indigo-500 text-white border-transparent shadow-xs shadow-indigo-600/20'
           }`}
-          title="Save Workflow (Ctrl+S / Cmd+S)"
+          title={`Save Workflow (${formatShortcutCombo(preferences.shortcuts.save_workflow)})`}
           aria-label="Save Workflow"
         >
           <Save className="w-3.5 h-3.5" />
@@ -571,6 +593,17 @@ export const TopToolbar: React.FC = () => {
               >
                 <Copy className="w-4 h-4 text-slate-400" />
                 <span>Duplicate Workflow</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setSaveAsTemplateModalOpen(true);
+                  setIsMoreMenuOpen(false);
+                }}
+                className="w-full text-left px-3 py-2 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+              >
+                <LayoutTemplate className="w-4 h-4 text-slate-400" />
+                <span>Save as Template...</span>
               </button>
 
               <button

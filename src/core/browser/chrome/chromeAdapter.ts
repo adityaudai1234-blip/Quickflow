@@ -98,7 +98,16 @@ export function createChromeAdapter(customChromeNs?: any): IBrowserCompatibility
         );
       }
       return new Promise<void>((resolve, reject) => {
-        chromeNs.contextMenus.create(options, () => {
+        const cleanOptions: Record<string, unknown> = {
+          id: options.id,
+          title: options.title,
+        };
+        if (options.parentId) cleanOptions.parentId = options.parentId;
+        if (options.type) cleanOptions.type = options.type;
+        if (typeof options.enabled === 'boolean') cleanOptions.enabled = options.enabled;
+        if (options.contexts) cleanOptions.contexts = options.contexts;
+
+        chromeNs.contextMenus.create(cleanOptions, () => {
           const err = chromeNs?.runtime?.lastError;
           if (err && !String(err.message || '').includes('duplicate id')) {
             reject(new BrowserAdapterError('UNKNOWN_ERROR', err.message || 'Context menu error', 'chrome-mv3', err));
@@ -342,6 +351,30 @@ export function createChromeAdapter(customChromeNs?: any): IBrowserCompatibility
     },
   };
 
+  const notifications = {
+    async show(opts: { id?: string; title: string; message: string }): Promise<boolean> {
+      if (!chromeNs?.notifications?.create) return false;
+      return new Promise<boolean>((resolve) => {
+        try {
+          chromeNs.notifications.create(
+            opts.id || `quickflow-${Date.now()}`,
+            {
+              type: 'basic',
+              iconUrl: runtime.getURL('icons/icon48.png'),
+              title: opts.title,
+              message: opts.message,
+            },
+            () => {
+              resolve(!chromeNs?.runtime?.lastError);
+            }
+          );
+        } catch {
+          resolve(false);
+        }
+      });
+    },
+  };
+
   return {
     platform: 'chrome-mv3',
     target: 'chrome',
@@ -357,6 +390,7 @@ export function createChromeAdapter(customChromeNs?: any): IBrowserCompatibility
     contextMenus,
     commands,
     runtime,
+    notifications,
 
     getBrowserInfo(): BrowserInfo {
       const manifest = runtime.getManifest();

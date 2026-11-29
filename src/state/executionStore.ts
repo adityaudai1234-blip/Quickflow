@@ -12,9 +12,11 @@ import {
   ExecutionSnapshot,
   NodeExecutionState,
 } from '../core/execution/types';
+import { workflowStorage } from '../core/storage/adapter';
 import { Workflow } from '../core/workflow/schema';
 import { notify } from './toastStore';
 import { useDebugStore } from './debugStore';
+import { usePreferencesStore } from './preferencesStore';
 
 export interface ExecutionUIState {
   snapshot: ExecutionSnapshot | null;
@@ -132,18 +134,33 @@ export const useExecutionStore = create<ExecutionUIState>((set, get) => ({
 
     if (sameExecution && wasActive && !nextIsRunning) {
       void useDebugStore.getState().loadHistory();
-      if (nextSnapshot.status === 'completed') {
-        notify.success(
-          'Workflow Completed',
-          `"${nextSnapshot.workflowName}" finished all ${nextSnapshot.totalExecutableNodes} steps.`
+      if (
+        nextSnapshot.status === 'completed' ||
+        nextSnapshot.status === 'failed' ||
+        nextSnapshot.status === 'cancelled'
+      ) {
+        void workflowStorage.recordWorkflowExecution(
+          nextSnapshot.workflowId,
+          nextSnapshot.status,
+          nextSnapshot.completedAt ?? Date.now()
         );
-      } else if (nextSnapshot.status === 'cancelled') {
-        notify.info('Execution Stopped', `"${nextSnapshot.workflowName}" was stopped by user.`);
-      } else if (nextSnapshot.status === 'failed') {
-        notify.error(
-          'Workflow Execution Failed',
-          nextSnapshot.error?.message || 'An error interrupted workflow execution.'
-        );
+      }
+
+      const notifPrefs = usePreferencesStore.getState().preferences.notifications;
+      if (notifPrefs.toastEnabled) {
+        if (nextSnapshot.status === 'completed' && notifPrefs.notifyOnSuccess) {
+          notify.success(
+            'Workflow Completed',
+            `"${nextSnapshot.workflowName}" finished all ${nextSnapshot.totalExecutableNodes} steps.`
+          );
+        } else if (nextSnapshot.status === 'cancelled') {
+          notify.info('Execution Stopped', `"${nextSnapshot.workflowName}" was stopped by user.`);
+        } else if (nextSnapshot.status === 'failed' && notifPrefs.notifyOnFailure) {
+          notify.error(
+            'Workflow Execution Failed',
+            nextSnapshot.error?.message || 'An error interrupted workflow execution.'
+          );
+        }
       }
     }
   },

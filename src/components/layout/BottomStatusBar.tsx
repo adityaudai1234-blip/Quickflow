@@ -6,12 +6,13 @@ import {
   GitCommit,
   ZoomIn,
   Edit2,
-  CheckCircle2,
   Clock,
-  Sparkles,
+  Keyboard,
 } from 'lucide-react';
 import { useWorkflowStore } from '../../state/workflowStore';
 import { useUIStore } from '../../state/uiStore';
+import { usePreferencesStore } from '../../state/preferencesStore';
+import { formatShortcutCombo } from '../../core/shortcuts/shortcutRegistry';
 
 export const BottomStatusBar: React.FC = () => {
   const {
@@ -23,7 +24,8 @@ export const BottomStatusBar: React.FC = () => {
     zoomLevel,
   } = useWorkflowStore();
 
-  const { browserTarget, autoSave, setAutoSave } = useUIStore();
+  const { browserTarget, autoSave, setSettingsModalOpen } = useUIStore();
+  const { preferences, setAutoSave: persistAutoSave } = usePreferencesStore();
 
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(workflow.name);
@@ -136,7 +138,7 @@ export const BottomStatusBar: React.FC = () => {
 
         {/* Auto-save toggle */}
         <button
-          onClick={() => setAutoSave(!autoSave)}
+          onClick={() => void persistAutoSave(!autoSave)}
           className={`flex items-center gap-1 px-1.5 py-0.5 rounded transition ${
             autoSave
               ? 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
@@ -145,15 +147,35 @@ export const BottomStatusBar: React.FC = () => {
           title="Toggle Auto-save (commits changes 2s after inactivity)"
         >
           <span
-            className={`w-1.5 h-1.5 rounded-full ${autoSave ? 'bg-indigo-500 animate-pulse' : 'bg-slate-400'}`}
+            className={`w-1.5 h-1.5 rounded-full ${
+              saveStatus === 'saving'
+                ? 'bg-indigo-500 animate-pulse'
+                : autoSave
+                ? 'bg-indigo-500'
+                : 'bg-slate-400'
+            }`}
           />
           <span>Auto-save {autoSave ? 'ON' : 'OFF'}</span>
         </button>
 
         <div className="h-3 w-px bg-slate-200 dark:bg-slate-800" />
 
+        {/* Palette Shortcut Hint */}
+        <button
+          onClick={() => setSettingsModalOpen(true)}
+          className="hidden lg:flex items-center gap-1 text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+          title="Customize keyboard shortcuts & preferences"
+        >
+          <Keyboard className="w-3 h-3 text-slate-400" />
+          <span className="font-mono text-[10px]">
+            {formatShortcutCombo(preferences.shortcuts.search_nodes)}
+          </span>
+        </button>
+
+        <div className="hidden lg:block h-3 w-px bg-slate-200 dark:bg-slate-800" />
+
         {/* Zoom percentage */}
-        <div className="flex items-center gap-1 font-mono text-slate-500">
+        <div className="flex items-center gap-1 font-mono tabular-nums text-slate-500">
           <ZoomIn className="w-3 h-3 text-slate-400" />
           <span>{zoomLevel}%</span>
         </div>

@@ -16,8 +16,9 @@ import { RunningView } from './features/running/RunningView';
 import { WorkflowsDashboard } from './features/workflows/WorkflowsDashboard';
 import { HistoryView } from './features/history/HistoryView';
 import { DebuggerPanel } from './components/debugger/DebuggerPanel';
+import { TemplatesLibraryView } from './components/templates/TemplatesLibraryView';
 
-// Modals
+// Modals & Onboarding
 import { RunNoticeModal } from './components/modals/RunNoticeModal';
 import { WorkflowsModal } from './components/modals/WorkflowsModal';
 import { TemplatesModal } from './components/modals/TemplatesModal';
@@ -25,11 +26,14 @@ import { ExportImportModal } from './components/modals/ExportImportModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { HelpModal } from './components/modals/HelpModal';
 import { CreateWorkflowModal } from './components/modals/CreateWorkflowModal';
+import { SaveAsTemplateModal } from './components/modals/SaveAsTemplateModal';
 import { ConfirmDeleteModal } from './components/modals/ConfirmDeleteModal';
 import { RenameWorkflowModal } from './components/modals/RenameWorkflowModal';
 import { MoveFolderModal } from './components/modals/MoveFolderModal';
 import { UnsavedChangesModal } from './components/modals/UnsavedChangesModal';
 import { ExecutionReportModal } from './components/modals/ExecutionReportModal';
+import { OnboardingModal } from './components/modals/OnboardingModal';
+import { GuidedTutorialOverlay } from './components/onboarding/GuidedTutorialOverlay';
 import { RecoveryBanner } from './components/modals/RecoveryBanner';
 import { ToastContainer } from './components/common/ToastContainer';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -39,6 +43,13 @@ import { useUIStore } from './state/uiStore';
 import { useWorkflowStore } from './state/workflowStore';
 import { useExecutionStore } from './state/executionStore';
 import { useDebugStore } from './state/debugStore';
+import { usePreferencesStore } from './state/preferencesStore';
+import { useTemplateStore } from './state/templateStore';
+import {
+  SHORTCUT_DEFINITIONS,
+  ShortcutActionId,
+  matchesShortcutEvent,
+} from './core/shortcuts/shortcutRegistry';
 import { workflowStorage } from './core/storage/adapter';
 import { browserAdapter } from './core/browser/adapter';
 
@@ -56,18 +67,6 @@ export default function App() {
   const {
     loadWorkflow,
     saveCurrentWorkflow,
-    undo,
-    redo,
-    canUndo,
-    canRedo,
-    selectedNodeId,
-    selectedNodeIds,
-    selectedEdgeId,
-    deleteSelectedElements,
-    copySelectedNodes,
-    pasteNodes,
-    selectNode,
-    selectEdge,
     saveStatus,
   } = useWorkflowStore();
 
@@ -85,6 +84,8 @@ export default function App() {
 
         if (requestedView === 'workflows') {
           setActiveNav('workflows');
+        } else if (requestedView === 'templates') {
+          setActiveNav('templates');
         } else if (requestedView === 'history') {
           setActiveNav('history');
         } else if (requestedView === 'logs') {
@@ -123,12 +124,14 @@ export default function App() {
     initWorkflow();
   }, [loadWorkflow, setActiveNav, setActiveTab, setSettingsModalOpen, setBrowserTarget]);
 
-  // Synchronize live workflow execution updates and initialize debug/recovery state
+  // Synchronize live workflow execution updates and initialize preferences/templates/debug state
   useEffect(() => {
     const { subscribeToRuntimeUpdates, syncFromBackground } = useExecutionStore.getState();
     const unsubscribe = subscribeToRuntimeUpdates();
     void syncFromBackground();
     void useDebugStore.getState().initDebugState();
+    void usePreferencesStore.getState().initPreferences();
+    void useTemplateStore.getState().initTemplates();
     return () => unsubscribe();
   }, []);
 
@@ -152,84 +155,151 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [saveStatus, autoSave, saveCurrentWorkflow]);
 
-  // Global Keyboard Shortcuts
+  // Global Dynamic Keyboard Shortcuts
   useEffect(() => {
+    function dispatchShortcutAction(actionId: ShortcutActionId, e: KeyboardEvent): boolean {
+      const wfState = useWorkflowStore.getState();
+      const uiState = useUIStore.getState();
+      const execState = useExecutionStore.getState();
+      const debugState = useDebugStore.getState();
+
+      switch (actionId) {
+        case 'save_workflow':
+          e.preventDefault();
+          void wfState.saveCurrentWorkflow(false);
+          return true;
+
+        case 'undo':
+          if (!wfState.canUndo) return false;
+          e.preventDefault();
+          wfState.undo();
+          return true;
+
+        case 'redo':
+          if (!wfState.canRedo) return false;
+          e.preventDefault();
+          wfState.redo();
+          return true;
+
+        case 'copy_nodes':
+          if (wfState.selectedNodeIds.length > 0 || wfState.selectedNodeId) {
+            e.preventDefault();
+            wfState.copySelectedNodes();
+            return true;
+          }
+          return false;
+
+        case 'paste_nodes':
+          e.preventDefault();
+          wfState.pasteNodes();
+          return true;
+
+        case 'duplicate_node':
+          if (wfState.selectedNodeId) {
+            e.preventDefault();
+            wfState.duplicateNode(wfState.selectedNodeId);
+            return true;
+          }
+          return false;
+
+        case 'delete_selected':
+          if (
+            wfState.selectedNodeIds.length > 0 ||
+            wfState.selectedNodeId ||
+            wfState.selectedEdgeId
+          ) {
+            e.preventDefault();
+            wfState.deleteSelectedElements();
+            return true;
+          }
+          return false;
+
+        case 'select_all':
+          if (uiState.activeNav === 'canvas' && uiState.activeTab === 'editor') {
+            e.preventDefault();
+            wfState.selectAllNodes();
+            return true;
+          }
+          return false;
+
+        case 'search_nodes':
+          e.preventDefault();
+          if (uiState.activeNav !== 'canvas' || uiState.activeTab !== 'editor') {
+            uiState.setActiveNav('canvas');
+            uiState.setActiveTab('editor');
+            uiState.setNodePaletteOpen(true);
+          } else {
+            uiState.toggleNodePalette();
+          }
+          return true;
+
+        case 'run_workflow':
+          e.preventDefault();
+          if (!execState.isRunning) {
+            void execState.startExecution(wfState.workflow);
+          }
+          return true;
+
+        case 'stop_execution':
+          if (execState.isRunning) {
+            e.preventDefault();
+            void execState.stopExecution();
+            return true;
+          }
+          if (uiState.isNodePaletteOpen) {
+            uiState.setNodePaletteOpen(false);
+            return true;
+          }
+          wfState.selectNode(null);
+          wfState.selectEdge(null);
+          return false;
+
+        case 'toggle_logs':
+          e.preventDefault();
+          uiState.setActiveNav('canvas');
+          uiState.setActiveTab(uiState.activeTab === 'logs' ? 'editor' : 'logs');
+          return true;
+
+        case 'toggle_debugger':
+          e.preventDefault();
+          uiState.setActiveNav('canvas');
+          uiState.setActiveTab('editor');
+          debugState.toggleDebuggerPanel();
+          return true;
+
+        case 'fit_canvas':
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent('quickflow:fit-view'));
+          return true;
+
+        default:
+          return false;
+      }
+    }
+
     function handleKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
       const isInput =
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement;
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
 
-      // Ctrl/Cmd + S: Save
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        saveCurrentWorkflow(false);
-        return;
-      }
+      const bindings = usePreferencesStore.getState().preferences.shortcuts;
 
-      // Ctrl/Cmd + Z / Ctrl/Cmd + Shift + Z: Undo / Redo
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-        if (isInput) return;
-        e.preventDefault();
-        if (e.shiftKey) {
-          if (canRedo) redo();
-        } else {
-          if (canUndo) undo();
+      for (const def of SHORTCUT_DEFINITIONS) {
+        if (isInput && !def.allowInInput) continue;
+        const combo = bindings[def.id];
+        if (matchesShortcutEvent(e, combo)) {
+          const handled = dispatchShortcutAction(def.id, e);
+          if (handled) return;
         }
-        return;
-      }
-
-      // Ctrl/Cmd + C: Copy selected nodes
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
-        if (isInput) return;
-        if (selectedNodeIds.length > 0 || selectedNodeId) {
-          e.preventDefault();
-          copySelectedNodes();
-          return;
-        }
-      }
-
-      // Ctrl/Cmd + V: Paste copied nodes
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
-        if (isInput) return;
-        e.preventDefault();
-        pasteNodes();
-        return;
-      }
-
-      // Delete or Backspace to delete selected block(s) or connection
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !isInput) {
-        if (selectedNodeIds.length > 0 || selectedNodeId || selectedEdgeId) {
-          e.preventDefault();
-          deleteSelectedElements();
-          return;
-        }
-      }
-
-      // Escape: Deselect all blocks & connections
-      if (e.key === 'Escape') {
-        selectNode(null);
-        selectEdge(null);
       }
     }
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    saveCurrentWorkflow,
-    canUndo,
-    canRedo,
-    undo,
-    redo,
-    selectedNodeId,
-    selectedNodeIds,
-    selectedEdgeId,
-    deleteSelectedElements,
-    copySelectedNodes,
-    pasteNodes,
-    selectNode,
-    selectEdge,
-  ]);
+  }, []);
 
   return (
     <ReactFlowProvider>
@@ -252,6 +322,8 @@ export default function App() {
             <ErrorBoundary fallbackTitle="Workspace View Error">
               {activeNav === 'workflows' ? (
                 <WorkflowsDashboard />
+              ) : activeNav === 'templates' ? (
+                <TemplatesLibraryView />
               ) : activeNav === 'history' ? (
                 <HistoryView />
               ) : (
@@ -297,11 +369,14 @@ export default function App() {
         <SettingsModal />
         <HelpModal />
         <CreateWorkflowModal />
+        <SaveAsTemplateModal />
         <ConfirmDeleteModal />
         <RenameWorkflowModal />
         <MoveFolderModal />
         <UnsavedChangesModal />
         <ExecutionReportModal />
+        <OnboardingModal />
+        <GuidedTutorialOverlay />
 
         {/* Global Toast Notifications */}
         <ToastContainer />

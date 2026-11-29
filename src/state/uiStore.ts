@@ -23,16 +23,23 @@ export interface UIState {
   isHelpModalOpen: boolean;
   isExportImportModalOpen: boolean;
 
-  // Phase 3 Workflow Management Modals
+  // Phase 3 & Phase 8 Workflow Management Modals
   isCreateWorkflowModalOpen: boolean;
+  isSaveAsTemplateModalOpen: boolean;
   isConfirmDeleteModalOpen: boolean;
-  confirmDeleteTarget: { id: string; name: string } | null;
+  confirmDeleteTarget: { id: string; name: string; ids?: string[] } | null;
   isRenameModalOpen: boolean;
   renameTarget: { id: string; name: string } | null;
   isMoveFolderModalOpen: boolean;
   moveFolderTarget: { id: string; name: string; currentFolderId?: string | null } | null;
   isUnsavedChangesModalOpen: boolean;
   unsavedPendingWorkflow: Workflow | null;
+  exportImportInitialTab: 'export' | 'import';
+  exportImportWorkflowIds: string[] | null;
+
+  // Phase 8 Onboarding & Guided Tutorial
+  isOnboardingWelcomeOpen: boolean;
+  isGuidedTutorialActive: boolean;
 
   // Actions
   setActiveTab: (tab: MainTab) => void;
@@ -52,19 +59,28 @@ export interface UIState {
   setRunNoticeOpen: (open: boolean) => void;
   setWorkflowsModalOpen: (open: boolean) => void;
   setTemplatesModalOpen: (open: boolean) => void;
+  setSaveAsTemplateModalOpen: (open: boolean) => void;
   setSettingsModalOpen: (open: boolean) => void;
   setHelpModalOpen: (open: boolean) => void;
-  setExportImportModalOpen: (open: boolean) => void;
+  setExportImportModalOpen: (
+    open: boolean,
+    options?: { tab?: 'export' | 'import'; workflowIds?: string[] | null }
+  ) => void;
 
-  // Phase 3 Modal triggers
+  // Phase 3 & 8 Modal triggers
   setCreateWorkflowModalOpen: (open: boolean) => void;
-  setConfirmDeleteModalOpen: (open: boolean, target?: { id: string; name: string } | null) => void;
+  setConfirmDeleteModalOpen: (
+    open: boolean,
+    target?: { id: string; name: string; ids?: string[] } | null
+  ) => void;
   setRenameModalOpen: (open: boolean, target?: { id: string; name: string } | null) => void;
   setMoveFolderModalOpen: (
     open: boolean,
     target?: { id: string; name: string; currentFolderId?: string | null } | null
   ) => void;
   setUnsavedChangesModalOpen: (open: boolean, pendingWorkflow?: Workflow | null) => void;
+  setOnboardingWelcomeOpen: (open: boolean) => void;
+  setGuidedTutorialActive: (active: boolean) => void;
 }
 
 export const useUIStore = create<UIState>((set) => {
@@ -92,6 +108,7 @@ export const useUIStore = create<UIState>((set) => {
     isExportImportModalOpen: false,
 
     isCreateWorkflowModalOpen: false,
+    isSaveAsTemplateModalOpen: false,
     isConfirmDeleteModalOpen: false,
     confirmDeleteTarget: null,
     isRenameModalOpen: false,
@@ -100,6 +117,10 @@ export const useUIStore = create<UIState>((set) => {
     moveFolderTarget: null,
     isUnsavedChangesModalOpen: false,
     unsavedPendingWorkflow: null,
+    exportImportInitialTab: 'export',
+    exportImportWorkflowIds: null,
+    isOnboardingWelcomeOpen: false,
+    isGuidedTutorialActive: false,
 
     setActiveTab: (tab) => set({ activeTab: tab }),
     setActiveNav: (nav) => set({ activeNav: nav }),
@@ -140,9 +161,15 @@ export const useUIStore = create<UIState>((set) => {
     setRunNoticeOpen: (open) => set({ isRunNoticeOpen: open }),
     setWorkflowsModalOpen: (open) => set({ isWorkflowsModalOpen: open }),
     setTemplatesModalOpen: (open) => set({ isTemplatesModalOpen: open }),
+    setSaveAsTemplateModalOpen: (open) => set({ isSaveAsTemplateModalOpen: open }),
     setSettingsModalOpen: (open) => set({ isSettingsModalOpen: open }),
     setHelpModalOpen: (open) => set({ isHelpModalOpen: open }),
-    setExportImportModalOpen: (open) => set({ isExportImportModalOpen: open }),
+    setExportImportModalOpen: (open, options) =>
+      set({
+        isExportImportModalOpen: open,
+        exportImportInitialTab: options?.tab ?? 'export',
+        exportImportWorkflowIds: options?.workflowIds ?? null,
+      }),
 
     setCreateWorkflowModalOpen: (open) => set({ isCreateWorkflowModalOpen: open }),
     setConfirmDeleteModalOpen: (open, target = null) =>
@@ -153,5 +180,7 @@ export const useUIStore = create<UIState>((set) => {
       set({ isMoveFolderModalOpen: open, moveFolderTarget: target }),
     setUnsavedChangesModalOpen: (open, pendingWorkflow = null) =>
       set({ isUnsavedChangesModalOpen: open, unsavedPendingWorkflow: pendingWorkflow }),
+    setOnboardingWelcomeOpen: (open) => set({ isOnboardingWelcomeOpen: open }),
+    setGuidedTutorialActive: (active) => set({ isGuidedTutorialActive: active }),
   };
 });

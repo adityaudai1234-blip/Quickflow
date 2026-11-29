@@ -293,6 +293,13 @@ export interface WorkflowFolder {
   updatedAt: number;
 }
 
+export interface WorkflowTag {
+  id: string;
+  name: string;
+  color?: string;
+  createdAt: number;
+}
+
 export interface WorkflowMetadata {
   schemaVersion: string;
   targetBrowser: BrowserTarget;
@@ -308,6 +315,10 @@ export interface Workflow {
   schemaVersion: string;
   folderId?: string | null;
   tags?: string[];
+  isFavorite?: boolean;
+  executionCount?: number;
+  lastExecutedAt?: number;
+  lastExecutionStatus?: 'completed' | 'failed' | 'cancelled';
   variables?: VariableDefinition[];
   createdAt: number;
   updatedAt: number;

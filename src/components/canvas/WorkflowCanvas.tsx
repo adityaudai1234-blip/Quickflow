@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState, useRef } from 'react';
+import React, { useCallback, useMemo, useState, useRef, useEffect } from 'react';
 import {
   ReactFlow,
   Background,
@@ -25,7 +25,9 @@ import { QuickFlowNode } from './QuickFlowNode';
 import { QuickFlowEdge } from './QuickFlowEdge';
 import { useWorkflowStore } from '../../state/workflowStore';
 import { useUIStore } from '../../state/uiStore';
-import { WorkflowNodeData, NodeType } from '../../core/workflow/schema';
+import { usePreferencesStore } from '../../state/preferencesStore';
+import { formatShortcutCombo } from '../../core/shortcuts/shortcutRegistry';
+import { NodeType } from '../../core/workflow/schema';
 
 interface ContextMenuState {
   isOpen: boolean;
@@ -59,6 +61,7 @@ export const WorkflowCanvasInner: React.FC = () => {
   } = useWorkflowStore();
 
   const { theme, toggleNodePalette } = useUIStore();
+  const preferences = usePreferencesStore((s) => s.preferences);
   const reactFlowInstance = useReactFlow();
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
 
@@ -166,6 +169,12 @@ export const WorkflowCanvasInner: React.FC = () => {
     reactFlowInstance.fitView({ padding: 0.25, duration: 350 });
   }, [reactFlowInstance]);
 
+  useEffect(() => {
+    const onFitEvent = () => handleFitView();
+    window.addEventListener('quickflow:fit-view', onFitEvent);
+    return () => window.removeEventListener('quickflow:fit-view', onFitEvent);
+  }, [handleFitView]);
+
   const handleCenterWorkflow = useCallback(() => {
     if (workflow.nodes.length === 0) return;
     const avgX = workflow.nodes.reduce((sum, n) => sum + n.position.x, 0) / workflow.nodes.length;
@@ -245,20 +254,24 @@ export const WorkflowCanvasInner: React.FC = () => {
         }}
         selectionMode={SelectionMode.Partial}
         multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
-        deleteKeyCode={null} // Handled via our robust centralized key listener to prevent clashes
+        deleteKeyCode={null} // Handled via our centralized shortcut registry
+        snapToGrid={preferences.editor.snapToGrid}
+        snapGrid={[preferences.editor.snapGridSize, preferences.editor.snapGridSize]}
         fitView
         minZoom={0.2}
         maxZoom={2}
         className="touch-none"
       >
         {/* Subtle Dotted Canvas Grid */}
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={20}
-          size={1.5}
-          color={theme === 'dark' ? '#334155' : '#cbd5e1'}
-          className="opacity-70"
-        />
+        {preferences.editor.gridEnabled && (
+          <Background
+            variant={BackgroundVariant.Dots}
+            gap={preferences.editor.snapGridSize}
+            size={1.5}
+            color={theme === 'dark' ? '#334155' : '#cbd5e1'}
+            className="opacity-70"
+          />
+        )}
 
         {/* Pan and Zoom Controls */}
         <Controls
@@ -268,21 +281,23 @@ export const WorkflowCanvasInner: React.FC = () => {
         />
 
         {/* Minimap for overview navigation */}
-        <MiniMap
-          position="bottom-right"
-          nodeStrokeWidth={3}
-          nodeColor={(node) => {
-            const cat = (node.data as any)?.category;
-            if (cat === 'flow' || cat === 'trigger' || cat === 'terminal') return '#10b981';
-            if (cat === 'browser' || cat === 'actions') return '#0284c7';
-            if (cat === 'data') return '#f59e0b';
-            if (cat === 'logic' || cat === 'control') return '#a855f7';
-            return '#6366f1';
-          }}
-          maskColor={theme === 'dark' ? 'rgba(15, 23, 42, 0.7)' : 'rgba(241, 245, 249, 0.7)'}
-          className="!m-4 !border !border-slate-200 dark:!border-slate-800 !bg-white/80 dark:!bg-slate-900/80 !backdrop-blur !rounded-xl"
-          style={{ width: 140, height: 95 }}
-        />
+        {preferences.editor.showMinimap && (
+          <MiniMap
+            position="bottom-right"
+            nodeStrokeWidth={3}
+            nodeColor={(node) => {
+              const cat = (node.data as any)?.category;
+              if (cat === 'flow' || cat === 'trigger' || cat === 'terminal') return '#10b981';
+              if (cat === 'browser' || cat === 'actions') return '#0284c7';
+              if (cat === 'data') return '#f59e0b';
+              if (cat === 'logic' || cat === 'control') return '#a855f7';
+              return '#6366f1';
+            }}
+            maskColor={theme === 'dark' ? 'rgba(15, 23, 42, 0.7)' : 'rgba(241, 245, 249, 0.7)'}
+            className="!m-4 !border !border-slate-200 dark:!border-slate-800 !bg-white/80 dark:!bg-slate-900/80 !backdrop-blur !rounded-xl"
+            style={{ width: 140, height: 95 }}
+          />
+        )}
 
         {/* Top-Right Canvas Helper Controls */}
         <Panel position="top-right" className="!m-4 flex items-center gap-2">
@@ -378,7 +393,7 @@ export const WorkflowCanvasInner: React.FC = () => {
                 className="w-full text-left px-3 py-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
               >
                 <Copy className="w-3.5 h-3.5 text-slate-400" />
-                <span>Copy Block (Ctrl+C)</span>
+                <span>Copy Block ({formatShortcutCombo(preferences.shortcuts.copy_nodes)})</span>
               </button>
               <button
                 onClick={() => {
@@ -457,7 +472,7 @@ export const WorkflowCanvasInner: React.FC = () => {
                 className="w-full text-left px-3 py-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
               >
                 <Copy className="w-3.5 h-3.5 text-slate-400" />
-                <span>Paste (Ctrl+V)</span>
+                <span>Paste ({formatShortcutCombo(preferences.shortcuts.paste_nodes)})</span>
               </button>
               <button
                 onClick={() => {

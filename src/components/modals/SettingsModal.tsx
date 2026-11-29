@@ -13,8 +13,16 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
+  Grid,
+  Timer,
+  Lock,
+  Bell,
+  Compass,
+  RotateCcw,
+  Download,
 } from 'lucide-react';
 import { useUIStore } from '../../state/uiStore';
+import { usePreferencesStore } from '../../state/preferencesStore';
 import { browserAdapter } from '../../core/browser/adapter';
 import {
   BrowserAdapterError,
@@ -27,10 +35,24 @@ import { workflowStorage } from '../../core/storage/adapter';
 import { StorageStats } from '../../core/storage/types';
 import { SCHEMA_VERSION } from '../../core/workflow/schema';
 import { DEFAULT_RETENTION_SETTINGS } from '../../core/execution/types';
+import {
+  SHORTCUT_DEFINITIONS,
+  ShortcutActionId,
+  detectShortcutConflicts,
+  eventToShortcutCombo,
+  formatShortcutCombo,
+} from '../../core/shortcuts/shortcutRegistry';
 import { useDebugStore } from '../../state/debugStore';
 import { notify } from '../../state/toastStore';
 
-type SettingsTab = 'general' | 'permissions' | 'browser' | 'storage';
+type SettingsTab =
+  | 'general'
+  | 'editor'
+  | 'shortcuts'
+  | 'defaults'
+  | 'privacy'
+  | 'permissions'
+  | 'system';
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -45,10 +67,24 @@ export const SettingsModal: React.FC = () => {
     browserTarget,
     setBrowserTarget,
     theme,
-    setTheme,
     autoSave,
-    setAutoSave,
+    setGuidedTutorialActive,
   } = useUIStore();
+
+  const {
+    preferences,
+    setTheme,
+    setAutoSave,
+    updateEditorPrefs,
+    updateWorkflowDefaults,
+    updatePrivacyPrefs,
+    updateNotificationPrefs,
+    setShortcut,
+    resetShortcuts,
+    resetAllPreferences,
+    restartOnboarding,
+    exportPreferencesJson,
+  } = usePreferencesStore();
 
   const {
     retentionSettings,
@@ -64,6 +100,9 @@ export const SettingsModal: React.FC = () => {
   const [storageStats, setStorageStats] = useState<StorageStats | null>(null);
   const [requestingKey, setRequestingKey] = useState<string | null>(null);
   const [permMessage, setPermMessage] = useState<{ type: 'info' | 'error'; text: string } | null>(null);
+
+  const [capturingActionId, setCapturingActionId] = useState<ShortcutActionId | null>(null);
+  const [shortcutError, setShortcutError] = useState<string | null>(null);
 
   const loadDiagnostics = useCallback(async () => {
     setBrowserInfo(browserAdapter.getBrowserInfo());
@@ -84,11 +123,35 @@ export const SettingsModal: React.FC = () => {
   useEffect(() => {
     if (isSettingsModalOpen) {
       setPermMessage(null);
+      setCapturingActionId(null);
+      setShortcutError(null);
       void loadDiagnostics();
     }
   }, [isSettingsModalOpen, loadDiagnostics]);
 
+  useEffect(() => {
+    if (!capturingActionId) return;
+    const handleCapture = async (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const combo = eventToShortcutCombo(e);
+      if (!combo) return;
+      const res = await setShortcut(capturingActionId, combo);
+      if (res.ok) {
+        setCapturingActionId(null);
+        setShortcutError(null);
+        notify.success('Shortcut Updated', `Assigned ${formatShortcutCombo(combo)}.`);
+      } else {
+        setShortcutError(res.error || 'Invalid shortcut combination.');
+      }
+    };
+    window.addEventListener('keydown', handleCapture, true);
+    return () => window.removeEventListener('keydown', handleCapture, true);
+  }, [capturingActionId, setShortcut]);
+
   if (!isSettingsModalOpen) return null;
+
+  const shortcutConflicts = detectShortcutConflicts(preferences.shortcuts);
 
   const handleRequestPermission = async (item: PermissionInfo) => {
     setPermMessage(null);
@@ -111,7 +174,6 @@ export const SettingsModal: React.FC = () => {
           text: `Permission request for "${item.name}" was declined by the user.`,
         });
       }
-
       await loadDiagnostics();
     } catch (err) {
       const message =
@@ -146,42 +208,36 @@ export const SettingsModal: React.FC = () => {
     }
   };
 
+  const handleExportPrefs = () => {
+    const json = exportPreferencesJson();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `quickflow_preferences_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify.success('Preferences Exported', 'Settings backup downloaded.');
+  };
+
   const renderPermissionRow = (item: PermissionInfo) => (
     <div
       key={item.name}
-      className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 flex items-start justify-between gap-3"
+      className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 flex items-start justify-between gap-3"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-mono font-bold text-slate-900 dark:text-white text-[11px]">
             {item.name}
           </span>
-          <span
-            className={`text-[9px] px-1.5 py-0.5 rounded font-semibold uppercase ${
-              item.required
-                ? 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
-                : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            {item.required ? 'Required' : item.kind === 'host' ? 'Optional Host' : 'Optional API'}
+          <span className="text-[10px] text-slate-500">
+            {item.required ? 'Required' : item.kind === 'host' ? 'Optional Host' : 'Optional API'} ·{' '}
+            {browserInfo.isExtensionContext
+              ? item.granted
+                ? 'Granted'
+                : 'Not Granted'
+              : 'Extension Only'}
           </span>
-          {browserInfo.isExtensionContext ? (
-            item.granted ? (
-              <span className="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                <CheckCircle2 className="w-2.5 h-2.5" />
-                Granted
-              </span>
-            ) : (
-              <span className="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-400 flex items-center gap-1">
-                <AlertCircle className="w-2.5 h-2.5" />
-                Not Granted
-              </span>
-            )
-          ) : (
-            <span className="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-slate-200/80 dark:bg-slate-800 text-slate-500">
-              Extension Only
-            </span>
-          )}
         </div>
         <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">{item.description}</p>
         <p className="text-[10px] text-slate-400 mt-0.5">{item.featureImpact}</p>
@@ -201,7 +257,7 @@ export const SettingsModal: React.FC = () => {
             <button
               onClick={() => void handleRevokePermission(item)}
               disabled={requestingKey === item.name}
-              className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-200/80 hover:bg-slate-300/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition"
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition"
             >
               Revoke
             </button>
@@ -212,8 +268,13 @@ export const SettingsModal: React.FC = () => {
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs select-none animate-in fade-in duration-150">
-      <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[88vh]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs select-none"
+    >
+      <div className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[88vh]">
         {/* Header */}
         <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -221,15 +282,16 @@ export const SettingsModal: React.FC = () => {
               <Sliders className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Extension Settings &amp; Architecture
+              <h3 id="settings-modal-title" className="text-sm font-bold text-slate-900 dark:text-white">
+                QuickFlow Settings &amp; Preferences
               </h3>
               <p className="text-[11px] text-slate-400">
-                Cross-browser configuration, permissions, diagnostics, and storage
+                Customize appearance, editor canvas, keyboard shortcuts, execution defaults, and permissions
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={() => setSettingsModalOpen(false)}
             aria-label="Close settings"
             className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -238,14 +300,17 @@ export const SettingsModal: React.FC = () => {
           </button>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="px-4 pt-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-1 bg-slate-50/60 dark:bg-slate-950/30">
+        {/* Tabs */}
+        <div className="px-4 pt-2 border-b border-slate-100 dark:border-slate-800 flex items-center gap-1 overflow-x-auto bg-slate-50/60 dark:bg-slate-950/30">
           {(
             [
               { id: 'general', label: 'General', icon: Sliders },
+              { id: 'editor', label: 'Editor', icon: Grid },
+              { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard },
+              { id: 'defaults', label: 'Defaults', icon: Timer },
+              { id: 'privacy', label: 'Privacy', icon: Lock },
               { id: 'permissions', label: 'Permissions', icon: Shield },
-              { id: 'browser', label: 'Browser Info', icon: Globe },
-              { id: 'storage', label: 'Storage', icon: Database },
+              { id: 'system', label: 'Browser & Storage', icon: Database },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -253,8 +318,9 @@ export const SettingsModal: React.FC = () => {
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-2 text-xs font-medium border-b-2 transition flex items-center gap-1.5 ${
+                className={`px-3 py-2 text-xs font-medium border-b-2 whitespace-nowrap transition flex items-center gap-1.5 ${
                   active
                     ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 font-semibold'
                     : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -271,48 +337,14 @@ export const SettingsModal: React.FC = () => {
         <div className="p-5 overflow-y-auto flex-1 space-y-5 text-xs text-slate-700 dark:text-slate-300">
           {activeTab === 'general' && (
             <>
-              {/* Summary Status Grid */}
-              <div className="grid grid-cols-3 gap-2.5">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                  <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
-                    Extension Version
-                  </span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white mt-0.5 block">
-                    v{browserInfo.version}
-                  </span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                  <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
-                    Active Browser
-                  </span>
-                  <span className="font-semibold text-slate-900 dark:text-white mt-0.5 block truncate">
-                    {browserInfo.name}
-                  </span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                  <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
-                    Extension Status
-                  </span>
-                  <span
-                    className={`font-semibold mt-0.5 block ${
-                      browserInfo.isExtensionContext
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-amber-600 dark:text-amber-400'
-                    }`}
-                  >
-                    {browserInfo.isExtensionContext ? 'Active Runtime' : 'Web Dev Preview'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Theme Mode */}
               <div>
                 <label className="font-semibold block mb-1.5 text-slate-900 dark:text-white">
                   Appearance Theme
                 </label>
                 <div className="flex gap-2">
                   <button
-                    onClick={() => setTheme('light')}
+                    type="button"
+                    onClick={() => void setTheme('light')}
                     className={`px-3 py-2 rounded-xl border flex items-center gap-2 text-xs font-medium flex-1 justify-center transition ${
                       theme === 'light'
                         ? 'border-indigo-600 bg-indigo-50/50 text-indigo-600 font-semibold'
@@ -323,7 +355,8 @@ export const SettingsModal: React.FC = () => {
                     Light Theme
                   </button>
                   <button
-                    onClick={() => setTheme('dark')}
+                    type="button"
+                    onClick={() => void setTheme('dark')}
                     className={`px-3 py-2 rounded-xl border flex items-center gap-2 text-xs font-medium flex-1 justify-center transition ${
                       theme === 'dark'
                         ? 'border-indigo-600 bg-indigo-950/60 text-indigo-400 font-semibold'
@@ -336,48 +369,212 @@ export const SettingsModal: React.FC = () => {
                 </div>
               </div>
 
-              {/* Auto-Save Workflows */}
-              <div className="flex items-center justify-between p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
+              <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 space-y-3">
+                <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Bell className="w-4 h-4 text-indigo-500" />
+                  <span>Notifications</span>
+                </div>
+
+                {[
+                  {
+                    key: 'toastEnabled' as const,
+                    label: 'In-App Toast Alerts',
+                    desc: 'Show toast banners inside the editor for saves and execution outcomes',
+                  },
+                  {
+                    key: 'browserNotificationsEnabled' as const,
+                    label: 'Browser Desktop Notifications',
+                    desc: 'Show extension notifications when background runs finish (never displays sensitive data)',
+                  },
+                  {
+                    key: 'notifyOnSuccess' as const,
+                    label: 'Notify on Workflow Completion',
+                    desc: 'Alert when a workflow finishes all steps successfully',
+                  },
+                  {
+                    key: 'notifyOnFailure' as const,
+                    label: 'Notify on Workflow Errors',
+                    desc: 'Alert when an action block fails or times out',
+                  },
+                ].map((item) => (
+                  <label key={item.key} className="flex items-center justify-between gap-3 cursor-pointer">
+                    <div>
+                      <div className="font-medium text-slate-800 dark:text-slate-200">{item.label}</div>
+                      <div className="text-[11px] text-slate-500">{item.desc}</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={preferences.notifications[item.key]}
+                      onChange={(e) =>
+                        void updateNotificationPrefs({ [item.key]: e.target.checked })
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+            </>
+          )}
+
+          {activeTab === 'editor' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
                 <div>
                   <span className="font-semibold block text-slate-900 dark:text-white">
                     Auto-Save Workflows
                   </span>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    Automatically persist edits to storage 2 seconds after canvas interaction
+                    Automatically persist edits 2 seconds after canvas interaction
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setAutoSave(!autoSave)}
-                  aria-label="Toggle auto-save workflows"
+                  onClick={() => void setAutoSave(!autoSave)}
+                  aria-label="Toggle auto-save"
                   className={`w-11 h-6 flex items-center rounded-full p-1 transition ${
-                    autoSave
-                      ? 'bg-indigo-600 justify-end'
-                      : 'bg-slate-300 dark:bg-slate-700 justify-start'
+                    autoSave ? 'bg-indigo-600 justify-end' : 'bg-slate-300 dark:bg-slate-700 justify-start'
                   }`}
                 >
-                  <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+                  <span className="w-4 h-4 rounded-full bg-white" />
                 </button>
               </div>
 
-              {/* Keyboard Commands Preparation */}
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 space-y-2">
+              {[
+                {
+                  key: 'gridEnabled' as const,
+                  label: 'Show Canvas Background Grid',
+                  desc: 'Display subtle dot grid behind workflow nodes',
+                },
+                {
+                  key: 'snapToGrid' as const,
+                  label: 'Snap Nodes to Grid',
+                  desc: 'Align dragged workflow blocks to regular grid coordinates',
+                },
+                {
+                  key: 'showMinimap' as const,
+                  label: 'Show Canvas Minimap',
+                  desc: 'Display miniature overview map in the bottom-right canvas corner',
+                },
+              ].map((opt) => (
+                <label
+                  key={opt.key}
+                  className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 cursor-pointer"
+                >
+                  <div>
+                    <div className="font-semibold text-slate-900 dark:text-white">{opt.label}</div>
+                    <div className="text-[11px] text-slate-500">{opt.desc}</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={preferences.editor[opt.key]}
+                    onChange={(e) => void updateEditorPrefs({ [opt.key]: e.target.checked })}
+                  />
+                </label>
+              ))}
+
+              <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
+                <div>
+                  <div className="font-semibold text-slate-900 dark:text-white">Snap Grid Size (px)</div>
+                  <div className="text-[11px] text-slate-500">Spacing used when Snap to Grid is enabled</div>
+                </div>
+                <input
+                  type="number"
+                  min={8}
+                  max={64}
+                  step={4}
+                  value={preferences.editor.snapGridSize}
+                  onChange={(e) =>
+                    void updateEditorPrefs({
+                      snapGridSize: Math.max(8, Math.min(64, Number(e.target.value) || 20)),
+                    })
+                  }
+                  className="w-20 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs"
+                />
+              </label>
+            </div>
+          )}
+
+          {activeTab === 'shortcuts' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] text-slate-500">
+                  Click any shortcut button, then press a new key combination. Browser-reserved keys are blocked automatically.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void resetShortcuts();
+                    setCapturingActionId(null);
+                    setShortcutError(null);
+                  }}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 shrink-0"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Restore Defaults</span>
+                </button>
+              </div>
+
+              {shortcutError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-[11px] text-rose-700 dark:text-rose-300">
+                  {shortcutError}
+                </div>
+              )}
+
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                {SHORTCUT_DEFINITIONS.map((def) => {
+                  const isCapturing = capturingActionId === def.id;
+                  const conflict = shortcutConflicts[def.id];
+                  return (
+                    <div
+                      key={def.id}
+                      className="px-3.5 py-2.5 bg-white dark:bg-slate-900 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                          <span>{def.label}</span>
+                          <span className="text-[10px] text-slate-400 font-normal">{def.category}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500">{def.description}</div>
+                        {conflict && (
+                          <div className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5">
+                            {conflict}
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShortcutError(null);
+                          setCapturingActionId(isCapturing ? null : def.id);
+                        }}
+                        className={`px-2.5 py-1 rounded-md border font-mono text-[11px] shrink-0 transition ${
+                          isCapturing
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-indigo-400'
+                        }`}
+                      >
+                        {isCapturing
+                          ? 'Press keys...'
+                          : formatShortcutCombo(preferences.shortcuts[def.id])}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <Keyboard className="w-3.5 h-3.5 text-indigo-500" />
-                    Extension Keyboard Commands
+                  <span className="font-semibold text-slate-900 dark:text-white">
+                    Global Browser Extension Commands
                   </span>
                   <span className="text-[10px] text-slate-400">
-                    Customizable in Browser Extensions Shortcuts
+                    Manage in chrome://extensions/shortcuts or Firefox Extension Shortcuts
                   </span>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   {commands.map((cmd) => (
-                    <div
-                      key={cmd.name}
-                      className="flex items-center justify-between py-1 border-t border-slate-200/50 dark:border-slate-800/60 first:border-t-0"
-                    >
-                      <span className="text-[11px] text-slate-600 dark:text-slate-300">
+                    <div key={cmd.name} className="flex items-center justify-between text-[11px]">
+                      <span className="text-slate-600 dark:text-slate-300">
                         {cmd.description || cmd.name}
                       </span>
                       <kbd className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px]">
@@ -387,229 +584,84 @@ export const SettingsModal: React.FC = () => {
                   ))}
                 </div>
               </div>
-            </>
-          )}
-
-          {activeTab === 'permissions' && (
-            <div className="space-y-4">
-              <div className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 flex items-start gap-2.5">
-                {permStatus?.allRequiredGranted ? (
-                  <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                ) : (
-                  <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                )}
-                <div className="text-[11px]">
-                  <p className="font-semibold text-slate-900 dark:text-white">
-                    Least-Privilege Permission Policy
-                  </p>
-                  <p className="text-slate-600 dark:text-slate-400 mt-0.5">
-                    QuickFlow only requires core extension storage and active-tab invocation at install time. Tab enumeration, script injection, and website hosts are requested optionally when needed.
-                  </p>
-                </div>
-              </div>
-
-              {permMessage && (
-                <div
-                  className={`p-2.5 rounded-xl border text-[11px] ${
-                    permMessage.type === 'error'
-                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
-                      : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300'
-                  }`}
-                >
-                  {permMessage.text}
-                </div>
-              )}
-
-              <div>
-                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                  Required Core Permissions
-                </h4>
-                <div className="space-y-2">
-                  {permStatus?.required.map(renderPermissionRow)}
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                  Optional API Permissions
-                </h4>
-                <div className="space-y-2">
-                  {permStatus?.optional.map(renderPermissionRow)}
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                  Optional Host Permissions
-                </h4>
-                <div className="space-y-2">
-                  {permStatus?.hostPermissions.map(renderPermissionRow)}
-                </div>
-              </div>
             </div>
           )}
 
-          {activeTab === 'browser' && (
+          {activeTab === 'defaults' && (
             <div className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 space-y-2 text-[11px]">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Detected Browser:</span>
-                  <span className="font-semibold text-slate-900 dark:text-white">
-                    {browserInfo.name} ({browserInfo.vendor})
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Adapter Platform:</span>
-                  <span className="font-mono font-semibold">{browserInfo.platform}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Manifest &amp; Background Model:</span>
-                  <span className="font-mono font-semibold">
-                    MV{browserInfo.manifestVersion} / {browserInfo.backgroundType}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Detection Source:</span>
-                  <span className="font-mono">{browserInfo.detectionSource}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Extension ID:</span>
-                  <span className="font-mono truncate max-w-[220px]">
-                    {browserInfo.extensionId || 'N/A (Web Preview)'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Supported API Matrix */}
-              <div>
-                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                  Detected Browser Extension APIs
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 space-y-3">
+                <h4 className="font-semibold text-slate-900 dark:text-white text-xs">
+                  New Block Execution Defaults
                 </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {Object.entries(browserInfo.features).map(([feature, available]) => (
-                    <div
-                      key={feature}
-                      className="px-2.5 py-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex items-center justify-between"
-                    >
-                      <span className="font-mono text-[10px] text-slate-700 dark:text-slate-300 truncate">
-                        {feature}
-                      </span>
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          available ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'
-                        }`}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Web Preview Simulation Target */}
-              {!browserInfo.isExtensionContext && (
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-900 dark:text-white">
-                    Target Browser Build Preview
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label className="block">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-500 block mb-1">
+                      Navigation Timeout (ms)
+                    </span>
+                    <input
+                      type="number"
+                      min={1000}
+                      max={120000}
+                      step={500}
+                      value={preferences.workflowDefaults.defaultNavigationTimeoutMs}
+                      onChange={(e) =>
+                        void updateWorkflowDefaults({
+                          defaultNavigationTimeoutMs: Math.max(1000, Number(e.target.value) || 15000),
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs"
+                    />
                   </label>
-                  <p className="text-[11px] text-slate-500 mb-2">
-                    Running outside an extension package. Preview target architecture metadata:
-                  </p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      onClick={() => setBrowserTarget('chrome')}
-                      className={`p-3 rounded-xl border text-left transition ${
-                        browserTarget === 'chrome'
-                          ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/50 ring-1 ring-indigo-600'
-                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mb-1">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                        Google Chrome (MV3)
-                      </div>
-                      <p className="text-[10px] text-slate-500 leading-tight">
-                        Service Worker background (`chrome.*` adapter)
-                      </p>
-                    </button>
+                  <label className="block">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-500 block mb-1">
+                      Default Wait Delay (ms)
+                    </span>
+                    <input
+                      type="number"
+                      min={100}
+                      max={60000}
+                      step={100}
+                      value={preferences.workflowDefaults.defaultWaitMs}
+                      onChange={(e) =>
+                        void updateWorkflowDefaults({
+                          defaultWaitMs: Math.max(100, Number(e.target.value) || 1000),
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-500 block mb-1">
+                      Typing Delay (ms/char)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={500}
+                      step={10}
+                      value={preferences.workflowDefaults.defaultTypingDelayMs}
+                      onChange={(e) =>
+                        void updateWorkflowDefaults({
+                          defaultTypingDelayMs: Math.max(0, Number(e.target.value) || 0),
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs"
+                    />
+                  </label>
+                </div>
 
-                    <button
-                      onClick={() => setBrowserTarget('firefox')}
-                      className={`p-3 rounded-xl border text-left transition ${
-                        browserTarget === 'firefox'
-                          ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/50 ring-1 ring-indigo-600'
-                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mb-1">
-                        <span className="w-2 h-2 rounded-full bg-amber-500" />
-                        Mozilla Firefox (WebExt)
-                      </div>
-                      <p className="text-[10px] text-slate-500 leading-tight">
-                        Event-driven background scripts (`browser.*` Promise APIs)
-                      </p>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === 'storage' && (
-            <div className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 space-y-2 text-[11px]">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Active Storage Adapter:</span>
-                  <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                    {storageStats?.backendName || 'Loading...'}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Storage Availability:</span>
-                  <span
-                    className={`font-semibold ${
-                      storageStats?.available !== false
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-rose-600 dark:text-rose-400'
-                    }`}
-                  >
-                    {storageStats?.available !== false ? 'Available & Healthy' : 'Unavailable'}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Stored Workflows:</span>
-                  <span className="font-mono font-semibold">{storageStats?.workflowCount ?? 0}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Estimated Usage / Quota:</span>
-                  <span className="font-mono">
-                    {formatBytes(storageStats?.usedBytes ?? 0)} / {storageStats?.quotaEstimate ?? 'N/A'}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Workflow Schema Version:</span>
-                  <span className="font-mono font-semibold">{SCHEMA_VERSION}</span>
-                </div>
+                <label className="flex items-center gap-2 pt-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={preferences.workflowDefaults.waitForElementByDefault}
+                    onChange={(e) =>
+                      void updateWorkflowDefaults({ waitForElementByDefault: e.target.checked })
+                    }
+                  />
+                  <span className="text-xs">Wait for DOM element visibility by default on Click &amp; Type blocks</span>
+                </label>
               </div>
 
-              {storageStats?.error && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-[11px] text-rose-700 dark:text-rose-300">
-                  <strong>Storage Error:</strong> {storageStats.error}
-                </div>
-              )}
-
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] text-slate-500">
-                  All workflows remain strictly local to your browser profile by default.
-                </p>
-                <button
-                  onClick={() => void loadDiagnostics()}
-                  className="px-3 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center gap-1.5 transition"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                  Refresh Stats
-                </button>
-              </div>
-
-              {/* Phase 7 Logs, History & Snapshot Retention Settings */}
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
@@ -617,7 +669,7 @@ export const SettingsModal: React.FC = () => {
                       Logs, History &amp; Recovery Retention
                     </h4>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Control bounded local retention limits to keep extension storage lightweight.
+                      Bounded local retention keeps extension storage lightweight.
                     </p>
                   </div>
                   <button
@@ -699,13 +751,204 @@ export const SettingsModal: React.FC = () => {
               </div>
             </div>
           )}
+
+          {activeTab === 'privacy' && (
+            <div className="space-y-4">
+              <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-[11px] text-emerald-900 dark:text-emerald-200">
+                QuickFlow operates strictly locally inside your browser storage—no external analytics, telemetry, or cloud sync.
+              </div>
+
+              <div className="space-y-2.5">
+                {[
+                  {
+                    key: 'redactSensitiveLogs' as const,
+                    label: 'Redact Sensitive Variables in Logs & Notifications',
+                    desc: 'Mask values for variables marked sensitive before writing logs or firing notifications',
+                  },
+                  {
+                    key: 'confirmBeforeDelete' as const,
+                    label: 'Confirm Before Deleting Workflows',
+                    desc: 'Show an in-app confirmation modal before permanent deletion',
+                  },
+                  {
+                    key: 'confirmBeforeOverwrite' as const,
+                    label: 'Confirm Before Overwriting on Import',
+                    desc: 'Require explicit confirmation when importing workflows with colliding IDs',
+                  },
+                ].map((opt) => (
+                  <label
+                    key={opt.key}
+                    className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 cursor-pointer"
+                  >
+                    <div>
+                      <div className="font-semibold text-slate-900 dark:text-white">{opt.label}</div>
+                      <div className="text-[11px] text-slate-500">{opt.desc}</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={preferences.privacy[opt.key]}
+                      onChange={(e) => void updatePrivacyPrefs({ [opt.key]: e.target.checked })}
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void restartOnboarding();
+                    setSettingsModalOpen(false);
+                    setGuidedTutorialActive(true);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <Compass className="w-3.5 h-3.5" />
+                  <span>Restart Guided Tutorial</span>
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportPrefs}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export Preferences</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void resetAllPreferences();
+                      notify.info('Preferences Reset', 'All preferences restored to defaults.');
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 text-xs font-medium"
+                  >
+                    Reset All Preferences
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'permissions' && (
+            <div className="space-y-4">
+              <div className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 flex items-start gap-2.5">
+                {permStatus?.allRequiredGranted ? (
+                  <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                ) : (
+                  <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                )}
+                <div className="text-[11px]">
+                  <p className="font-semibold text-slate-900 dark:text-white">
+                    Least-Privilege Permission Policy
+                  </p>
+                  <p className="text-slate-600 dark:text-slate-400 mt-0.5">
+                    QuickFlow only requires core extension storage and active-tab invocation at install time. Tab enumeration, script injection, and website hosts are requested optionally when needed.
+                  </p>
+                </div>
+              </div>
+
+              {permMessage && (
+                <div
+                  className={`p-2.5 rounded-xl border text-[11px] ${
+                    permMessage.type === 'error'
+                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
+                      : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300'
+                  }`}
+                >
+                  {permMessage.text}
+                </div>
+              )}
+
+              <div className="space-y-2">{permStatus?.required.map(renderPermissionRow)}</div>
+              <div className="space-y-2">{permStatus?.optional.map(renderPermissionRow)}</div>
+              <div className="space-y-2">{permStatus?.hostPermissions.map(renderPermissionRow)}</div>
+            </div>
+          )}
+
+          {activeTab === 'system' && (
+            <div className="space-y-4">
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2 text-[11px]">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Detected Browser:</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">
+                    {browserInfo.name} ({browserInfo.vendor})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Adapter Platform / Manifest:</span>
+                  <span className="font-mono font-semibold">
+                    {browserInfo.platform} · MV{browserInfo.manifestVersion} ({browserInfo.backgroundType})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Active Storage Backend:</span>
+                  <span className="font-mono font-semibold">{storageStats?.backendName || 'Loading...'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Stored Workflows / Usage:</span>
+                  <span className="font-mono tabular-nums">
+                    {storageStats?.workflowCount ?? 0} workflows · {formatBytes(storageStats?.usedBytes ?? 0)} /{' '}
+                    {storageStats?.quotaEstimate ?? 'N/A'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Workflow Schema Version:</span>
+                  <span className="font-mono font-semibold">{SCHEMA_VERSION}</span>
+                </div>
+              </div>
+
+              {!browserInfo.isExtensionContext && (
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => setBrowserTarget('chrome')}
+                    className={`p-3 rounded-xl border text-left transition ${
+                      browserTarget === 'chrome'
+                        ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/50'
+                        : 'border-slate-200 dark:border-slate-800'
+                    }`}
+                  >
+                    <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      Google Chrome (MV3)
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => setBrowserTarget('firefox')}
+                    className={`p-3 rounded-xl border text-left transition ${
+                      browserTarget === 'firefox'
+                        ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/50'
+                        : 'border-slate-200 dark:border-slate-800'
+                    }`}
+                  >
+                    <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      Mozilla Firefox (WebExt)
+                    </div>
+                  </button>
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  onClick={() => void loadDiagnostics()}
+                  className="px-3 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center gap-1.5 transition"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  Refresh Diagnostics
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Footer */}
         <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex justify-end">
           <button
+            type="button"
             onClick={() => setSettingsModalOpen(false)}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-xs"
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition"
           >
             Done
           </button>

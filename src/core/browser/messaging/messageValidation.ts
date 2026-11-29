@@ -43,6 +43,9 @@ const VALID_MESSAGE_TYPES = new Set<QuickFlowMessageType>([
   'EXECUTE_GET_ELEMENT_COUNT',
   'EXECUTE_GET_ELEMENTS_DATA',
   'WAIT_FOR_ELEMENT',
+  'RUN_WORKFLOW_BY_ID',
+  'CREATE_WORKFLOW_FROM_PAGE',
+  'SAVE_PAGE_URL_WORKFLOW',
 ]);
 
 const FORBIDDEN_URL_PROTOCOLS = ['javascript:', 'data:', 'vbscript:', 'file:'];
@@ -179,7 +182,7 @@ export function validateMessagePayload(
       const view = (payload as { view?: unknown }).view;
       if (
         view !== undefined &&
-        !['canvas', 'workflows', 'settings', 'logs', 'running', 'history'].includes(String(view))
+        !['canvas', 'workflows', 'templates', 'settings', 'logs', 'running', 'history'].includes(String(view))
       ) {
         return { valid: false, error: 'Invalid editor view specified' };
       }
@@ -564,6 +567,40 @@ export function validateMessagePayload(
         data: {
           selector: selCheck.data,
           timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+        },
+      };
+    }
+
+    case 'RUN_WORKFLOW_BY_ID': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'RUN_WORKFLOW_BY_ID requires a payload object' };
+      }
+      const p = payload as { workflowId?: unknown; mode?: unknown };
+      if (typeof p.workflowId !== 'string' || !p.workflowId.trim() || p.workflowId.length > 128) {
+        return { valid: false, error: 'RUN_WORKFLOW_BY_ID requires a valid workflowId string' };
+      }
+      const mode = p.mode === 'debug' ? 'debug' : 'normal';
+      return { valid: true, data: { workflowId: p.workflowId.trim(), mode } };
+    }
+
+    case 'CREATE_WORKFLOW_FROM_PAGE':
+    case 'SAVE_PAGE_URL_WORKFLOW': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: `${type} requires a payload object` };
+      }
+      const p = payload as { url?: unknown; title?: unknown; openInEditor?: unknown };
+      if (typeof p.url !== 'string' || !p.url.trim()) {
+        return { valid: false, error: `${type} requires a valid url` };
+      }
+      if (isRestrictedBrowserUrl(p.url) || !isAllowedNavigationUrl(p.url)) {
+        return { valid: false, error: 'Restricted or unsupported browser URL cannot be automated.' };
+      }
+      return {
+        valid: true,
+        data: {
+          url: p.url.trim(),
+          title: typeof p.title === 'string' ? p.title.slice(0, 200) : undefined,
+          openInEditor: type === 'CREATE_WORKFLOW_FROM_PAGE' ? p.openInEditor !== false : undefined,
         },
       };
     }

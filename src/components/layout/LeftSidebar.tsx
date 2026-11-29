@@ -10,10 +10,10 @@ import {
   PanelLeftOpen,
   Sun,
   Moon,
-  Workflow as WorkflowIcon,
 } from 'lucide-react';
 import { useUIStore, NavItem } from '../../state/uiStore';
-import { TEMPLATE_WORKFLOWS } from '../../core/workflow/sampleWorkflow';
+import { useTemplateStore } from '../../state/templateStore';
+import { usePreferencesStore } from '../../state/preferencesStore';
 
 interface NavButtonProps {
   icon: React.ComponentType<{ className?: string }>;
@@ -72,25 +72,26 @@ export const LeftSidebar: React.FC = () => {
     isLeftSidebarCollapsed,
     toggleLeftSidebar,
     theme,
-    toggleTheme,
-    setWorkflowsModalOpen,
-    setTemplatesModalOpen,
     setSettingsModalOpen,
     setHelpModalOpen,
   } = useUIStore();
 
+  const builtInCount = useTemplateStore((s) => s.builtInTemplates.length);
+  const customCount = useTemplateStore((s) => s.customTemplates.length);
+  const persistTheme = usePreferencesStore((s) => s.setTheme);
+
   const handleNavClick = (nav: NavItem) => {
+    if (nav === 'settings') {
+      setSettingsModalOpen(true);
+      return;
+    }
+    if (nav === 'help') {
+      setHelpModalOpen(true);
+      return;
+    }
     setActiveNav(nav);
     if (nav === 'canvas') {
       setActiveTab('editor');
-    } else if (nav === 'workflows') {
-      // Switches main viewport to dedicated WorkflowsDashboard
-    } else if (nav === 'templates') {
-      setTemplatesModalOpen(true);
-    } else if (nav === 'settings') {
-      setSettingsModalOpen(true);
-    } else if (nav === 'help') {
-      setHelpModalOpen(true);
     }
   };
 
@@ -122,7 +123,7 @@ export const LeftSidebar: React.FC = () => {
           isActive={activeNav === 'templates'}
           onClick={() => handleNavClick('templates')}
           collapsed={isLeftSidebarCollapsed}
-          badge={TEMPLATE_WORKFLOWS.length}
+          badge={builtInCount + customCount}
         />
         <NavButton
           icon={History}
@@ -152,7 +153,7 @@ export const LeftSidebar: React.FC = () => {
 
         {/* Theme Toggle Button */}
         <button
-          onClick={toggleTheme}
+          onClick={() => void persistTheme(theme === 'light' ? 'dark' : 'light')}
           title={isLeftSidebarCollapsed ? `Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode` : undefined}
           className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition ${
             isLeftSidebarCollapsed ? 'justify-center px-2' : ''

@@ -2,20 +2,24 @@ import {
   IWorkflowStorage,
   StorageStats,
   ImportCollisionStrategy,
+  ImportPreviewResult,
   ImportResult,
 } from './types';
 import {
   Workflow,
   WorkflowFolder,
+  WorkflowTag,
   SCHEMA_VERSION,
 } from '../workflow/schema';
 import { SAMPLE_WORKFLOW } from '../workflow/sampleWorkflow';
 import { browserAdapter } from '../browser/adapter';
 import { validateWorkflow } from '../workflow/validation';
+import { inspectImportJson, sanitizeWorkflowForExport } from './exportImport';
 
 const STORAGE_KEY_PREFIX = 'quickflow:workflows:';
 const ACTIVE_WORKFLOW_KEY = 'quickflow:active_workflow_id';
 const FOLDERS_KEY = 'quickflow:folders';
+const TAGS_KEY = 'quickflow:tags';
 
 /**
  * Default starter folders
@@ -52,20 +56,36 @@ export function migrateWorkflow(wf: any): Workflow {
     throw new Error('Invalid workflow object');
   }
 
+  const migratedTags = Array.isArray(wf.tags)
+    ? wf.tags.filter((t: unknown) => typeof t === 'string' && t.trim().length > 0)
+    : Array.isArray(wf.metadata?.tags)
+    ? wf.metadata.tags.filter((t: unknown) => typeof t === 'string' && t.trim().length > 0)
+    : [];
+
   const migrated: Workflow = {
     id: wf.id || `wf_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
     name: wf.name || 'Untitled Workflow',
     description: wf.description || '',
     schemaVersion: SCHEMA_VERSION,
     folderId: wf.folderId || null,
-    tags: Array.isArray(wf.tags) ? wf.tags : [],
+    tags: migratedTags,
+    isFavorite: Boolean(wf.isFavorite),
+    executionCount: typeof wf.executionCount === 'number' ? wf.executionCount : 0,
+    lastExecutedAt: typeof wf.lastExecutedAt === 'number' ? wf.lastExecutedAt : undefined,
+    lastExecutionStatus:
+      wf.lastExecutionStatus === 'completed' ||
+      wf.lastExecutionStatus === 'failed' ||
+      wf.lastExecutionStatus === 'cancelled'
+        ? wf.lastExecutionStatus
+        : undefined,
+    variables: Array.isArray(wf.variables) ? wf.variables : undefined,
     createdAt: typeof wf.createdAt === 'number' ? wf.createdAt : Date.now(),
     updatedAt: typeof wf.updatedAt === 'number' ? wf.updatedAt : Date.now(),
     metadata: {
       schemaVersion: SCHEMA_VERSION,
       targetBrowser: wf.metadata?.targetBrowser || 'universal',
       author: wf.metadata?.author || 'QuickFlow User',
-      tags: Array.isArray(wf.metadata?.tags) ? wf.metadata.tags : [],
+      tags: Array.isArray(wf.metadata?.tags) ? wf.metadata.tags : migratedTags,
       isTemplate: Boolean(wf.metadata?.isTemplate),
     },
     nodes: Array.isArray(wf.nodes) ? wf.nodes : [],
@@ -220,6 +240,9 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
       ...original,
       id: newId,
       name: newName,
+      executionCount: 0,
+      lastExecutedAt: undefined,
+      lastExecutionStatus: undefined,
       createdAt: timestamp,
       updatedAt: timestamp,
       nodes: newNodes,
@@ -250,14 +273,15 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
   }
 
   /**
-   * Export single workflow as formatted JSON
+   * Export single workflow as formatted JSON (stripping sensitive variable values & UI selection state)
    */
   exportWorkflowJson(workflow: Workflow): string {
+    const clean = sanitizeWorkflowForExport(workflow);
     const exportPayload = {
       quickflow_version: SCHEMA_VERSION,
       type: 'single_workflow',
       exportedAt: new Date().toISOString(),
-      workflow,
+      workflow: clean,
     };
     return JSON.stringify(exportPayload, null, 2);
   }
@@ -280,14 +304,47 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
       exportedAt: new Date().toISOString(),
       count: selected.length,
       folders,
-      workflows: selected,
+      workflows: selected.map((wf) => sanitizeWorkflowForExport(wf)),
     };
 
     return JSON.stringify(bundle, null, 2);
   }
 
   /**
-   * Import workflow or batch bundle from JSON string with validation
+   * Export all workflows inside a specific folder as a package bundle
+   */
+  async exportFolderJson(folderId: string): Promise<string> {
+    const all = await this.listWorkflows();
+    const folders = await this.listFolders();
+    const folder = folders.find((f) => f.id === folderId);
+    const matching =
+      folderId === 'unfiled'
+        ? all.filter((w) => !w.folderId)
+        : all.filter((w) => w.folderId === folderId);
+
+    const bundle = {
+      quickflow_backup: true,
+      schema_version: SCHEMA_VERSION,
+      exportedAt: new Date().toISOString(),
+      folderName: folder?.name || 'Unfiled',
+      count: matching.length,
+      folders: folder ? [folder] : [],
+      workflows: matching.map((wf) => sanitizeWorkflowForExport(wf)),
+    };
+
+    return JSON.stringify(bundle, null, 2);
+  }
+
+  /**
+   * Pre-import inspection without modifying storage
+   */
+  async analyzeImportJson(jsonString: string): Promise<ImportPreviewResult> {
+    const existing = await this.listWorkflows();
+    return inspectImportJson(jsonString, existing, migrateWorkflow);
+  }
+
+  /**
+   * Import workflow, template, or batch bundle from JSON string with validation
    */
   async importWorkflowJson(
     jsonString: string,
@@ -308,24 +365,36 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
     const importedWorkflows: Workflow[] = [];
     const errors: string[] = [];
 
-    // Determine if batch backup bundle or single workflow
+    // Determine if batch backup bundle, template, or single workflow
     let candidateList: any[] = [];
     if (parsed.quickflow_backup && Array.isArray(parsed.workflows)) {
       candidateList = parsed.workflows;
-      // Also import folders if included
       if (Array.isArray(parsed.folders)) {
         const existingFolders = await this.listFolders();
         for (const f of parsed.folders) {
-          if (!existingFolders.some((ef) => ef.id === f.id)) {
+          if (f && f.id && !existingFolders.some((ef) => ef.id === f.id)) {
             existingFolders.push(f);
           }
         }
         await this.storage.set({ [FOLDERS_KEY]: existingFolders });
       }
+    } else if (parsed.type === 'workflow_template' && parsed.template?.workflowData) {
+      candidateList = [
+        {
+          name: parsed.template.name || 'Imported Template Workflow',
+          description: parsed.template.description || '',
+          tags: Array.isArray(parsed.template.tags) ? parsed.template.tags : [],
+          schemaVersion: parsed.template.schemaVersion || SCHEMA_VERSION,
+          ...parsed.template.workflowData,
+          metadata: {
+            ...(parsed.template.workflowData.metadata || {}),
+            isTemplate: false,
+          },
+        },
+      ];
     } else if (parsed.type === 'single_workflow' && parsed.workflow) {
       candidateList = [parsed.workflow];
     } else if (parsed.nodes && parsed.name) {
-      // Direct workflow object
       candidateList = [parsed];
     } else if (Array.isArray(parsed)) {
       candidateList = parsed;
@@ -501,6 +570,200 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
         folderId: folderId || null,
       });
     }
+  }
+
+  /**
+   * Phase 8: Tag Management
+   */
+  async listTags(): Promise<WorkflowTag[]> {
+    try {
+      const data = await this.storage.get<WorkflowTag[]>(TAGS_KEY);
+      const stored = Array.isArray(data[TAGS_KEY]) ? data[TAGS_KEY] : [];
+      // Also merge any ad-hoc tags present on workflows
+      const workflows = await this.listWorkflows();
+      const map = new Map<string, WorkflowTag>();
+      for (const tag of stored) {
+        map.set(tag.name.toLowerCase(), tag);
+      }
+      for (const wf of workflows) {
+        for (const t of wf.tags || []) {
+          const clean = t.trim();
+          if (clean && !map.has(clean.toLowerCase())) {
+            map.set(clean.toLowerCase(), {
+              id: `tag_${clean.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+              name: clean,
+              color: '#6366f1',
+              createdAt: wf.createdAt || Date.now(),
+            });
+          }
+        }
+      }
+      return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+    } catch {
+      return [];
+    }
+  }
+
+  async createTag(name: string, color = '#6366f1'): Promise<WorkflowTag> {
+    const clean = name.trim();
+    if (!clean) {
+      throw new Error('Tag name cannot be empty.');
+    }
+    const data = await this.storage.get<WorkflowTag[]>(TAGS_KEY);
+    const stored = Array.isArray(data[TAGS_KEY]) ? data[TAGS_KEY] : [];
+    const existing = stored.find((t) => t.name.toLowerCase() === clean.toLowerCase());
+    if (existing) return existing;
+
+    const created: WorkflowTag = {
+      id: `tag_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
+      name: clean,
+      color,
+      createdAt: Date.now(),
+    };
+    stored.push(created);
+    await this.storage.set({ [TAGS_KEY]: stored });
+    return created;
+  }
+
+  async renameTag(oldName: string, newName: string): Promise<void> {
+    const cleanOld = oldName.trim();
+    const cleanNew = newName.trim();
+    if (!cleanOld || !cleanNew || cleanOld === cleanNew) return;
+
+    const data = await this.storage.get<WorkflowTag[]>(TAGS_KEY);
+    const stored = Array.isArray(data[TAGS_KEY]) ? data[TAGS_KEY] : [];
+    const updatedTags = stored.map((t) =>
+      t.name.toLowerCase() === cleanOld.toLowerCase() ? { ...t, name: cleanNew } : t
+    );
+    await this.storage.set({ [TAGS_KEY]: updatedTags });
+
+    const workflows = await this.listWorkflows();
+    for (const wf of workflows) {
+      if ((wf.tags || []).some((t) => t.toLowerCase() === cleanOld.toLowerCase())) {
+        const nextTags = Array.from(
+          new Set(
+            (wf.tags || []).map((t) =>
+              t.toLowerCase() === cleanOld.toLowerCase() ? cleanNew : t
+            )
+          )
+        );
+        await this.saveWorkflow({
+          ...wf,
+          tags: nextTags,
+          metadata: { ...wf.metadata, tags: nextTags },
+        });
+      }
+    }
+  }
+
+  async deleteTag(name: string): Promise<void> {
+    const clean = name.trim().toLowerCase();
+    const data = await this.storage.get<WorkflowTag[]>(TAGS_KEY);
+    const stored = Array.isArray(data[TAGS_KEY]) ? data[TAGS_KEY] : [];
+    const filtered = stored.filter((t) => t.name.toLowerCase() !== clean);
+    await this.storage.set({ [TAGS_KEY]: filtered });
+
+    const workflows = await this.listWorkflows();
+    for (const wf of workflows) {
+      if ((wf.tags || []).some((t) => t.toLowerCase() === clean)) {
+        const nextTags = (wf.tags || []).filter((t) => t.toLowerCase() !== clean);
+        await this.saveWorkflow({
+          ...wf,
+          tags: nextTags,
+          metadata: { ...wf.metadata, tags: nextTags },
+        });
+      }
+    }
+  }
+
+  async assignTagsToWorkflow(workflowId: string, tags: string[]): Promise<void> {
+    const wf = await this.getWorkflow(workflowId);
+    if (!wf) return;
+    const cleaned = Array.from(
+      new Set(tags.map((t) => t.trim()).filter(Boolean))
+    );
+    for (const t of cleaned) {
+      await this.createTag(t);
+    }
+    await this.saveWorkflow({
+      ...wf,
+      tags: cleaned,
+      metadata: { ...wf.metadata, tags: cleaned },
+    });
+  }
+
+  async toggleFavorite(workflowId: string): Promise<boolean> {
+    const wf = await this.getWorkflow(workflowId);
+    if (!wf) return false;
+    const next = !Boolean(wf.isFavorite);
+    await this.saveWorkflow({
+      ...wf,
+      isFavorite: next,
+    });
+    return next;
+  }
+
+  async bulkMoveToFolder(workflowIds: string[], folderId: string | null): Promise<void> {
+    for (const id of workflowIds) {
+      await this.assignWorkflowToFolder(id, folderId);
+    }
+  }
+
+  async bulkUpdateTags(
+    workflowIds: string[],
+    addTags: string[],
+    removeTags: string[] = []
+  ): Promise<void> {
+    const addClean = addTags.map((t) => t.trim()).filter(Boolean);
+    const removeSet = new Set(removeTags.map((t) => t.trim().toLowerCase()).filter(Boolean));
+    for (const t of addClean) {
+      await this.createTag(t);
+    }
+
+    for (const id of workflowIds) {
+      const wf = await this.getWorkflow(id);
+      if (!wf) continue;
+      const current = new Set(
+        (wf.tags || []).filter((t) => !removeSet.has(t.toLowerCase()))
+      );
+      for (const t of addClean) current.add(t);
+      const nextTags = Array.from(current);
+      await this.saveWorkflow({
+        ...wf,
+        tags: nextTags,
+        metadata: { ...wf.metadata, tags: nextTags },
+      });
+    }
+  }
+
+  async bulkDeleteWorkflows(workflowIds: string[]): Promise<number> {
+    let deleted = 0;
+    for (const id of workflowIds) {
+      const existing = await this.getWorkflow(id);
+      if (existing) {
+        await this.deleteWorkflow(id);
+        deleted++;
+      }
+    }
+    return deleted;
+  }
+
+  async recordWorkflowExecution(
+    workflowId: string,
+    status: 'completed' | 'failed' | 'cancelled',
+    executedAt = Date.now()
+  ): Promise<void> {
+    const wf = await this.getWorkflow(workflowId);
+    if (!wf) return;
+    const updated: Workflow = {
+      ...wf,
+      executionCount: (wf.executionCount || 0) + 1,
+      lastExecutedAt: executedAt,
+      lastExecutionStatus: status,
+    };
+    await this.storage.set({
+      [`${STORAGE_KEY_PREFIX}${wf.id}`]: updated,
+    });
   }
 }
 

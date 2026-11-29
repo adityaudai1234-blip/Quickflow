@@ -259,6 +259,12 @@ export function createPreviewAdapter(): IBrowserCompatibilityAdapter {
     },
   };
 
+  const notifications = {
+    async show(): Promise<boolean> {
+      return false;
+    },
+  };
+
   return {
     platform: 'browser-preview',
     target: 'universal',
@@ -272,6 +278,7 @@ export function createPreviewAdapter(): IBrowserCompatibilityAdapter {
     contextMenus,
     commands,
     runtime,
+    notifications,
 
     getBrowserInfo(): BrowserInfo {
       return {

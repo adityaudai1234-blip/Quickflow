@@ -21,6 +21,7 @@ export const WorkflowsModal: React.FC = () => {
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [newWorkflowName, setNewWorkflowName] = useState('');
   const [isCreatingNew, setIsCreatingNew] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   const fetchWorkflows = async () => {
     const list = await workflowStorage.listWorkflows();
@@ -30,6 +31,7 @@ export const WorkflowsModal: React.FC = () => {
   useEffect(() => {
     if (isWorkflowsModalOpen) {
       fetchWorkflows();
+      setPendingDeleteId(null);
     }
   }, [isWorkflowsModalOpen]);
 
@@ -82,14 +84,22 @@ export const WorkflowsModal: React.FC = () => {
 
   const handleDelete = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    if (confirm('Are you sure you want to delete this workflow?')) {
+    if (pendingDeleteId === id) {
       await workflowStorage.deleteWorkflow(id);
+      setPendingDeleteId(null);
       fetchWorkflows();
+    } else {
+      setPendingDeleteId(id);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs select-none animate-in fade-in duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Workflow Library"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs select-none"
+    >
       <div className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[80vh]">
         {/* Header */}
         <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -154,6 +164,7 @@ export const WorkflowsModal: React.FC = () => {
         <div className="p-4 overflow-y-auto space-y-2 flex-1">
           {workflows.map((wf) => {
             const isCurrent = wf.id === currentWorkflow.id;
+            const isConfirming = pendingDeleteId === wf.id;
             return (
               <div
                 key={wf.id}
@@ -178,7 +189,7 @@ export const WorkflowsModal: React.FC = () => {
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
                     {wf.description || 'No description provided'}
                   </p>
-                  <div className="flex items-center gap-3 mt-2 text-[10px] text-slate-400">
+                  <div className="flex items-center gap-3 mt-2 text-[10px] text-slate-400 tabular-nums">
                     <span className="flex items-center gap-1">
                       <Layers className="w-3 h-3" />
                       {wf.nodes?.length || 0} blocks
@@ -194,10 +205,15 @@ export const WorkflowsModal: React.FC = () => {
                   {workflows.length > 1 && (
                     <button
                       onClick={(e) => handleDelete(e, wf.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 opacity-0 group-hover:opacity-100 transition"
+                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition flex items-center gap-1 ${
+                        isConfirming
+                          ? 'bg-rose-600 text-white'
+                          : 'text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 opacity-0 group-hover:opacity-100'
+                      }`}
                       title="Delete workflow"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
+                      {isConfirming && <span>Confirm</span>}
                     </button>
                   )}
                   <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 group-hover:bg-indigo-600 group-hover:text-white transition">

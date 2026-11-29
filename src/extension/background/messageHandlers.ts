@@ -10,9 +10,16 @@ import {
 } from '../../core/browser/messaging/messageValidation';
 import { WorkflowEngine } from '../../core/execution/WorkflowEngine';
 import { WorkflowStorageAdapter } from '../../core/storage/adapter';
-import { Workflow } from '../../core/workflow/schema';
+import { SCHEMA_VERSION, Workflow } from '../../core/workflow/schema';
+import { validateWorkflow } from '../../core/workflow/validation';
 
 export const CONTEXT_MENU_OPEN_ID = 'quickflow-open-editor';
+export const CONTEXT_MENU_DASHBOARD_ID = 'quickflow-open-dashboard';
+export const CONTEXT_MENU_TEMPLATES_ID = 'quickflow-open-templates';
+export const CONTEXT_MENU_CREATE_FOR_PAGE_ID = 'quickflow-create-for-page';
+export const CONTEXT_MENU_SAVE_URL_ID = 'quickflow-save-page-url';
+export const CONTEXT_MENU_RUN_PARENT_ID = 'quickflow-run-workflow-parent';
+export const CONTEXT_MENU_RUN_PREFIX = 'quickflow-run-wf:';
 export const EXTENSION_STATE_STORAGE_KEY = 'quickflow:ext:runtime_state';
 
 export interface PersistedBackgroundState {
@@ -81,6 +88,105 @@ export async function openEditorTab(
   return { opened: true, tabId: created.id, url: targetUrl };
 }
 
+export function buildWorkflowFromPageUrl(
+  url: string,
+  pageTitle?: string,
+  mode: 'navigate' | 'new_tab' = 'navigate'
+): Workflow {
+  const now = Date.now();
+  let hostname = 'Page';
+  try {
+    hostname = new URL(url).hostname || 'Page';
+  } catch {
+    hostname = 'Page';
+  }
+  const cleanTitle = (pageTitle || '').trim();
+  const baseName = cleanTitle ? cleanTitle.slice(0, 48) : hostname;
+  const workflowId = `wf_page_${now}_${Math.random().toString(36).slice(2, 7)}`;
+
+  const actionNodeId = mode === 'new_tab' ? 'node_new_tab_1' : 'node_navigate_1';
+  const actionNode =
+    mode === 'new_tab'
+      ? {
+          id: actionNodeId,
+          type: 'quickflowNode' as const,
+          position: { x: 360, y: 180 },
+          data: {
+            label: `Open ${hostname}`,
+            description: `Open saved page URL: ${url}`,
+            nodeType: 'new_tab' as const,
+            category: 'browser' as const,
+            config: {
+              url,
+              active: true,
+              inBackground: false,
+            },
+          },
+        }
+      : {
+          id: actionNodeId,
+          type: 'quickflowNode' as const,
+          position: { x: 360, y: 180 },
+          data: {
+            label: `Navigate to ${hostname}`,
+            description: `Navigate active tab to ${url}`,
+            nodeType: 'navigate' as const,
+            category: 'browser' as const,
+            config: {
+              url,
+              waitForLoad: true,
+              timeoutMs: 15000,
+            },
+          },
+        };
+
+  return {
+    id: workflowId,
+    name: mode === 'new_tab' ? `Open: ${baseName}` : `Automate: ${baseName}`,
+    description: `Created from browser page (${url})`,
+    schemaVersion: SCHEMA_VERSION,
+    createdAt: now,
+    updatedAt: now,
+    metadata: {
+      schemaVersion: SCHEMA_VERSION,
+      targetBrowser: 'universal',
+      author: 'QuickFlow User',
+      tags: ['page-capture'],
+    },
+    nodes: [
+      {
+        id: 'node_trigger_1',
+        type: 'quickflowNode',
+        position: { x: 80, y: 180 },
+        data: {
+          label: 'Manual Trigger',
+          description: 'Start workflow manually',
+          nodeType: 'trigger',
+          category: 'trigger',
+          config: { triggerType: 'manual' },
+        },
+      },
+      actionNode,
+      {
+        id: 'node_end_1',
+        type: 'quickflowNode',
+        position: { x: 640, y: 180 },
+        data: {
+          label: 'Finish Workflow',
+          description: 'Complete workflow execution',
+          nodeType: 'end',
+          category: 'flow',
+          config: { outputMessage: 'Completed page workflow' },
+        },
+      },
+    ],
+    edges: [
+      { id: 'edge_1', source: 'node_trigger_1', target: actionNodeId, type: 'smoothstep' },
+      { id: 'edge_2', source: actionNodeId, target: 'node_end_1', type: 'smoothstep' },
+    ],
+  };
+}
+
 /**
  * Creates a validated, modular runtime message handler for Chrome MV3 Service Worker
  * and Firefox WebExtensions background scripts.
@@ -142,6 +248,11 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
             nodeCount: wf.nodes.length,
             updatedAt: wf.updatedAt,
             targetBrowser: wf.metadata?.targetBrowser || 'universal',
+            isFavorite: Boolean(wf.isFavorite),
+            executionCount: wf.executionCount ?? 0,
+            lastExecutedAt: wf.lastExecutedAt,
+            lastExecutionStatus: wf.lastExecutionStatus,
+            tags: wf.metadata?.tags ?? [],
           }));
 
           return successResponse(
@@ -442,6 +553,70 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
           >;
           const updated = await engine.updateRetentionSettings(payload);
           return successResponse(updated, reqId);
+        }
+
+        case 'RUN_WORKFLOW_BY_ID': {
+          const payload = msg.payload as { workflowId: string; mode?: 'normal' | 'debug' };
+          const wf = await storage.getWorkflow(payload.workflowId);
+          if (!wf) {
+            return errorResponse('UNKNOWN_ERROR', `Workflow "${payload.workflowId}" was not found.`, reqId);
+          }
+          const validationRes = validateWorkflow(wf);
+          if (!validationRes.isValid) {
+            const firstErr = validationRes.errors[0]?.message || 'Workflow contains validation errors.';
+            return errorResponse('INVALID_WORKFLOW', firstErr, reqId);
+          }
+          const result = await engine.startExecution(wf, {
+            mode: payload.mode === 'debug' ? 'debug' : 'normal',
+          });
+          if (!result.accepted && result.error?.code) {
+            return errorResponse(result.error.code, result.error.message, reqId);
+          }
+          return successResponse(
+            {
+              accepted: result.accepted,
+              executionId: result.executionId,
+              status: result.status,
+              snapshot: result.snapshot,
+              workflowId: wf.id,
+            },
+            reqId
+          );
+        }
+
+        case 'CREATE_WORKFLOW_FROM_PAGE': {
+          const payload = msg.payload as { url: string; title?: string; openInEditor?: boolean };
+          const newWf = buildWorkflowFromPageUrl(payload.url, payload.title, 'navigate');
+          await storage.saveWorkflow(newWf);
+          await storage.setActiveWorkflowId(newWf.id);
+          let tabId: number | null = null;
+          if (payload.openInEditor !== false) {
+            const opened = await openEditorTab(adapter, { workflowId: newWf.id });
+            tabId = opened.tabId;
+          }
+          return successResponse(
+            {
+              created: true,
+              workflowId: newWf.id,
+              name: newWf.name,
+              tabId,
+            },
+            reqId
+          );
+        }
+
+        case 'SAVE_PAGE_URL_WORKFLOW': {
+          const payload = msg.payload as { url: string; title?: string };
+          const newWf = buildWorkflowFromPageUrl(payload.url, payload.title, 'new_tab');
+          await storage.saveWorkflow(newWf);
+          return successResponse(
+            {
+              saved: true,
+              workflowId: newWf.id,
+              name: newWf.name,
+            },
+            reqId
+          );
         }
 
         default:

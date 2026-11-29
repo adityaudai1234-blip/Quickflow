@@ -202,6 +202,9 @@ export interface IBrowserPermissions {
 export interface ContextMenuCreateOptions {
   id: string;
   title: string;
+  parentId?: string;
+  type?: 'normal' | 'separator';
+  enabled?: boolean;
   contexts?: Array<'all' | 'page' | 'selection' | 'link' | 'editable' | 'image' | 'action'>;
 }
 
@@ -211,6 +214,10 @@ export interface IBrowserContextMenus {
   onClicked(
     callback: (info: { menuItemId: string | number; pageUrl?: string; selectionText?: string }, tab?: NormalizedTab) => void
   ): () => void;
+}
+
+export interface IBrowserNotifications {
+  show(options: { id?: string; title: string; message: string }): Promise<boolean>;
 }
 
 export interface BrowserCommandInfo {
@@ -277,6 +284,7 @@ export interface IBrowserCompatibilityAdapter {
   contextMenus: IBrowserContextMenus;
   commands: IBrowserCommands;
   runtime: IBrowserRuntime;
+  notifications?: IBrowserNotifications;
   getBrowserInfo(): BrowserInfo;
   getManifestSummary(): ExtensionManifestSummary;
 }

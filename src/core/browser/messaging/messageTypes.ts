@@ -52,7 +52,11 @@ export type QuickFlowMessageType =
   | 'EXECUTE_GET_INPUT_VALUE'
   | 'EXECUTE_GET_ELEMENT_COUNT'
   | 'EXECUTE_GET_ELEMENTS_DATA'
-  | 'WAIT_FOR_ELEMENT';
+  | 'WAIT_FOR_ELEMENT'
+  // Phase 8 Productivity, Popup Quick-Run & Context Menu Messages
+  | 'RUN_WORKFLOW_BY_ID'
+  | 'CREATE_WORKFLOW_FROM_PAGE'
+  | 'SAVE_PAGE_URL_WORKFLOW';
 
 export interface ExecuteClickPayload {
   selector: string;
@@ -119,7 +123,7 @@ export interface MessagePayloadMap {
   GET_EXTENSION_STATUS: undefined;
   GET_BROWSER_INFO: undefined;
   GET_WORKFLOWS: { limit?: number } | undefined;
-  OPEN_EDITOR: { view?: 'canvas' | 'workflows' | 'settings' | 'logs' | 'running' | 'history' } | undefined;
+  OPEN_EDITOR: { view?: 'canvas' | 'workflows' | 'templates' | 'settings' | 'logs' | 'running' | 'history' } | undefined;
   OPEN_WORKFLOW: { workflowId: string };
   GET_ACTIVE_TAB: undefined;
   GET_TAB_INFORMATION: { tabId: number };
@@ -178,6 +182,9 @@ export interface MessagePayloadMap {
   EXECUTE_GET_ELEMENT_COUNT: ExecuteGetElementCountPayload;
   EXECUTE_GET_ELEMENTS_DATA: ExecuteGetElementsDataPayload;
   WAIT_FOR_ELEMENT: WaitForElementPayload;
+  RUN_WORKFLOW_BY_ID: { workflowId: string; mode?: 'normal' | 'debug' };
+  CREATE_WORKFLOW_FROM_PAGE: { url: string; title?: string; openInEditor?: boolean };
+  SAVE_PAGE_URL_WORKFLOW: { url: string; title?: string };
 }
 
 export interface WorkflowSummaryItem {
@@ -187,6 +194,11 @@ export interface WorkflowSummaryItem {
   nodeCount: number;
   updatedAt: number;
   targetBrowser: string;
+  isFavorite?: boolean;
+  executionCount?: number;
+  lastExecutedAt?: number;
+  lastExecutionStatus?: string;
+  tags?: string[];
 }
 
 export interface ElementDescriptorItem {
@@ -325,6 +337,24 @@ export interface MessageResponseMap {
   EXECUTE_GET_ELEMENT_COUNT: AutomationDomResultData;
   EXECUTE_GET_ELEMENTS_DATA: AutomationDomResultData;
   WAIT_FOR_ELEMENT: AutomationDomResultData;
+  RUN_WORKFLOW_BY_ID: {
+    accepted: boolean;
+    executionId: string;
+    status: ExecutionStatus;
+    snapshot: ExecutionSnapshot;
+    workflowId: string;
+  };
+  CREATE_WORKFLOW_FROM_PAGE: {
+    created: boolean;
+    workflowId: string;
+    name: string;
+    tabId: number | null;
+  };
+  SAVE_PAGE_URL_WORKFLOW: {
+    saved: boolean;
+    workflowId: string;
+    name: string;
+  };
 }
 
 export interface QuickFlowMessageEnvelope<K extends QuickFlowMessageType = QuickFlowMessageType> {
