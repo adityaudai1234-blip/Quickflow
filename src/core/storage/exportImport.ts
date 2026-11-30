@@ -7,6 +7,39 @@ import {
 import { validateWorkflow } from '../workflow/validation';
 import { ImportDetectedFormat, ImportPreviewItem, ImportPreviewResult } from './types';
 
+export const MAX_IMPORT_JSON_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_IMPORT_WORKFLOWS = 200;
+export const MAX_IMPORT_NODES_PER_WORKFLOW = 500;
+export const MAX_IMPORT_EDGES_PER_WORKFLOW = 1000;
+const MAX_JSON_DEPTH = 60;
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Recursively detects prototype-pollution keys or excessively deep nesting
+ * in parsed JSON objects before trusting them in storage.
+ */
+export function hasPrototypePollutionKeys(value: unknown, depth = 0): boolean {
+  if (depth > MAX_JSON_DEPTH) return true;
+  if (value === null || typeof value !== 'object') return false;
+
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      if (hasPrototypePollutionKeys(value[i], depth + 1)) return true;
+    }
+    return false;
+  }
+
+  for (const key of Object.keys(value as Record<string, unknown>)) {
+    if (DANGEROUS_KEYS.has(key)) {
+      return true;
+    }
+    if (hasPrototypePollutionKeys((value as Record<string, unknown>)[key], depth + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Computes required browser API/host permissions by inspecting workflow nodes and URLs.
  * Used both for templates and pre-import safety previews.
@@ -101,6 +134,19 @@ export function inspectImportJson(
     };
   }
 
+  if (jsonString.length > MAX_IMPORT_JSON_BYTES) {
+    return {
+      valid: false,
+      format: 'invalid',
+      schemaVersion: '',
+      compatible: false,
+      items: [],
+      hasCollisions: false,
+      folderCount: 0,
+      errors: [`Import file exceeds maximum allowed size (${Math.round(MAX_IMPORT_JSON_BYTES / (1024 * 1024))} MB).`],
+    };
+  }
+
   let parsed: any;
   try {
     parsed = JSON.parse(jsonString);
@@ -127,6 +173,19 @@ export function inspectImportJson(
       hasCollisions: false,
       folderCount: 0,
       errors: ['Root JSON value must be an object or workflow array.'],
+    };
+  }
+
+  if (hasPrototypePollutionKeys(parsed)) {
+    return {
+      valid: false,
+      format: 'invalid',
+      schemaVersion: '',
+      compatible: false,
+      items: [],
+      hasCollisions: false,
+      folderCount: 0,
+      errors: ['Security check failed: JSON contains disallowed property keys or excessive nesting.'],
     };
   }
 
@@ -176,6 +235,19 @@ export function inspectImportJson(
     };
   }
 
+  if (candidateList.length > MAX_IMPORT_WORKFLOWS) {
+    return {
+      valid: false,
+      format: 'invalid',
+      schemaVersion: declaredVersion,
+      compatible: false,
+      items: [],
+      hasCollisions: false,
+      folderCount,
+      errors: [`Import bundle contains ${candidateList.length} workflows, exceeding the limit of ${MAX_IMPORT_WORKFLOWS}.`],
+    };
+  }
+
   const existingById = new Map(existingWorkflows.map((w) => [w.id, w]));
   const existingByName = new Map(existingWorkflows.map((w) => [w.name.toLowerCase(), w]));
   const items: ImportPreviewItem[] = [];
@@ -184,6 +256,14 @@ export function inspectImportJson(
 
   for (const [idx, rawItem] of candidateList.entries()) {
     try {
+      if (Array.isArray(rawItem?.nodes) && rawItem.nodes.length > MAX_IMPORT_NODES_PER_WORKFLOW) {
+        errors.push(`Item #${idx + 1}: Exceeds max ${MAX_IMPORT_NODES_PER_WORKFLOW} nodes.`);
+        continue;
+      }
+      if (Array.isArray(rawItem?.edges) && rawItem.edges.length > MAX_IMPORT_EDGES_PER_WORKFLOW) {
+        errors.push(`Item #${idx + 1}: Exceeds max ${MAX_IMPORT_EDGES_PER_WORKFLOW} edges.`);
+        continue;
+      }
       const itemSchema = String(rawItem?.schemaVersion || declaredVersion || SCHEMA_VERSION);
       const compatible = (SUPPORTED_SCHEMA_VERSIONS as readonly string[]).includes(itemSchema);
       const migrated = migrateFn(rawItem);

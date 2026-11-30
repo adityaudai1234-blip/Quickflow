@@ -15,26 +15,30 @@ import { usePreferencesStore } from '../../state/preferencesStore';
 import { formatShortcutCombo } from '../../core/shortcuts/shortcutRegistry';
 
 export const BottomStatusBar: React.FC = () => {
-  const {
-    workflow,
-    setWorkflowName,
-    saveStatus,
-    lastSavedAt,
-    validation,
-    zoomLevel,
-  } = useWorkflowStore();
+  const workflowName = useWorkflowStore((s) => s.workflow.name);
+  const nodeCount = useWorkflowStore((s) => s.workflow.nodes.length);
+  const edgeCount = useWorkflowStore((s) => s.workflow.edges.length);
+  const setWorkflowName = useWorkflowStore((s) => s.setWorkflowName);
+  const saveStatus = useWorkflowStore((s) => s.saveStatus);
+  const lastSavedAt = useWorkflowStore((s) => s.lastSavedAt);
+  const validation = useWorkflowStore((s) => s.validation);
+  const zoomLevel = useWorkflowStore((s) => s.zoomLevel);
 
-  const { browserTarget, autoSave, setSettingsModalOpen } = useUIStore();
-  const { preferences, setAutoSave: persistAutoSave } = usePreferencesStore();
+  const browserTarget = useUIStore((s) => s.browserTarget);
+  const autoSave = useUIStore((s) => s.autoSave);
+  const setSettingsModalOpen = useUIStore((s) => s.setSettingsModalOpen);
+
+  const searchNodesShortcut = usePreferencesStore((s) => s.preferences.shortcuts.search_nodes);
+  const persistAutoSave = usePreferencesStore((s) => s.setAutoSave);
 
   const [isEditingName, setIsEditingName] = useState(false);
-  const [nameInput, setNameInput] = useState(workflow.name);
+  const [nameInput, setNameInput] = useState(workflowName);
 
   const handleNameSubmit = () => {
     if (nameInput.trim().length > 0) {
       setWorkflowName(nameInput.trim());
     } else {
-      setNameInput(workflow.name);
+      setNameInput(workflowName);
     }
     setIsEditingName(false);
   };
@@ -53,12 +57,13 @@ export const BottomStatusBar: React.FC = () => {
               type="text"
               value={nameInput}
               autoFocus
+              aria-label="Workflow name"
               onChange={(e) => setNameInput(e.target.value)}
               onBlur={handleNameSubmit}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleNameSubmit();
                 if (e.key === 'Escape') {
-                  setNameInput(workflow.name);
+                  setNameInput(workflowName);
                   setIsEditingName(false);
                 }
               }}
@@ -67,13 +72,13 @@ export const BottomStatusBar: React.FC = () => {
           ) : (
             <button
               onClick={() => {
-                setNameInput(workflow.name);
+                setNameInput(workflowName);
                 setIsEditingName(true);
               }}
               className="hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1 max-w-[200px] sm:max-w-xs truncate group"
               title="Click to rename workflow"
             >
-              <span className="truncate">{workflow.name}</span>
+              <span className="truncate">{workflowName}</span>
               <Edit2 className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 text-slate-400 shrink-0 transition-opacity" />
             </button>
           )}
@@ -86,9 +91,9 @@ export const BottomStatusBar: React.FC = () => {
           <span className="flex items-center gap-1">
             <Layers className="w-3 h-3 text-slate-400" />
             <strong className="font-semibold text-slate-700 dark:text-slate-300">
-              {workflow.nodes.length}
+              {nodeCount}
             </strong>{' '}
-            {workflow.nodes.length === 1 ? 'block' : 'blocks'}
+            {nodeCount === 1 ? 'block' : 'blocks'}
           </span>
 
           <span>•</span>
@@ -96,9 +101,9 @@ export const BottomStatusBar: React.FC = () => {
           <span className="flex items-center gap-1">
             <GitCommit className="w-3 h-3 text-slate-400" />
             <strong className="font-semibold text-slate-700 dark:text-slate-300">
-              {workflow.edges.length}
+              {edgeCount}
             </strong>{' '}
-            {workflow.edges.length === 1 ? 'link' : 'links'}
+            {edgeCount === 1 ? 'link' : 'links'}
           </span>
         </div>
       </div>
@@ -168,7 +173,7 @@ export const BottomStatusBar: React.FC = () => {
         >
           <Keyboard className="w-3 h-3 text-slate-400" />
           <span className="font-mono text-[10px]">
-            {formatShortcutCombo(preferences.shortcuts.search_nodes)}
+            {formatShortcutCombo(searchNodesShortcut)}
           </span>
         </button>
 

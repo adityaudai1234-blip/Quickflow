@@ -166,6 +166,10 @@ workflowEngine.subscribe((snapshot) => {
       snapshot.status === 'cancelled') &&
     !recordedExecutionIds.has(snapshot.executionId)
   ) {
+    if (recordedExecutionIds.size >= 500) {
+      const oldest = recordedExecutionIds.values().next().value;
+      if (oldest) recordedExecutionIds.delete(oldest);
+    }
     recordedExecutionIds.add(snapshot.executionId);
     void workflowStorage
       .recordWorkflowExecution(snapshot.workflowId, snapshot.status, snapshot.completedAt ?? Date.now())
@@ -201,8 +205,12 @@ browserAdapter.runtime.onMessage((message) => {
   return handleMessage(message);
 });
 
-// 2. Register lifecycle install/update handler
+// 2. Register lifecycle install/update & browser startup handlers
 browserAdapter.runtime.onInstalled?.(() => {
+  void initializeBackgroundInfrastructure();
+});
+
+browserAdapter.runtime.onStartup?.(() => {
   void initializeBackgroundInfrastructure();
 });
 

@@ -218,6 +218,16 @@ export function createTypeTextExecutor(actions: BrowserActionService) {
     const rawText = typeof cfg.text === 'string' ? cfg.text : '';
     const text = hasDynamicReferences(rawText) ? resolveDynamicString(rawText, vm) : rawText;
 
+    const sensitiveVarNames = new Set(
+      vm
+        .listVariables()
+        .filter((v) => v.sensitive)
+        .map((v) => v.name)
+    );
+    const referencesSensitiveVar = Array.from(sensitiveVarNames).some((name) =>
+      new RegExp(`\\{\\{\\s*${name}(?:\\.|\\s|\\}\\})`).test(rawText)
+    );
+
     if (rawText !== text) {
       ctx.log('info', `Variable reference resolved for Type Text input (${text.length} chars).`, undefined, 'variable');
     }
@@ -225,7 +235,9 @@ export function createTypeTextExecutor(actions: BrowserActionService) {
     const tabId = await actions.resolveExecutionTabId(ctx.context.currentTabId, ctx.signal);
     ctx.context.currentTabId = tabId;
 
-    const safePreview = sanitizeTypedTextForLog(selector, text);
+    const safePreview = referencesSensitiveVar
+      ? '[REDACTED (sensitive variable)]'
+      : sanitizeTypedTextForLog(selector, text);
     ctx.log('info', `Typing ${safePreview} into "${selector}" on tab #${tabId}...`);
 
     const res = await actions.contentBridge.executeType(
@@ -242,7 +254,7 @@ export function createTypeTextExecutor(actions: BrowserActionService) {
       ctx.signal
     );
 
-    ctx.context.lastActionOutput = text;
+    ctx.context.lastActionOutput = referencesSensitiveVar ? '[REDACTED]' : text;
     ctx.log('success', `Browser action executed: entered ${text.length} character(s) into "${selector}".`);
     return {
       ok: true,

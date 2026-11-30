@@ -223,6 +223,16 @@ export function validateWorkflow(
         const nt = config as NewTabConfig;
         if (nt.url) {
           checkTemplateField(nt.url, node, 'url', errors);
+          const trimmedNewTabUrl = nt.url.trim();
+          if (/^(javascript|data|vbscript|file):/i.test(trimmedNewTabUrl)) {
+            errors.push({
+              code: 'INVALID_URL_FORMAT',
+              message: `Node "${node.data.label || 'New Tab'}": Unsafe or restricted URL scheme is not allowed.`,
+              nodeId: node.id,
+              field: 'url',
+              severity: 'error',
+            });
+          }
         }
         break;
       }
@@ -240,7 +250,15 @@ export function validateWorkflow(
         } else {
           checkTemplateField(nav.url, node, 'url', errors);
           const trimmedUrl = nav.url.trim();
-          if (
+          if (/^(javascript|data|vbscript|file):/i.test(trimmedUrl)) {
+            errors.push({
+              code: 'INVALID_URL_FORMAT',
+              message: `Node "${node.data.label || 'Navigate'}": Unsafe or restricted URL scheme is not allowed.`,
+              nodeId: node.id,
+              field: 'url',
+              severity: 'error',
+            });
+          } else if (
             !/^https?:\/\//i.test(trimmedUrl) &&
             !trimmedUrl.startsWith('/') &&
             !trimmedUrl.startsWith('{{')

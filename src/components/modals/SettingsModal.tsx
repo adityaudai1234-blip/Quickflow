@@ -149,6 +149,15 @@ export const SettingsModal: React.FC = () => {
     return () => window.removeEventListener('keydown', handleCapture, true);
   }, [capturingActionId, setShortcut]);
 
+  useEffect(() => {
+    if (!isSettingsModalOpen || capturingActionId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSettingsModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isSettingsModalOpen, capturingActionId, setSettingsModalOpen]);
+
   if (!isSettingsModalOpen) return null;
 
   const shortcutConflicts = detectShortcutConflicts(preferences.shortcuts);
@@ -405,9 +414,39 @@ export const SettingsModal: React.FC = () => {
                     <input
                       type="checkbox"
                       checked={preferences.notifications[item.key]}
-                      onChange={(e) =>
-                        void updateNotificationPrefs({ [item.key]: e.target.checked })
-                      }
+                      onChange={async (e) => {
+                        const checked = e.target.checked;
+                        if (item.key === 'browserNotificationsEnabled' && checked) {
+                          if (!browserInfo.isExtensionContext) {
+                            notify.info(
+                              'Extension Feature',
+                              'Desktop browser notifications trigger when running inside the installed Chrome or Firefox extension.'
+                            );
+                          } else {
+                            try {
+                              const already = await browserAdapter.permissions.contains({
+                                permissions: ['notifications'],
+                              });
+                              if (!already) {
+                                const granted = await browserAdapter.permissions.request({
+                                  permissions: ['notifications'],
+                                });
+                                if (!granted) {
+                                  notify.error(
+                                    'Permission Declined',
+                                    'Browser notifications permission was not granted.'
+                                  );
+                                  return;
+                                }
+                                await loadDiagnostics();
+                              }
+                            } catch {
+                              // Keep preference update resilient if API is unavailable
+                            }
+                          }
+                        }
+                        await updateNotificationPrefs({ [item.key]: checked });
+                      }}
                     />
                   </label>
                 ))}

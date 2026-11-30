@@ -47,6 +47,15 @@ export const CreateWorkflowModal: React.FC = () => {
     }
   }, [isCreateWorkflowModalOpen]);
 
+  useEffect(() => {
+    if (!isCreateWorkflowModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCreateWorkflowModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isCreateWorkflowModalOpen, setCreateWorkflowModalOpen]);
+
   if (!isCreateWorkflowModalOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -106,7 +115,12 @@ export const CreateWorkflowModal: React.FC = () => {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs select-none animate-in fade-in duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-workflow-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs select-none animate-in fade-in duration-150"
+    >
       <div className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -115,11 +129,15 @@ export const CreateWorkflowModal: React.FC = () => {
               <Plus className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Create New Workflow</h3>
+              <h3 id="create-workflow-modal-title" className="text-sm font-bold text-slate-900 dark:text-white">
+                Create New Workflow
+              </h3>
               <p className="text-[11px] text-slate-400">Initialize a new browser automation graph</p>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={() => setCreateWorkflowModalOpen(false)}
             className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
           >

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useUIStore } from '../../state/uiStore';
 import { useWorkflowStore } from '../../state/workflowStore';
@@ -9,6 +9,17 @@ export const ConfirmDeleteModal: React.FC = () => {
   const { isConfirmDeleteModalOpen, confirmDeleteTarget, setConfirmDeleteModalOpen } = useUIStore();
   const { workflow: currentWorkflow, resetToSample } = useWorkflowStore();
   const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    if (!isConfirmDeleteModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isDeleting) {
+        setConfirmDeleteModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isConfirmDeleteModalOpen, isDeleting, setConfirmDeleteModalOpen]);
 
   if (!isConfirmDeleteModalOpen || !confirmDeleteTarget) return null;
 

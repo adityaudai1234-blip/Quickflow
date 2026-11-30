@@ -276,6 +276,12 @@ export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibili
       return () => browserNs.runtime.onInstalled.removeListener(handler);
     },
 
+    onStartup(handler: () => void): () => void {
+      if (!browserNs?.runtime?.onStartup?.addListener) return () => {};
+      browserNs.runtime.onStartup.addListener(handler);
+      return () => browserNs.runtime.onStartup.removeListener(handler);
+    },
+
     async openOptionsPage(): Promise<void> {
       if (typeof browserNs?.runtime?.openOptionsPage === 'function') {
         await browserNs.runtime.openOptionsPage();
@@ -289,7 +295,7 @@ export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibili
       try {
         await browserNs.notifications.create(opts.id || `quickflow-${Date.now()}`, {
           type: 'basic',
-          iconUrl: runtime.getURL('icons/icon48.png'),
+          iconUrl: runtime.getURL('icons/icon-48.png'),
           title: opts.title,
           message: opts.message,
         });
@@ -341,6 +347,7 @@ export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibili
           contextMenus: Boolean(contextMenuApi),
           commands: Boolean(browserNs?.commands),
           alarms: Boolean(browserNs?.alarms),
+          notifications: Boolean(browserNs?.notifications),
         },
       };
     },
@@ -355,7 +362,7 @@ export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibili
           : ['storage', 'activeTab', 'contextMenus'],
         optionalPermissions: Array.isArray(manifest?.optional_permissions)
           ? (manifest.optional_permissions as string[])
-          : ['tabs', 'scripting', 'alarms'],
+          : ['tabs', 'scripting', 'alarms', 'notifications'],
         optionalHostPermissions: Array.isArray(manifest?.optional_host_permissions)
           ? (manifest.optional_host_permissions as string[])
           : ['https://*/*', 'http://*/*'],

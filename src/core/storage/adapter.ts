@@ -14,7 +14,15 @@ import {
 import { SAMPLE_WORKFLOW } from '../workflow/sampleWorkflow';
 import { browserAdapter } from '../browser/adapter';
 import { validateWorkflow } from '../workflow/validation';
-import { inspectImportJson, sanitizeWorkflowForExport } from './exportImport';
+import {
+  hasPrototypePollutionKeys,
+  inspectImportJson,
+  MAX_IMPORT_EDGES_PER_WORKFLOW,
+  MAX_IMPORT_JSON_BYTES,
+  MAX_IMPORT_NODES_PER_WORKFLOW,
+  MAX_IMPORT_WORKFLOWS,
+  sanitizeWorkflowForExport,
+} from './exportImport';
 
 const STORAGE_KEY_PREFIX = 'quickflow:workflows:';
 const ACTIVE_WORKFLOW_KEY = 'quickflow:active_workflow_id';
@@ -57,15 +65,29 @@ export function migrateWorkflow(wf: any): Workflow {
   }
 
   const migratedTags = Array.isArray(wf.tags)
-    ? wf.tags.filter((t: unknown) => typeof t === 'string' && t.trim().length > 0)
+    ? wf.tags
+        .filter((t: unknown) => typeof t === 'string' && t.trim().length > 0)
+        .slice(0, 50)
+        .map((t: string) => t.trim().slice(0, 64))
     : Array.isArray(wf.metadata?.tags)
-    ? wf.metadata.tags.filter((t: unknown) => typeof t === 'string' && t.trim().length > 0)
+    ? wf.metadata.tags
+        .filter((t: unknown) => typeof t === 'string' && t.trim().length > 0)
+        .slice(0, 50)
+        .map((t: string) => t.trim().slice(0, 64))
     : [];
+
+  const rawName = typeof wf.name === 'string' ? wf.name.trim() : '';
+  const safeName = rawName ? rawName.slice(0, 200) : 'Untitled Workflow';
+  const safeDesc = typeof wf.description === 'string' ? wf.description.slice(0, 2000) : '';
+  const safeAuthor =
+    typeof wf.metadata?.author === 'string' && wf.metadata.author.trim()
+      ? wf.metadata.author.trim().slice(0, 120)
+      : 'QuickFlow User';
 
   const migrated: Workflow = {
     id: wf.id || `wf_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-    name: wf.name || 'Untitled Workflow',
-    description: wf.description || '',
+    name: safeName,
+    description: safeDesc,
     schemaVersion: SCHEMA_VERSION,
     folderId: wf.folderId || null,
     tags: migratedTags,
@@ -84,8 +106,13 @@ export function migrateWorkflow(wf: any): Workflow {
     metadata: {
       schemaVersion: SCHEMA_VERSION,
       targetBrowser: wf.metadata?.targetBrowser || 'universal',
-      author: wf.metadata?.author || 'QuickFlow User',
-      tags: Array.isArray(wf.metadata?.tags) ? wf.metadata.tags : migratedTags,
+      author: safeAuthor,
+      tags: Array.isArray(wf.metadata?.tags)
+        ? wf.metadata.tags
+            .filter((t: unknown) => typeof t === 'string' && t.trim().length > 0)
+            .slice(0, 50)
+            .map((t: string) => t.trim().slice(0, 64))
+        : migratedTags,
       isTemplate: Boolean(wf.metadata?.isTemplate),
     },
     nodes: Array.isArray(wf.nodes) ? wf.nodes : [],
@@ -350,6 +377,18 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
     jsonString: string,
     strategy: ImportCollisionStrategy = 'copy'
   ): Promise<ImportResult> {
+    if (!jsonString || jsonString.length > MAX_IMPORT_JSON_BYTES) {
+      const msg = !jsonString
+        ? 'Input JSON is empty.'
+        : `Import file exceeds maximum allowed size (${Math.round(MAX_IMPORT_JSON_BYTES / (1024 * 1024))} MB).`;
+      return {
+        success: false,
+        imported: [],
+        errors: [msg],
+        message: msg,
+      };
+    }
+
     let parsed: any;
     try {
       parsed = JSON.parse(jsonString);
@@ -362,6 +401,15 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
       };
     }
 
+    if (!parsed || typeof parsed !== 'object' || hasPrototypePollutionKeys(parsed)) {
+      return {
+        success: false,
+        imported: [],
+        errors: ['Security check failed: JSON structure is invalid or contains disallowed keys.'],
+        message: 'Import rejected for safety reasons.',
+      };
+    }
+
     const importedWorkflows: Workflow[] = [];
     const errors: string[] = [];
 
@@ -369,11 +417,14 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
     let candidateList: any[] = [];
     if (parsed.quickflow_backup && Array.isArray(parsed.workflows)) {
       candidateList = parsed.workflows;
-      if (Array.isArray(parsed.folders)) {
+      if (candidateList.length <= MAX_IMPORT_WORKFLOWS && Array.isArray(parsed.folders)) {
         const existingFolders = await this.listFolders();
         for (const f of parsed.folders) {
-          if (f && f.id && !existingFolders.some((ef) => ef.id === f.id)) {
-            existingFolders.push(f);
+          if (f && typeof f.id === 'string' && f.id.trim() && !existingFolders.some((ef) => ef.id === f.id)) {
+            existingFolders.push({
+              ...f,
+              name: typeof f.name === 'string' ? f.name.trim().slice(0, 100) || 'Folder' : 'Folder',
+            });
           }
         }
         await this.storage.set({ [FOLDERS_KEY]: existingFolders });
@@ -407,12 +458,31 @@ export class WorkflowStorageAdapter implements IWorkflowStorage {
       };
     }
 
+    if (candidateList.length > MAX_IMPORT_WORKFLOWS) {
+      const msg = `Import bundle contains ${candidateList.length} workflows, exceeding the maximum limit of ${MAX_IMPORT_WORKFLOWS}.`;
+      return {
+        success: false,
+        imported: [],
+        errors: [msg],
+        message: msg,
+      };
+    }
+
     const existingWorkflows = await this.listWorkflows();
     const existingIds = new Set(existingWorkflows.map((w) => w.id));
     const existingNames = new Set(existingWorkflows.map((w) => w.name.toLowerCase()));
 
     for (const [idx, item] of candidateList.entries()) {
       try {
+        if (Array.isArray(item?.nodes) && item.nodes.length > MAX_IMPORT_NODES_PER_WORKFLOW) {
+          errors.push(`Item #${idx + 1}: Exceeds max ${MAX_IMPORT_NODES_PER_WORKFLOW} nodes per workflow.`);
+          continue;
+        }
+        if (Array.isArray(item?.edges) && item.edges.length > MAX_IMPORT_EDGES_PER_WORKFLOW) {
+          errors.push(`Item #${idx + 1}: Exceeds max ${MAX_IMPORT_EDGES_PER_WORKFLOW} edges per workflow.`);
+          continue;
+        }
+
         const migrated = migrateWorkflow(item);
         const validation = validateWorkflow(migrated);
 

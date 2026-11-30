@@ -52,6 +52,13 @@ export const EXTENSION_PERMISSION_CATALOG: PermissionDefinition[] = [
     featureImpact: 'Supports reliable MV3 service worker wakeups and interval triggers.',
   },
   {
+    name: 'notifications',
+    required: false,
+    kind: 'api',
+    description: 'Show desktop browser notifications when workflows complete or fail.',
+    featureImpact: 'Enables optional completion and error notifications in extension settings.',
+  },
+  {
     name: 'https://*/*',
     required: false,
     kind: 'host',

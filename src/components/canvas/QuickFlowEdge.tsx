@@ -9,7 +9,7 @@ import { X } from 'lucide-react';
 import { useWorkflowStore } from '../../state/workflowStore';
 import { useExecutionStore } from '../../state/executionStore';
 
-export const QuickFlowEdge: React.FC<EdgeProps> = ({
+export const QuickFlowEdge: React.FC<EdgeProps> = React.memo(({
   id,
   sourceX,
   sourceY,
@@ -105,4 +105,5 @@ export const QuickFlowEdge: React.FC<EdgeProps> = ({
       </EdgeLabelRenderer>
     </>
   );
-};
+});
+QuickFlowEdge.displayName = 'QuickFlowEdge';

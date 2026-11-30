@@ -302,6 +302,7 @@ export function createPreviewAdapter(): IBrowserCompatibilityAdapter {
           contextMenus: false,
           commands: false,
           alarms: false,
+          notifications: false,
         },
       };
     },
@@ -311,7 +312,7 @@ export function createPreviewAdapter(): IBrowserCompatibilityAdapter {
         manifestVersion: 3,
         targetBrowser: 'universal',
         permissions: ['storage', 'activeTab', 'contextMenus'],
-        optionalPermissions: ['tabs', 'scripting', 'alarms'],
+        optionalPermissions: ['tabs', 'scripting', 'alarms', 'notifications'],
         optionalHostPermissions: ['https://*/*', 'http://*/*'],
         backgroundType: 'none',
         hasDeclarativeNetRequest: false,

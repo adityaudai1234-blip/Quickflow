@@ -344,6 +344,12 @@ export function createChromeAdapter(customChromeNs?: any): IBrowserCompatibility
       return () => chromeNs.runtime.onInstalled.removeListener(handler);
     },
 
+    onStartup(handler: () => void): () => void {
+      if (!chromeNs?.runtime?.onStartup?.addListener) return () => {};
+      chromeNs.runtime.onStartup.addListener(handler);
+      return () => chromeNs.runtime.onStartup.removeListener(handler);
+    },
+
     async openOptionsPage(): Promise<void> {
       if (typeof chromeNs?.runtime?.openOptionsPage === 'function') {
         await chromeNs.runtime.openOptionsPage();
@@ -360,7 +366,7 @@ export function createChromeAdapter(customChromeNs?: any): IBrowserCompatibility
             opts.id || `quickflow-${Date.now()}`,
             {
               type: 'basic',
-              iconUrl: runtime.getURL('icons/icon48.png'),
+              iconUrl: runtime.getURL('icons/icon-48.png'),
               title: opts.title,
               message: opts.message,
             },
@@ -416,6 +422,7 @@ export function createChromeAdapter(customChromeNs?: any): IBrowserCompatibility
           contextMenus: Boolean(chromeNs?.contextMenus),
           commands: Boolean(chromeNs?.commands),
           alarms: Boolean(chromeNs?.alarms),
+          notifications: Boolean(chromeNs?.notifications),
         },
       };
     },
@@ -430,7 +437,7 @@ export function createChromeAdapter(customChromeNs?: any): IBrowserCompatibility
           : ['storage', 'activeTab', 'contextMenus'],
         optionalPermissions: Array.isArray(manifest?.optional_permissions)
           ? (manifest.optional_permissions as string[])
-          : ['tabs', 'scripting', 'alarms'],
+          : ['tabs', 'scripting', 'alarms', 'notifications'],
         optionalHostPermissions: Array.isArray(manifest?.optional_host_permissions)
           ? (manifest.optional_host_permissions as string[])
           : ['https://*/*', 'http://*/*'],

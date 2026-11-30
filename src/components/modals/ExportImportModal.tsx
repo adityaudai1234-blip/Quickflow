@@ -109,6 +109,17 @@ export const ExportImportModal: React.FC = () => {
     };
   }, [isExportImportModalOpen, activeSubTab, importText]);
 
+  useEffect(() => {
+    if (!isExportImportModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isProcessing) {
+        setExportImportModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isExportImportModalOpen, isProcessing, setExportImportModalOpen]);
+
   if (!isExportImportModalOpen) return null;
 
   const getExportContent = async (): Promise<string> => {
@@ -491,6 +502,12 @@ export const ExportImportModal: React.FC = () => {
                       Format: {importPreview.format} · {importPreview.items.length} item(s)
                     </span>
                   </div>
+
+                  {importPreview.errors.length > 0 && (
+                    <div className="text-[11px] text-rose-600 dark:text-rose-400">
+                      {importPreview.errors[0]}
+                    </div>
+                  )}
 
                   {importPreview.items.length > 0 && (
                     <div className="space-y-1.5 max-h-36 overflow-y-auto">

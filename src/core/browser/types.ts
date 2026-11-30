@@ -60,6 +60,7 @@ export interface BrowserInfo {
     contextMenus: boolean;
     commands: boolean;
     alarms: boolean;
+    notifications: boolean;
   };
 }
 
@@ -165,7 +166,8 @@ export type PermissionName =
   | 'scripting'
   | 'contextMenus'
   | 'commands'
-  | 'alarms';
+  | 'alarms'
+  | 'notifications';
 
 export interface PermissionRequest {
   permissions?: string[];
@@ -252,6 +254,7 @@ export interface IBrowserRuntime {
   onInstalled?(
     handler: (details: { reason: string; previousVersion?: string }) => void
   ): () => void;
+  onStartup?(handler: () => void): () => void;
   openOptionsPage?(): Promise<void>;
 }
 
