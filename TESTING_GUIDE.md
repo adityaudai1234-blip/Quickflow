@@ -1,0 +1,75 @@
+# QuickFlow Real-Browser Testing & Release Guide
+
+Automated Vitest suites verify logic, validation, security hardening, and mocked Chrome/Firefox adapter contracts. Real browser behavior, DOM timing, permission prompts, and extension packaging **must be manually verified** in actual Google Chrome and Mozilla Firefox builds before store submission.
+
+---
+
+## 1. Preparing Release Builds
+
+```bash
+npm run typecheck
+npm test
+npm run package:all
+```
+
+Expected outputs:
+- Unpacked Chrome MV3 extension: `dist/chrome/`
+- Unpacked Firefox MV3 extension: `dist/firefox/`
+- Chrome Web Store archive: `dist/quickflow-chrome-v1.0.0.zip`
+- Firefox Add-ons (AMO) archive: `dist/quickflow-firefox-v1.0.0.zip`
+
+---
+
+## 2. Loading Unpacked Extensions
+
+### Google Chrome
+1. Open `chrome://extensions`.
+2. Toggle **Developer mode** ON (top right).
+3. Click **Load unpacked** and select `<repo>/dist/chrome`.
+4. Confirm QuickFlow `1.0.0` loads with zero manifest or Service Worker errors.
+
+### Mozilla Firefox
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on...**.
+3. Select `<repo>/dist/firefox/manifest.json`.
+4. Confirm QuickFlow `1.0.0` loads and note the temporary extension UUID.
+
+---
+
+## 3. Manual Verification Checklists
+
+### Chrome MV3 Checklist
+- [ ] Toolbar icon opens popup (`popup/index.html`) cleanly with no console errors.
+- [ ] Clicking **Open Full Editor** opens `index.html` in a tab; keyboard shortcuts (`Alt+Shift+Q`, `Alt+Shift+W`) work.
+- [ ] Right-clicking any HTTPS webpage shows QuickFlow context menu items (`Open with QuickFlow`, `Create Workflow for Current Page`, `Run Workflow`, etc.).
+- [ ] Right-clicking a restricted page (`chrome://extensions`) safely notifies rather than attempting injection.
+- [ ] Settings -> Permissions requests and revokes optional `tabs`, `scripting`, `alarms`, `notifications`, and `https://*/*` permissions cleanly.
+- [ ] Creating, saving, reloading the extension, and reopening preserves workflows, folders, tags, and preferences.
+- [ ] Running a live workflow (New Tab -> Navigate -> Type Text -> Click -> Get Text -> Condition -> Loop) executes against a real webpage.
+- [ ] Clicking **Stop** mid-run cancels cleanly; breakpoints & Step Over pause and inspect live variables.
+- [ ] Terminating the Service Worker mid-run in `chrome://extensions` ("Inspect views: service worker" -> close/restart) marks the interrupted run as `failed` cleanly on restart without auto-replaying clicks.
+- [ ] Exporting a workflow containing a `sensitive: true` variable replaces its value with `""`; importing previews collisions and rejects malformed JSON.
+
+### Firefox WebExtensions MV3 Checklist
+- [ ] Toolbar icon opens popup (`popup/index.html`) cleanly with no console errors.
+- [ ] `Open Full Editor` and global commands work cleanly.
+- [ ] Context menu entries appear and launch workflows/editor cleanly.
+- [ ] Optional permissions prompt appears when granting `tabs` / `scripting` / `notifications` / host permissions in Settings -> Permissions.
+- [ ] Live DOM automation (navigate, click, type, extract) completes on `https://` pages and reports clear errors on `about:*` restricted pages.
+- [ ] Desktop notifications display `icons/icon-48.png` properly when `notifications` permission is granted.
+- [ ] Exporting and importing `.json` files works via file picker and drag-and-drop.
+
+---
+
+## 4. Store Submission Checklists
+
+### Chrome Web Store
+- Upload `dist/quickflow-chrome-v1.0.0.zip`.
+- Verify `manifest.json` contains no unused permissions (`storage`, `activeTab`, `contextMenus` required; others optional).
+- Provide single-purpose description, privacy disclosure (100% local storage, zero remote telemetry), and justification for optional `scripting` / host permissions.
+- Confirm zero remote code execution or external script loading.
+
+### Firefox Add-ons (AMO)
+- Upload `dist/quickflow-firefox-v1.0.0.zip` alongside clean source archive (`git archive`) if requested for AMO review because Vite/esbuild bundle JS output.
+- Verify `browser_specific_settings.gecko.id` (`quickflow@automation.dev`) and `strict_min_version` (`128.0`) are set in `dist/firefox/manifest.json`.
+- Confirm zero `eval()` / `new Function()` or unbundled dev artifacts.

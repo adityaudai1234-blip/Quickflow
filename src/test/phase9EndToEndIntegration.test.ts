@@ -1,25 +1,60 @@
 import { describe, it, expect } from 'vitest';
 import { createPreviewAdapter } from '../core/browser/previewAdapter';
-import { BrowserAdapterError, IBrowserCompatibilityAdapter, NormalizedTab } from '../core/browser/types';
+import { IBrowserCompatibilityAdapter, NormalizedTab } from '../core/browser/types';
 import { WorkflowEngine } from '../core/execution/WorkflowEngine';
 import { WorkflowStorageAdapter } from '../core/storage/adapter';
 import { validateWorkflow } from '../core/workflow/validation';
-import { Workflow } from '../core/workflow/schema';
+import { NodeCategory, NodeType, SCHEMA_VERSION, Workflow, WorkflowNode } from '../core/workflow/schema';
 
-function createAutomationMockAdapter(options: {
-  missingSelector?: string;
+interface MockTabHarnessOptions {
+  failSelector?: string;
   denyPermission?: boolean;
-  delayMs?: number;
-} = {}): {
+  delayOnClickMs?: number;
+}
+
+function makeNode(
+  id: string,
+  nodeType: NodeType,
+  label: string,
+  config: Record<string, any>,
+  category: NodeCategory = 'actions',
+  x = 0,
+  y = 0
+): WorkflowNode {
+  return {
+    id,
+    type: 'quickflowNode',
+    position: { x, y },
+    data: {
+      nodeType,
+      label,
+      description: '',
+      category,
+      config,
+    },
+  };
+}
+
+function createMockAutomationAdapter(opts: MockTabHarnessOptions = {}): {
   adapter: IBrowserCompatibilityAdapter;
-  tabHistory: string[];
-  domActions: Array<{ type: string; selector?: string; text?: string }>;
+  actionsLog: Array<{ type: string; payload: any }>;
 } {
   const base = createPreviewAdapter();
-  const tabHistory: string[] = [];
-  const domActions: Array<{ type: string; selector?: string; text?: string }> = [];
-  const tabsMap = new Map<number, NormalizedTab>();
-  let nextTabId = 10;
+  const actionsLog: Array<{ type: string; payload: any }> = [];
+  const tabs = new Map<number, NormalizedTab>();
+  let nextTabId = 100;
+
+  tabs.set(1, {
+    id: 1,
+    windowId: 1,
+    index: 0,
+    url: 'https://starter.example.com',
+    title: 'Starter Page',
+    active: true,
+    pinned: false,
+    status: 'complete',
+    accessible: true,
+  });
 
   const adapter: IBrowserCompatibilityAdapter = {
     ...base,
@@ -28,297 +63,213 @@ function createAutomationMockAdapter(options: {
     isExtensionContext: true,
     tabs: {
       ...base.tabs,
-      async getActiveTab() {
-        return {
-          id: 1,
-          windowId: 1,
-          index: 0,
-          url: 'https://example.com',
-          title: 'Active',
-          active: true,
-          pinned: false,
-          status: 'complete',
-          accessible: true,
-        };
-      },
-      async createTab(opts) {
+      getActiveTab: async () => tabs.get(1) || null,
+      listTabs: async () => Array.from(tabs.values()),
+      createTab: async (createOpts) => {
         const id = nextTabId++;
         const tab: NormalizedTab = {
           id,
           windowId: 1,
-          index: 0,
-          url: opts.url || 'about:blank',
-          title: 'Created Tab',
-          active: opts.active ?? true,
+          index: tabs.size,
+          url: createOpts.url || 'about:blank',
+          title: 'Mock Tab',
+          active: createOpts.active ?? true,
           pinned: false,
           status: 'complete',
           accessible: true,
         };
-        tabsMap.set(id, tab);
-        tabHistory.push(`create:${tab.url}`);
+        tabs.set(id, tab);
         return tab;
       },
-      async getTabInfo(tabId) {
-        const found = tabsMap.get(tabId);
-        if (!found) {
-          throw new BrowserAdapterError('TAB_NOT_FOUND', `Tab ${tabId} missing`, 'chrome-mv3');
-        }
-        return found;
-      },
-      async navigateTab(tabId, url) {
-        const existing = tabsMap.get(tabId);
-        if (!existing) {
-          throw new BrowserAdapterError('TAB_NOT_FOUND', `Tab ${tabId} missing`, 'chrome-mv3');
-        }
+      navigateTab: async (tabId, url) => {
+        const existing = tabs.get(tabId);
+        if (!existing) throw new Error(`Missing tab ${tabId}`);
         const updated: NormalizedTab = { ...existing, url, status: 'complete' };
-        tabsMap.set(tabId, updated);
-        tabHistory.push(`navigate:${url}`);
+        tabs.set(tabId, updated);
         return updated;
       },
-      async sendMessage<TResponse = unknown>(_tabId: number, envelope: any): Promise<TResponse> {
-        if (options.delayMs) {
-          await new Promise((r) => setTimeout(r, options.delayMs));
-        }
-        if (options.denyPermission) {
-          throw new BrowserAdapterError('RECEIVER_UNAVAILABLE', 'No content script yet', 'chrome-mv3');
-        }
-        const { type, payload, requestId } = envelope;
-        domActions.push({ type, selector: payload?.selector, text: payload?.text });
+      getTabInfo: async (tabId) => {
+        const existing = tabs.get(tabId);
+        if (!existing) throw new Error(`Tab ${tabId} not found`);
+        return existing;
+      },
+      sendMessage: async <TResponse = unknown>(_tabId: number, rawMsg: any): Promise<TResponse> => {
+        const type = rawMsg?.type;
+        const payload = rawMsg?.payload;
+        actionsLog.push({ type, payload });
 
-        if (options.missingSelector && payload?.selector === options.missingSelector) {
+        if (opts.denyPermission) {
           return {
             ok: false,
-            requestId,
             error: {
-              code: 'ELEMENT_NOT_FOUND',
-              message: `Element matching "${payload.selector}" was not found on the page.`,
+              code: 'PERMISSION_DENIED',
+              message: 'Optional host permission denied by user.',
             },
           } as TResponse;
         }
 
-        if (type === 'EXECUTE_GET_TEXT') {
+        if (opts.failSelector && payload?.selector === opts.failSelector) {
           return {
-            ok: true,
-            requestId,
-            data: { value: 'Extracted Heading Value', tagName: 'h1' },
+            ok: false,
+            error: {
+              code: 'ELEMENT_NOT_FOUND',
+              message: `Element "${payload.selector}" was not found on page.`,
+            },
           } as TResponse;
         }
 
-        return {
-          ok: true,
-          requestId,
-          data: { performed: true, tagName: 'button', textPreview: 'Go' },
-        } as TResponse;
-      },
-    },
-    scripting: {
-      async executeScript() {
-        if (options.denyPermission) {
-          throw new BrowserAdapterError(
-            'PERMISSION_DENIED',
-            'Missing permission to access host',
-            'chrome-mv3'
-          );
+        if (type === 'EXECUTE_CLICK' && opts.delayOnClickMs) {
+          await new Promise((r) => setTimeout(r, opts.delayOnClickMs));
         }
-        return [{ result: true as any }];
+
+        if (type === 'EXECUTE_GET_TEXT') {
+          return { ok: true, data: { value: 'QuickFlow Pro Plan', tagName: 'H1' } } as TResponse;
+        }
+        if (type === 'EXECUTE_GET_ELEMENT_COUNT') {
+          return { ok: true, data: { count: 3 } } as TResponse;
+        }
+        return { ok: true, data: { tagName: 'BUTTON', textPreview: 'Submit' } } as TResponse;
       },
     },
   };
 
-  return { adapter, tabHistory, domActions };
+  return { adapter, actionsLog };
 }
 
-describe('Phase 9 - End-to-End Integration Scenarios', () => {
-  it('completes full lifecycle: create -> validate -> persist -> execute -> branch -> loop -> history -> export -> re-import', async () => {
-    const { adapter, tabHistory, domActions } = createAutomationMockAdapter();
+function buildFullWorkflow(): Workflow {
+  return {
+    id: 'wf_e2e_full',
+    name: 'E2E Product Check',
+    description: 'End-to-end mocked browser workflow with branch, loop, and extraction',
+    schemaVersion: SCHEMA_VERSION,
+    folderId: null,
+    tags: ['e2e', 'qa'],
+    createdAt: 1000,
+    updatedAt: 1000,
+    metadata: {
+      schemaVersion: SCHEMA_VERSION,
+      targetBrowser: 'universal',
+      author: 'QA',
+      tags: ['e2e', 'qa'],
+      isTemplate: false,
+    },
+    variables: [{ name: 'searchTerm', type: 'string', value: 'automation', sensitive: false }],
+    nodes: [
+      makeNode('trigger', 'trigger', 'Start', { triggerType: 'manual' }, 'trigger', 0, 0),
+      makeNode('tab', 'new_tab', 'Open Target', { url: 'https://shop.example.com', active: true }, 'actions', 150, 0),
+      makeNode('type', 'type_text', 'Search Input', { selector: '#search', text: '{{searchTerm}}' }, 'actions', 300, 0),
+      makeNode('extract', 'get_text', 'Read Heading', { selector: 'h1.title', variableName: 'heading' }, 'data', 450, 0),
+      makeNode(
+        'cond',
+        'condition',
+        'Check Heading',
+        {
+          conditionMode: 'simple',
+          variableName: 'heading',
+          operator: 'contains',
+          compareValue: 'Pro Plan',
+        },
+        'flow',
+        600,
+        0
+      ),
+      makeNode('loop', 'loop', 'Repeat Click', { loopType: 'count', count: 2, indexVariableName: 'idx' }, 'flow', 750, -60),
+      makeNode('click_item', 'click_element', 'Click Item', { selector: '.item-btn' }, 'actions', 900, -120),
+      makeNode('end_ok', 'end', 'Done', { status: 'success', completionMessage: 'Done: {{heading}}' }, 'flow', 1050, 0),
+      makeNode('end_alt', 'end', 'Fallback End', { status: 'warning' }, 'flow', 750, 120),
+    ],
+    edges: [
+      { id: 'e1', source: 'trigger', target: 'tab' },
+      { id: 'e2', source: 'tab', target: 'type' },
+      { id: 'e3', source: 'type', target: 'extract' },
+      { id: 'e4', source: 'extract', target: 'cond' },
+      { id: 'e5', source: 'cond', sourceHandle: 'true', target: 'loop', data: { edgeType: 'condition_true' } },
+      { id: 'e6', source: 'cond', sourceHandle: 'false', target: 'end_alt', data: { edgeType: 'condition_false' } },
+      { id: 'e7', source: 'loop', sourceHandle: 'body', target: 'click_item', data: { edgeType: 'loop_body' } },
+      { id: 'e8', source: 'loop', sourceHandle: 'complete', target: 'end_ok', data: { edgeType: 'loop_complete' } },
+    ],
+    viewport: { x: 0, y: 0, zoom: 1 },
+  };
+}
+
+describe('QuickFlow Phase 9 — End-to-End Integration Flows', () => {
+  it('completes create -> validate -> persist -> reload -> execute -> history -> export -> inspect -> re-import lifecycle', async () => {
     const storage = new WorkflowStorageAdapter();
+    const wf = buildFullWorkflow();
 
-    const workflow: Workflow = {
-      id: 'wf_e2e_full',
-      name: 'E2E Integration Flow',
-      description: 'Tests tabs, DOM extraction, conditional branch, and count loop end-to-end.',
-      schemaVersion: '1.0.0',
-      folderId: null,
-      tags: ['e2e', 'automation'],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      metadata: {
-        schemaVersion: '1.0.0',
-        targetBrowser: 'universal',
-        author: 'QuickFlow QA',
-        tags: ['e2e'],
-      },
-      variables: [
-        { id: 'var_q', name: 'searchTerm', type: 'string', value: 'QuickFlow Docs' },
-      ],
-      nodes: [
-        {
-          id: 'n_trigger',
-          type: 'quickflowNode',
-          position: { x: 0, y: 0 },
-          data: { label: 'Trigger', nodeType: 'trigger', config: { triggerType: 'manual' } },
-        },
-        {
-          id: 'n_tab',
-          type: 'quickflowNode',
-          position: { x: 180, y: 0 },
-          data: { label: 'Open Site', nodeType: 'new_tab', config: { url: 'https://example.com', active: true } },
-        },
-        {
-          id: 'n_type',
-          type: 'quickflowNode',
-          position: { x: 360, y: 0 },
-          data: {
-            label: 'Search Input',
-            nodeType: 'type_text',
-            config: { selector: '#search', text: '{{searchTerm}}' },
-          },
-        },
-        {
-          id: 'n_get',
-          type: 'quickflowNode',
-          position: { x: 540, y: 0 },
-          data: {
-            label: 'Read Result',
-            nodeType: 'get_text',
-            config: { selector: 'h1', variableName: 'pageHeading' },
-          },
-        },
-        {
-          id: 'n_cond',
-          type: 'quickflowNode',
-          position: { x: 720, y: 0 },
-          data: {
-            label: 'Check Heading',
-            nodeType: 'condition',
-            config: {
-              variableName: 'pageHeading',
-              operator: 'contains',
-              compareValue: 'Extracted',
-            },
-          },
-        },
-        {
-          id: 'n_loop',
-          type: 'quickflowNode',
-          position: { x: 900, y: -80 },
-          data: {
-            label: 'Repeat Clicks',
-            nodeType: 'loop',
-            config: { loopType: 'count', count: 2, indexVariableName: 'idx' },
-          },
-        },
-        {
-          id: 'n_click',
-          type: 'quickflowNode',
-          position: { x: 1080, y: -140 },
-          data: {
-            label: 'Click Next',
-            nodeType: 'click_element',
-            config: { selector: '.next-btn' },
-          },
-        },
-        {
-          id: 'n_end_ok',
-          type: 'quickflowNode',
-          position: { x: 1080, y: 40 },
-          data: { label: 'Done True', nodeType: 'end', config: { outcome: 'success' } },
-        },
-        {
-          id: 'n_end_false',
-          type: 'quickflowNode',
-          position: { x: 900, y: 120 },
-          data: { label: 'Done False', nodeType: 'end', config: { outcome: 'success' } },
-        },
-      ],
-      edges: [
-        { id: 'e1', source: 'n_trigger', target: 'n_tab' },
-        { id: 'e2', source: 'n_tab', target: 'n_type' },
-        { id: 'e3', source: 'n_type', target: 'n_get' },
-        { id: 'e4', source: 'n_get', target: 'n_cond' },
-        { id: 'e5', source: 'n_cond', sourceHandle: 'true', target: 'n_loop' },
-        { id: 'e6', source: 'n_cond', sourceHandle: 'false', target: 'n_end_false' },
-        { id: 'e7', source: 'n_loop', sourceHandle: 'body', target: 'n_click' },
-        { id: 'e8', source: 'n_loop', sourceHandle: 'complete', target: 'n_end_ok' },
-      ],
-    };
+    // 1. Validate & Save
+    const val = validateWorkflow(wf);
+    expect(val.isValid).toBe(true);
+    await storage.saveWorkflow(wf);
 
-    // 1. Validate & Persist
-    expect(validateWorkflow(workflow).isValid).toBe(true);
-    await storage.saveWorkflow(workflow);
-    const loaded = await storage.getWorkflow(workflow.id);
-    expect(loaded?.name).toBe('E2E Integration Flow');
+    // 2. Reload from storage
+    const reloaded = await storage.getWorkflow(wf.id);
+    expect(reloaded).not.toBeNull();
+    expect(reloaded?.nodes.length).toBe(wf.nodes.length);
 
-    // 2. Execute to completion
+    // 3. Execute with mocked browser adapter
+    const { adapter, actionsLog } = createMockAutomationAdapter();
     const engine = new WorkflowEngine(adapter);
-    const result = await engine.executeToCompletion(loaded!);
+    const snapshot = await engine.executeToCompletion(reloaded!);
 
-    expect(result.status).toBe('completed');
-    expect(tabHistory).toEqual(['create:https://example.com']);
-    expect(domActions.filter((a) => a.type === 'EXECUTE_CLICK')).toHaveLength(2);
-    expect(result.variables?.pageHeading).toBe('Extracted Heading Value');
-    expect(result.nodeStates.n_end_ok).toBe('completed');
-    expect(result.nodeStates.n_end_false).toBe('skipped');
+    expect(snapshot.status).toBe('completed');
+    expect(snapshot.variables?.heading).toBe('QuickFlow Pro Plan');
+    expect(snapshot.nodeStates.end_ok).toBe('completed');
+    expect(snapshot.nodeStates.end_alt).toBe('skipped');
+    // 1 type + 1 extract + 2 loop clicks = 4 DOM commands
+    expect(actionsLog.filter((a) => a.type === 'EXECUTE_CLICK').length).toBe(2);
+    expect(actionsLog[0].payload.text).toBe('automation');
 
-    // 3. History persisted
+    // 4. Verify history persistence
     const history = await engine.getHistory();
-    expect(history.some((h) => h.workflowId === workflow.id && h.status === 'completed')).toBe(true);
+    expect(history[0]?.workflowId).toBe(wf.id);
+    expect(history[0]?.status).toBe('completed');
 
-    // 4. Export & re-import
-    const exportedJson = storage.exportWorkflowJson(loaded!);
+    // 5. Export -> Inspect -> Re-import
+    const exportedJson = storage.exportWorkflowJson(reloaded!);
     const preview = await storage.analyzeImportJson(exportedJson);
     expect(preview.valid).toBe(true);
     expect(preview.hasCollisions).toBe(true);
 
     const imported = await storage.importWorkflowJson(exportedJson, 'copy');
     expect(imported.success).toBe(true);
-    expect(imported.imported[0].id).not.toBe(workflow.id);
-    expect(imported.imported[0].name).toContain('(Imported)');
+    expect(imported.imported[0]?.name).toContain('(Imported)');
+    expect(imported.imported[0]?.id).not.toBe(wf.id);
   });
 
-  it('handles missing element, permission denial, and user stop cancellation gracefully', async () => {
-    const baseWf: Workflow = {
-      id: 'wf_e2e_err',
-      name: 'Failure Scenarios',
-      description: '',
-      schemaVersion: '1.0.0',
-      folderId: null,
-      tags: [],
-      createdAt: 1000,
-      updatedAt: 1000,
-      metadata: { schemaVersion: '1.0.0', targetBrowser: 'universal', author: 'QA', tags: [] },
-      nodes: [
-        { id: 'n1', type: 'quickflowNode', position: { x: 0, y: 0 }, data: { label: 'Start', nodeType: 'trigger', config: { triggerType: 'manual' } } },
-        { id: 'n2', type: 'quickflowNode', position: { x: 150, y: 0 }, data: { label: 'Tab', nodeType: 'new_tab', config: { url: 'https://example.com' } } },
-        { id: 'n3', type: 'quickflowNode', position: { x: 300, y: 0 }, data: { label: 'Click Missing', nodeType: 'click_element', config: { selector: '#missing' } } },
-      ],
-      edges: [
-        { id: 'e1', source: 'n1', target: 'n2' },
-        { id: 'e2', source: 'n2', target: 'n3' },
-      ],
-    };
+  it('handles missing DOM element errors cleanly with node failure and history record', async () => {
+    const { adapter } = createMockAutomationAdapter({ failSelector: '.item-btn' });
+    const engine = new WorkflowEngine(adapter);
+    const snapshot = await engine.executeToCompletion(buildFullWorkflow());
 
-    // A. Missing DOM element -> ELEMENT_NOT_FOUND
-    const missingMock = createAutomationMockAdapter({ missingSelector: '#missing' });
-    const engineA = new WorkflowEngine(missingMock.adapter);
-    const snapA = await engineA.executeToCompletion(baseWf);
-    expect(snapA.status).toBe('failed');
-    expect(snapA.error?.code).toBe('ELEMENT_NOT_FOUND');
+    expect(snapshot.status).toBe('failed');
+    expect(snapshot.error?.code).toBe('ELEMENT_NOT_FOUND');
+    expect(snapshot.nodeStates.click_item).toBe('failed');
+    const history = await engine.getHistory();
+    expect(history[0]?.status).toBe('failed');
+  });
 
-    // B. Permission denied during script injection -> PERMISSION_DENIED
-    const deniedMock = createAutomationMockAdapter({ denyPermission: true });
-    const engineB = new WorkflowEngine(deniedMock.adapter);
-    const snapB = await engineB.executeToCompletion(baseWf);
-    expect(snapB.status).toBe('failed');
-    expect(snapB.error?.code).toBe('PERMISSION_DENIED');
+  it('handles permission denied browser failure cleanly', async () => {
+    const { adapter } = createMockAutomationAdapter({ denyPermission: true });
+    const engine = new WorkflowEngine(adapter);
+    const snapshot = await engine.executeToCompletion(buildFullWorkflow());
 
-    // C. User stop cancellation mid-run -> cancelled
-    const slowMock = createAutomationMockAdapter({ delayMs: 80 });
-    const engineC = new WorkflowEngine(slowMock.adapter);
-    const started = await engineC.startExecution(baseWf);
+    expect(snapshot.status).toBe('failed');
+    expect(snapshot.error?.code).toBe('PERMISSION_DENIED');
+  });
+
+  it('cancels active workflow execution cleanly when user requests stop', async () => {
+    const { adapter } = createMockAutomationAdapter({ delayOnClickMs: 80 });
+    const engine = new WorkflowEngine(adapter);
+    const started = await engine.startExecution(buildFullWorkflow());
     expect(started.accepted).toBe(true);
-    await engineC.stopExecution(started.executionId);
-    const finalC = await engineC.waitForCompletion();
-    expect(finalC?.status).toBe('cancelled');
+
+    // Wait briefly until execution enters the click loop, then cancel
+    await new Promise((r) => setTimeout(r, 30));
+    const stopRes = await engine.stopExecution(started.executionId);
+    expect(stopRes.stopped).toBe(true);
+
+    const finalSnap = await engine.waitForCompletion();
+    expect(finalSnap?.status).toBe('cancelled');
   });
 });

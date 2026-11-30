@@ -121,7 +121,7 @@ export function inspectImportJson(
   existingWorkflows: Workflow[],
   migrateFn: (raw: any) => Workflow
 ): ImportPreviewResult {
-  if (!jsonString || !jsonString.trim()) {
+  if (!jsonString) {
     return {
       valid: false,
       format: 'invalid',
@@ -144,6 +144,19 @@ export function inspectImportJson(
       hasCollisions: false,
       folderCount: 0,
       errors: [`Import file exceeds maximum allowed size (${Math.round(MAX_IMPORT_JSON_BYTES / (1024 * 1024))} MB).`],
+    };
+  }
+
+  if (!jsonString.trim()) {
+    return {
+      valid: false,
+      format: 'invalid',
+      schemaVersion: '',
+      compatible: false,
+      items: [],
+      hasCollisions: false,
+      folderCount: 0,
+      errors: ['Input JSON is empty.'],
     };
   }
 
