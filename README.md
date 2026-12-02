@@ -1,62 +1,480 @@
-# QuickFlow — Visual Browser Workflow Automation (`v1.0.0`)
+<div align="center">
 
-QuickFlow is a local-first, cross-browser visual workflow automation extension for **Google Chrome (Manifest V3)** and **Mozilla Firefox (WebExtensions MV3)**. Design multi-step browser automations using connected visual blocks instead of writing scripts.
+<img src="./docs/quickflow-sticker.svg" alt="QuickFlow — Cross-Browser Visual Workflow Automation Sticker" width="640" />
 
-## Key Capabilities
+<br />
 
-- **Visual Node-Based Editor (`@xyflow/react`)**: Drag-and-drop canvas, mini-map, snap-to-grid, live validation, undo/redo, keyboard shortcuts, and full/compact node view modes.
-- **Browser Automation Engine**: Create/manage tabs, navigate URLs, wait for delays or DOM visibility, click elements, type text, and extract page text, attributes, input values, and element counts.
-- **Variables, Conditions & Loops**: Workflow and dynamic `{{variable}}` interpolation, nested AND/OR condition groups, safe expression evaluation (without `eval` or `new Function`), count/for-each/while/elements loops, and `break`/`continue` control.
-- **Debugging, Execution Logs & Safe Recovery**: Breakpoints, Pause/Resume/Step Over/Step Into/Step Out, variable live editing, run history, execution snapshots, and MV3 service-worker restart recovery that never replays ambiguous side effects.
-- **Templates, Folders, Tags & Transfer**: Built-in workflow templates, folder/tag organization, favorites, search, sanitized JSON export, and pre-import safety inspection.
-- **Cross-Browser Architecture**: Normalized compatibility layer separating shared React/engine code from Chrome (`chrome.*`) and Firefox (`browser.*`) extension APIs.
+# QuickFlow — Cross-Browser Visual Workflow Automation
 
-## Tech Stack
+**Build, debug, and run visual browser automation workflows natively in Google Chrome and Mozilla Firefox — local-first, privacy-respecting, and zero telemetry.**
 
-- React 19, TypeScript, Vite 8, Tailwind CSS v4
-- `@xyflow/react`, Zustand 5, Lucide Icons
-- Vitest 5, esbuild (extension background & content script bundling)
-- WebExtensions Manifest V3 (Chrome Service Worker + Firefox Background Scripts)
+<p>
+  <img src="https://img.shields.io/badge/Version-1.0.0-4F46E5?style=for-the-badge" alt="Version 1.0.0" />
+  <img src="https://img.shields.io/badge/Chrome-MV3%20(116%2B)-0EA5E9?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
+  <img src="https://img.shields.io/badge/Firefox-MV3%20%2B%20.xpi%20(128%2B)-EA580C?style=for-the-badge&logo=firefox&logoColor=white" alt="Firefox MV3" />
+  <img src="https://img.shields.io/badge/Tests-111%20Passing-10B981?style=for-the-badge" alt="111 Vitest Tests Passing" />
+</p>
+<p>
+  <img src="https://img.shields.io/badge/React-19-06B6D4?style=flat-square&logo=react&logoColor=white" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-v4-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/React_Flow-XYFlow%2012-EC4899?style=flat-square" alt="React Flow" />
+  <img src="https://img.shields.io/badge/Privacy-100%25%20Local--First-16A34A?style=flat-square" alt="100% Local-First" />
+  <img src="https://img.shields.io/badge/Security-No%20eval()%20%7C%20Zero%20Telemetry-0F172A?style=flat-square" alt="Zero Telemetry" />
+</p>
 
-## Development & Build Scripts
+</div>
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Core Capabilities](#core-capabilities)
+- [Supported Automation Nodes (16 Blocks)](#supported-automation-nodes-16-blocks)
+- [Prerequisites](#prerequisites)
+- [Local Development Setup](#local-development-setup)
+- [Build Commands & Artifacts](#build-commands--artifacts)
+- [Building & Creating Firefox `.xpi` Packages](#building--creating-firefox-xpi-packages)
+  - [1. Automated `.xpi` Build (Recommended)](#1-automated-xpi-build-recommended)
+  - [2. Manual `.xpi` Packaging (`zip` / `web-ext`)](#2-manual-xpi-packaging-zip--web-ext)
+  - [3. Signed vs. Unsigned `.xpi` in Firefox](#3-signed-vs-unsigned-xpi-in-firefox)
+- [Testing in Google Chrome](#testing-in-google-chrome)
+  - [1. Build & Load Unpacked](#1-build--load-unpacked)
+  - [2. Chrome Verification Checklist](#2-chrome-verification-checklist)
+  - [3. Inspecting Chrome Service Worker & Logs](#3-inspecting-chrome-service-worker--logs)
+- [Testing in Mozilla Firefox](#testing-in-mozilla-firefox)
+  - [1. Option A — Load Temporary Add-on (Fastest for Dev & Release Firefox)](#1-option-a--load-temporary-add-on-fastest-for-dev--release-firefox)
+  - [2. Option B — Install the `.xpi` Package via `about:addons`](#2-option-b--install-the-xpi-package-via-aboutaddons)
+  - [3. Firefox Verification Checklist](#3-firefox-verification-checklist)
+  - [4. Inspecting Firefox Background Script & Console](#4-inspecting-firefox-background-script--console)
+- [Automated Test Suite & Code Quality](#automated-test-suite--code-quality)
+- [Keyboard Shortcuts](#keyboard-shortcuts)
+- [Security & Privacy Model](#security--privacy-model)
+- [Project Layout](#project-layout)
+- [Further Documentation](#further-documentation)
+
+---
+
+## Overview
+
+**QuickFlow** is a cross-browser WebExtensions MV3 automation studio inspired by visual node-graph tools. Instead of writing brittle automation scripts from scratch, users compose reusable browser workflows out of typed action, data, and control-flow blocks on an interactive React Flow canvas and run them directly against real browser tabs and DOM elements.
+
+A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker ESM) and Firefox (`browser.*` MV3 background scripts) platform differences so the editor, interpreter, variable resolver, debugger, templates, and storage engine share **one identical codebase**.
+
+---
+
+## Core Capabilities
+
+- **Visual Node-Graph Editor**: Drag-and-drop block palette, multi-handle branching edges (`True`/`False`, `Body`/`Exit`), snap-to-grid canvas, minimap, undo/redo history, real-time structural validation, and accessible keyboard controls.
+- **Real Browser Automation Engine**: Executes workflows inside live tabs and content scripts — opening tabs, navigating URLs, clicking elements (CSS/XPath), typing text, waiting for timers or DOM visibility, and extracting text, attributes, input values, and element counts.
+- **Dynamic Variables & Control Flow**: Typed workflow variables, `{{variable}}` template interpolation across URLs/selectors/text, expression & multi-rule `AND`/`OR` conditions, `count` / `while` / `for_each` / `elements` loops, plus `Break Loop` and `Continue Loop` signals.
+- **Step-by-Step Debugger & Recovery**: Breakpoints on individual nodes, step-over execution, pause/resume/stop controls, single-node testing, live variable & node I/O inspection, execution history timeline, and checkpoint snapshot recovery if a Service Worker restarts mid-run.
+- **Templates, Productivity & Organization**: Pre-built reusable template library with category filtering & search, folders/tags/favorites, workflow duplication, versioned schema JSON import/export with integrity checks, and configurable user settings.
+- **Cross-Browser Extension Infrastructure**: Separate Chrome MV3 (`dist/chrome/`) and Firefox MV3 (`dist/firefox/`) manifests, optional permission prompts (`tabs`, `scripting`, `alarms`, `notifications`, hosts), popup launcher, context menus, and global browser shortcuts.
+
+---
+
+## Supported Automation Nodes (16 Blocks)
+
+| Category | Node Type | Key | Summary |
+| :--- | :--- | :--- | :--- |
+| **Flow** | **Trigger** | `trigger` | Starts a workflow manually, on page load (`urlMatchPattern`), via keyboard shortcut, or on an interval timer. |
+| **Flow** | **Wait / Delay** | `wait` | Pauses execution for a fixed duration (`ms`/`s` with optional jitter) or until a CSS/XPath element becomes visible. |
+| **Flow** | **End** | `end` | Marks workflow completion status, logs a completion message, and optionally closes the active tab. |
+| **Browser** | **New Tab** | `new_tab` | Opens a new tab at a target URL in foreground or background mode. |
+| **Browser** | **Navigate to URL** | `navigate` | Navigates the current or target tab to a static or `{{var}}`-interpolated URL with load-wait timeout. |
+| **Browser** | **Click Element** | `click_element` | Waits for and performs a mouse click on an HTML element matched via CSS selector or XPath. |
+| **Browser** | **Type Text** | `type_text` | Focuses an input/textarea/contenteditable field, optionally clears it, and types static or dynamic text. |
+| **Data** | **Set Variable** | `set_variable` | Creates or updates typed variables (`string`, `number`, `boolean`, `array`, `json`) with optional masking (`sensitive`). |
+| **Data** | **Get Text** | `get_text` | Extracts `innerText` or text attributes from a matching DOM node into a workflow variable. |
+| **Data** | **Get Attribute** | `get_attribute` | Reads any HTML attribute (`href`, `src`, `data-*`, `alt`, etc.) into a workflow variable. |
+| **Data** | **Get Input Value** | `get_input_value` | Reads the current `.value` or checkbox/radio state from form inputs, selects, or textareas. |
+| **Data** | **Get Element Count** | `get_element_count` | Counts DOM nodes matching a CSS/XPath selector and saves the numeric count to a variable. |
+| **Logic** | **Condition** | `condition` | Branches execution into `True` or `False` handles using single rules, `AND`/`OR` rule groups, or safe expressions. |
+| **Logic** | **Loop** | `loop` | Iterates `Body` -> `Exit` across fixed `count`, `while` rules, `for_each` arrays, or live DOM element collections. |
+| **Logic** | **Break Loop** | `break` | Immediately exits the nearest enclosing `Loop` block and continues from its `Exit` handle. |
+| **Logic** | **Continue Loop** | `continue` | Skips the remainder of the current loop iteration and advances to the next iteration. |
+
+---
+
+## Prerequisites
+
+| Requirement | Recommended Version | Notes |
+| :--- | :--- | :--- |
+| **Node.js** | `>= 20.x` (tested on `v22.x`) | Powers Vite, esbuild, Vitest, and the zero-dependency `.zip`/`.xpi` packager. |
+| **npm** | `>= 10.x` | Installed alongside Node.js. |
+| **Google Chrome** | `>= 116` | Required by `minimum_chrome_version` in `extension/chrome/manifest.json`. |
+| **Mozilla Firefox** | `>= 128.0` | Required by `browser_specific_settings.gecko.strict_min_version` in `extension/firefox/manifest.json`. |
+| **Firefox Dev / Nightly** *(optional)* | Latest | Only required if permanently installing an **unsigned** `.xpi` via `about:config`. |
+
+---
+
+## Local Development Setup
+
+Clone or enter the workspace and install dependencies:
 
 ```bash
-# Install dependencies
 npm install
-
-# Run local web preview (http://localhost:3000)
-npm run dev
-
-# Type-check & lint
-npm run typecheck
-npm run lint
-
-# Run automated Vitest test suite
-npm test
-
-# Build web preview + Chrome extension + Firefox extension
-npm run build:all
-
-# Build & package release ZIP archives in dist/
-npm run package:all
 ```
 
-Release archives are generated at:
-- `dist/quickflow-chrome-v1.0.0.zip`
-- `dist/quickflow-firefox-v1.0.0.zip`
+Run the interactive UI dev server (editor, dashboard, templates, simulator/debug views) on port `3000`:
 
-## Loading Unpacked Extensions for Testing
+```bash
+npm run dev
+```
 
-- **Google Chrome**: Build with `npm run build:chrome`, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select `dist/chrome/`.
-- **Mozilla Firefox**: Build with `npm run build:firefox`, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on...**, and select `dist/firefox/manifest.json`.
+Open `http://localhost:3000` in your browser. Note that live multi-tab WebExtensions API calls (`chrome.tabs`, `chrome.scripting`, `chrome.alarms`) operate in real extension builds loaded into Chrome or Firefox, while web preview mode uses the safe local fallback adapter.
 
-See [TESTING_GUIDE.md](./TESTING_GUIDE.md) for full real-browser verification and store submission checklists.
+---
 
-## Documentation
+## Build Commands & Artifacts
 
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — Cross-browser architecture, state stores, and execution engine internals
-- [USER_GUIDE.md](./USER_GUIDE.md) — Visual editor, nodes, variables, debugging, templates, and shortcuts
-- [TESTING_GUIDE.md](./TESTING_GUIDE.md) — Manual browser verification, MV3 lifecycle tests, and store release checklists
-- [SECURITY.md](./SECURITY.md) — Local-first privacy guarantees, expression safety, permission model, and import hardening
-- [CONTRIBUTING.md](./CONTRIBUTING.md) — Project conventions, testing requirements, and build checks
-- [CHANGELOG.md](./CHANGELOG.md) — Release history through `v1.0.0`
+All build and packaging scripts live in `scripts/build-extension.mjs` and `scripts/package-extension.mjs`:
+
+| Command | Action | Output Path |
+| :--- | :--- | :--- |
+| `npm run build` | Builds the standalone web app bundle via Vite | `dist/` |
+| `npm run build:chrome` | Builds the Chrome MV3 extension (Vite UI + ESM Service Worker + IIFE content script + manifest + icons) | `dist/chrome/` |
+| `npm run build:firefox` | Builds the Firefox MV3 extension (Vite UI + IIFE background script + IIFE content script + Gecko manifest + icons) | `dist/firefox/` |
+| `npm run build:all` | Runs `build`, `build:chrome`, and `build:firefox` | `dist/`, `dist/chrome/`, `dist/firefox/` |
+| `npm run package:chrome` | Builds `dist/chrome/`, validates contents, and creates the Chrome archive | `dist/quickflow-chrome-v1.0.0.zip` |
+| `npm run package:firefox` | Builds `dist/firefox/`, validates contents, and creates both Firefox `.zip` and `.xpi` | `dist/quickflow-firefox-v1.0.0.zip` & `dist/quickflow-firefox-v1.0.0.xpi` |
+| `npm run package:xpi` | Alias for `package:firefox` focused on generating the `.xpi` package | `dist/quickflow-firefox-v1.0.0.xpi` |
+| `npm run package:all` | Builds and packages Chrome `.zip`, Firefox `.zip`, and Firefox `.xpi` | `dist/quickflow-*.{zip,xpi}` |
+| `npm run typecheck` / `npm run lint` | Runs strict TypeScript typechecking (`tsc --noEmit`) | Console output |
+| `npm test` | Runs the complete Vitest suite (`vitest run`) | Console output |
+| `npm run clean` | Removes generated `dist/` and `server.js` artifacts | — |
+
+### Extension Build Output Layout
+
+After running `npm run package:all`:
+
+```text
+dist/
+├── chrome/
+│   ├── manifest.json            # Chrome MV3 manifest (service_worker + type: module)
+│   ├── index.html               # Full editor, dashboard, templates, settings
+│   ├── popup/index.html         # Toolbar popup entry point
+│   ├── assets/                  # Bundled CSS & React chunks (no sourcemaps)
+│   ├── background/background.js # Bundled ESM Service Worker
+│   ├── content/content.js       # Self-contained IIFE content script
+│   └── icons/                   # icon-16.png, icon-48.png, icon-128.png
+├── firefox/
+│   ├── manifest.json            # Firefox MV3 manifest (gecko id + background.scripts)
+│   ├── index.html
+│   ├── popup/index.html
+│   ├── assets/
+│   ├── background/background.js # Self-contained IIFE background script
+│   ├── content/content.js       # Self-contained IIFE content script
+│   └── icons/
+├── quickflow-chrome-v1.0.0.zip
+├── quickflow-firefox-v1.0.0.zip
+└── quickflow-firefox-v1.0.0.xpi   # Firefox installable archive (manifest.json at root)
+```
+
+---
+
+## Building & Creating Firefox `.xpi` Packages
+
+A Firefox `.xpi` file is a standard PKZIP archive where `manifest.json` sits directly at the **root** of the archive (never nested inside a parent directory such as `firefox/manifest.json`).
+
+### 1. Automated `.xpi` Build (Recommended)
+
+Run the built-in Node packager — it works cross-platform (Linux, macOS, Windows) without requiring an external `zip` binary:
+
+```bash
+npm run package:xpi
+```
+
+What `npm run package:xpi` automatically executes:
+
+1. Cleans `dist/firefox/` and rebuilds the Vite UI, Firefox IIFE background script (`target: firefox128`), and IIFE content script with production defines and **zero sourcemaps**.
+2. Copies `extension/firefox/manifest.json` (`quickflow@automation.dev`, `strict_min_version: 128.0`) and `extension/icons/*.png`.
+3. Validates that `manifest_version === 3`, `manifest.version === package.json` (`1.0.0`), and **no** `.map`, `.ts`, `.tsx`, `.test.`, `.spec.`, or `node_modules/` files are present.
+4. Packages the files with CRC32 + deflate compression into:
+   - `dist/quickflow-firefox-v1.0.0.zip`
+   - `dist/quickflow-firefox-v1.0.0.xpi`
+
+Verify archive integrity and confirm `manifest.json` is at the archive root:
+
+```bash
+unzip -t dist/quickflow-firefox-v1.0.0.xpi
+unzip -l dist/quickflow-firefox-v1.0.0.xpi | head -n 20
+```
+
+---
+
+### 2. Manual `.xpi` Packaging (`zip` / `web-ext`)
+
+If you prefer creating or inspecting the `.xpi` using standard CLI tools after `npm run build:firefox`:
+
+#### Using `zip`
+
+Always `cd` **inside** `dist/firefox` so `manifest.json` is at the top level of the archive:
+
+```bash
+npm run build:firefox
+cd dist/firefox
+zip -r -FS ../quickflow-firefox-manual.xpi .
+cd ../..
+```
+
+#### Using Mozilla `web-ext`
+
+`web-ext` validates Firefox manifest structure automatically and builds a clean `.zip`/`.xpi`:
+
+```bash
+npm run build:firefox
+npx web-ext lint --source-dir dist/firefox
+npx web-ext build --source-dir dist/firefox --artifacts-dir dist --overwrite-dest
+```
+
+*(Note: `web-ext build` creates `dist/quickflow-*.zip`, which can be copied to `.xpi` or replaced directly by `npm run package:xpi`.)*
+
+---
+
+### 3. Signed vs. Unsigned `.xpi` in Firefox
+
+Mozilla enforces cryptographic add-on signatures differently depending on the Firefox channel:
+
+| Firefox Edition | Unsigned `.xpi` via `about:addons` | Temporary Load via `about:debugging` | Signed `.xpi` via AMO |
+| :--- | :--- | :--- | :--- |
+| **Firefox Release** (Standard) | Blocked by Mozilla policy | Allowed (persists until browser restart) | Permanent install allowed |
+| **Firefox Developer Edition / Nightly / ESR** | Allowed if `xpinstall.signatures.required` = `false` in `about:config` | Allowed | Permanent install allowed |
+
+#### Signing an `.xpi` via Mozilla Add-ons (AMO) for Distribution
+
+To produce a signed `.xpi` that installs permanently in **standard Firefox Release** (either self-distributed/unlisted or listed on AMO):
+
+1. Generate API credentials (`JWT issuer` and `JWT secret`) at [Mozilla Add-ons Developer Hub](https://addons.mozilla.org/developers/addon/api/key/).
+2. Run `web-ext sign` against the built extension:
+
+```bash
+npm run build:firefox
+export WEB_EXT_API_KEY="your-amo-jwt-issuer"
+export WEB_EXT_API_SECRET="your-amo-jwt-secret"
+
+npx web-ext sign \
+  --source-dir dist/firefox \
+  --artifacts-dir dist/signed \
+  --channel unlisted
+```
+
+The signed `.xpi` will be downloaded into `dist/signed/`.
+
+---
+
+## Testing in Google Chrome
+
+### 1. Build & Load Unpacked
+
+1. Build the Chrome MV3 bundle:
+   ```bash
+   npm run build:chrome
+   ```
+   *(Or run `npm run package:chrome` if you also want `dist/quickflow-chrome-v1.0.0.zip` for Chrome Web Store upload.)*
+2. Open Google Chrome and navigate to:
+   ```text
+   chrome://extensions
+   ```
+3. Toggle **Developer mode** **ON** (top-right corner).
+4. Click **Load unpacked** and select the **`dist/chrome`** folder inside your project directory (not the project root and not `dist/`).
+5. Confirm **QuickFlow — Visual Workflow Automation (`1.0.0`)** appears cleanly with **0 errors** in the extension card.
+6. *(Recommended)* Pin the QuickFlow puzzle-piece icon to your toolbar for quick popup access.
+
+### 2. Chrome Verification Checklist
+
+Walk through these end-to-end checks after loading `dist/chrome`:
+
+1. **Popup & Launchers**:
+   - Click the toolbar icon (or press `Ctrl+Shift+Q` / `Cmd+Shift+Q`) to open `popup/index.html`.
+   - Test **Open Full Editor** (`Alt+Shift+Q`) and **Workflow Dashboard** (`Alt+Shift+W`), verifying both open in dedicated tabs (`index.html`).
+2. **Context Menu**:
+   - Right-click any standard `https://` webpage and confirm **QuickFlow** context menu entries appear and launch the editor/workflow cleanly.
+3. **Optional Permissions Grant Flow**:
+   - Open QuickFlow **Settings** (`index.html?view=settings`).
+   - Grant optional permissions (`tabs`, `scripting`, `alarms`, `notifications`, and host access `https://*/*`) and confirm Chrome's native permission dialog approves and persists the state.
+4. **Live Workflow Execution**:
+   - Open the **Templates** library or build a workflow: `Trigger -> New Tab (https://example.com) -> Wait (500ms) -> Get Text (h1 -> $heading) -> Condition ($heading exists) -> End`.
+   - Click **Run** and verify the tab opens, DOM text is extracted into `$heading`, variables update, and **Execution History** logs each step with duration and snapshots.
+5. **Debugger & Breakpoints**:
+   - Toggle a breakpoint on a node, run in **Step / Debug** mode, inspect variables mid-run, **Step Over**, and **Resume** to completion.
+6. **Service Worker Restart Recovery**:
+   - Start a longer workflow (e.g. with a `5s` Wait node), open `chrome://extensions` -> click **service worker** -> terminate/restart it, and verify QuickFlow safely detects/recovers interrupted run snapshots without corrupting stored workflows.
+7. **Import / Export & Autosave**:
+   - Export a workflow JSON, reload the extension tab, and re-import it; verify nodes, edges, variables, and folder/tag metadata round-trip intact.
+
+### 3. Inspecting Chrome Service Worker & Logs
+
+- On `chrome://extensions`, click **Inspect views: service worker** on the QuickFlow card to view background execution logs and storage events.
+- Right-click inside the QuickFlow popup and click **Inspect** to debug popup UI and runtime messaging.
+- After code changes, rebuild (`npm run build:chrome`) and click the **Reload (↻)** button on the QuickFlow card in `chrome://extensions`.
+
+---
+
+## Testing in Mozilla Firefox
+
+### 1. Option A — Load Temporary Add-on (Fastest for Dev & Release Firefox)
+
+Works on **all** Firefox editions (including standard Firefox Release) without signing:
+
+1. Build the Firefox bundle (or `.xpi`):
+   ```bash
+   npm run package:xpi
+   ```
+2. Open Mozilla Firefox and navigate to:
+   ```text
+   about:debugging#/runtime/this-firefox
+   ```
+3. Click **Load Temporary Add-on...**
+4. Select either:
+   - `dist/firefox/manifest.json` *(for unpacked iterative testing)*, **or**
+   - `dist/quickflow-firefox-v1.0.0.xpi` *(to test the packaged `.xpi` directly)*.
+5. Confirm **QuickFlow — Visual Workflow Automation** loads under **Temporary Extensions** with ID `quickflow@automation.dev`.
+
+> **Note:** Temporary add-ons are automatically removed when Firefox restarts. Click **Reload** in `about:debugging` after rebuilding `dist/firefox/`.
+
+---
+
+### 2. Option B — Install the `.xpi` Package via `about:addons`
+
+To test permanent `.xpi` installation:
+
+- **With an unsigned `dist/quickflow-firefox-v1.0.0.xpi` (Firefox Developer Edition, Nightly, or ESR only):**
+  1. Navigate to `about:config`, accept the caution prompt, search for:
+     ```text
+     xpinstall.signatures.required
+     ```
+     and toggle it to **`false`**.
+  2. Navigate to `about:addons` -> **Extensions**.
+  3. Click the **gear icon (⚙)** -> **Install Add-on From File...**.
+  4. Choose `dist/quickflow-firefox-v1.0.0.xpi` and click **Add** when prompted.
+- **With an AMO-signed `.xpi` (`dist/signed/*.xpi`):**
+  1. Works directly on **standard Firefox Release** without changing `about:config`.
+  2. Open `about:addons` -> **gear icon (⚙)** -> **Install Add-on From File...** and select the signed `.xpi`.
+
+---
+
+### 3. Firefox Verification Checklist
+
+1. **Extension Toolbar & Popup**: Click the QuickFlow icon (open the Extensions puzzle icon if hidden and choose **Pin to Toolbar**), verify popup renders cleanly, and verify keyboard shortcuts (`Ctrl+Shift+Q` / `Alt+Shift+Q` / `Alt+Shift+W`).
+2. **Optional Host & API Permissions**: In Firefox MV3, grant optional `tabs`, `scripting`, `alarms`, `notifications`, and `https://*/*` permissions from QuickFlow Settings and accept Firefox's permission doorhanger. Also verify Firefox's **Permissions** tab in `about:addons` -> QuickFlow allows toggling host access.
+3. **Cross-Tab Automation & Content Script**: Run a workflow that opens a tab, clicks an element, types text, extracts values (`Get Text`, `Get Attribute`, `Get Element Count`), evaluates a `Loop` + `Condition`, and finishes at `End`.
+4. **Local-First Persistence**: Close and reopen the QuickFlow dashboard tab (`index.html`), confirming workflows, folders, execution logs, and settings persist via `browser.storage.local`.
+5. **Popup & Dashboard Responsiveness**: Verify there are no CSP violations, unhandled promise rejections, or console errors in Firefox's Add-on Debugger.
+
+### 4. Inspecting Firefox Background Script & Console
+
+- In `about:debugging#/runtime/this-firefox`, click **Inspect** next to **QuickFlow** to attach Firefox's DevTools directly to `background/background.js` and view all logs, network checks (there should be zero outbound telemetry), and `storage.local` state.
+- Use `Ctrl+Shift+J` (`Cmd+Shift+J` on macOS) to open the **Browser Console** for extension-level warnings or manifest diagnostics.
+
+---
+
+## Automated Test Suite & Code Quality
+
+QuickFlow ships with **20 Vitest test suites (111 tests)** covering the workflow engine, variable resolver, expression/condition evaluator, loops (`count`/`while`/`for_each`/`elements`/`break`/`continue`), debugger breakpoints & snapshots, template cloning, storage persistence, browser adapters, manifest invariants, import security limits, and error recovery:
+
+```bash
+# Run TypeScript strict typecheck
+npm run typecheck
+
+# Run all 20 Vitest suites (111 tests)
+npm test
+
+# Clean build + verify both Chrome & Firefox packages
+npm run package:all
+unzip -t dist/quickflow-chrome-v1.0.0.zip
+unzip -t dist/quickflow-firefox-v1.0.0.zip
+unzip -t dist/quickflow-firefox-v1.0.0.xpi
+```
+
+---
+
+## Keyboard Shortcuts
+
+### Extension Commands (Chrome & Firefox)
+
+*(Customizable at `chrome://extensions/shortcuts` in Chrome or `about:addons` -> ⚙ -> **Manage Extension Shortcuts** in Firefox.)*
+
+| Shortcut | Command | Action |
+| :--- | :--- | :--- |
+| `Ctrl+Shift+Q` *(Mac: `Cmd+Shift+Q`)* | `_execute_action` | Open the QuickFlow toolbar popup |
+| `Alt+Shift+Q` | `open-quickflow-editor` | Open the Full Visual Workflow Editor in a tab |
+| `Alt+Shift+W` | `open-workflow-dashboard` | Open the QuickFlow Workflow Dashboard in a tab |
+
+### In-App Shortcuts
+
+| Shortcut | Context | Action |
+| :--- | :--- | :--- |
+| `Ctrl/Cmd + Z` | Editor | Undo canvas edit |
+| `Ctrl/Cmd + Shift + Z` / `Ctrl/Cmd + Y` | Editor | Redo canvas edit |
+| `Ctrl/Cmd + S` | Editor | Save current workflow immediately |
+| `Delete` / `Backspace` | Editor | Delete selected node(s) or edge(s) |
+| `?` / Help Menu | App | Open Keyboard Shortcuts Reference Modal |
+
+---
+
+## Security & Privacy Model
+
+- **100% Local-First**: Workflows, variables, execution logs, snapshots, and preferences stay strictly in local extension storage (`storage.local` / `localStorage` fallback). Zero analytics, zero telemetry, zero remote servers.
+- **No Dynamic Code Evaluation**: Variable interpolation (`{{var}}`) and condition evaluation use a deterministic, CSP-safe parser — **never `eval()` or `new Function()`**.
+- **Safe Import Sanitization**: Imported workflow JSON files are size-bounded (`MAX_IMPORT_JSON_BYTES`), prototype-pollution keys (`__proto__`, `constructor`, `prototype`) are stripped recursively, and dangerous URL schemes (`javascript:`, `data:`, `vbscript:`) are blocked before execution.
+- **Least-Privilege Permissions**: Only `storage`, `activeTab`, and `contextMenus` are requested upfront; `tabs`, `scripting`, `alarms`, `notifications`, and broad host patterns are strictly `optional_permissions`.
+
+See [`SECURITY.md`](./SECURITY.md) for the complete security architecture and vulnerability checklist.
+
+---
+
+## Project Layout
+
+```text
+quickflow/
+├── docs/
+│   └── quickflow-sticker.svg      # Vector die-cut project sticker
+├── extension/
+│   ├── chrome/manifest.json       # Chrome MV3 manifest (Service Worker ESM)
+│   ├── firefox/manifest.json      # Firefox MV3 manifest (Gecko + background.scripts)
+│   └── icons/                     # 16px, 48px, 128px PNG extension icons
+├── popup/
+│   └── index.html                 # Extension popup HTML entry point
+├── scripts/
+│   ├── build-extension.mjs        # Shared Vite + esbuild cross-browser builder
+│   └── package-extension.mjs      # Pure-Node ZIP + Firefox .xpi validator & packager
+├── src/
+│   ├── core/
+│   │   ├── browser/               # Cross-browser adapter abstraction (Chrome/Firefox/Web)
+│   │   ├── execution/             # Workflow interpreter, expression engine, debugger
+│   │   ├── settings/              # Extension & editor user preferences
+│   │   ├── shortcuts/             # Shortcut definitions & handlers
+│   │   ├── storage/               # Local-first storage repository & import/export safety
+│   │   ├── templates/             # Reusable workflow templates & categories
+│   │   └── workflow/              # Schema, validation, 16-node registry
+│   ├── extension/
+│   │   ├── background/            # MV3 background service worker / event script
+│   │   ├── content/               # DOM action & extraction content script
+│   │   └── popup/                 # Compact popup UI
+│   ├── features/                  # Dashboard, Canvas Editor, Debugger, Logs, Templates
+│   ├── state/                     # Zustand stores (workflow, execution, debug, UI)
+│   └── test/                      # 20 Vitest test suites (111 unit/integration tests)
+├── .github/workflows/ci.yml       # CI pipeline building Chrome .zip + Firefox .zip/.xpi
+├── ARCHITECTURE.md
+├── USER_GUIDE.md
+├── TESTING_GUIDE.md
+├── SECURITY.md
+├── CONTRIBUTING.md
+└── CHANGELOG.md
+```
+
+---
+
+## Further Documentation
+
+| Document | Description |
+| :--- | :--- |
+| [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Deep dive into the cross-browser adapter layer, background/content messaging, and execution interpreter. |
+| [`USER_GUIDE.md`](./USER_GUIDE.md) | Complete walkthrough for creating workflows, variables, loops, breakpoints, and templates. |
+| [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) | Automated Vitest matrix plus manual Chrome & Firefox QA procedures. |
+| [`SECURITY.md`](./SECURITY.md) | CSP rules, JSON import sanitization, sensitive variable masking, and permission boundaries. |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Development guidelines, branch hygiene, and adding new automation nodes. |
+| [`CHANGELOG.md`](./CHANGELOG.md) | Full release notes from Phase 1 through v1.0.0. |

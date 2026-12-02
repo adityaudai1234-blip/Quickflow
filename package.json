@@ -11,6 +11,7 @@
     "build:all": "npm run build && npm run build:chrome && npm run build:firefox",
     "package:chrome": "node scripts/package-extension.mjs chrome",
     "package:firefox": "node scripts/package-extension.mjs firefox",
+    "package:xpi": "node scripts/package-extension.mjs firefox",
     "package:all": "npm run package:chrome && npm run package:firefox",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",

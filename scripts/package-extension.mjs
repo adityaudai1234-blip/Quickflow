@@ -181,6 +181,13 @@ function main() {
   const totalBytes = createZipArchive(files, zipPath);
   const kb = (totalBytes / 1024).toFixed(1);
   console.log(`[QuickFlow] Packaged ${files.length} files -> dist/${zipName} (${kb} KB)`);
+
+  if (target === 'firefox') {
+    const xpiName = `quickflow-firefox-v${pkgVersion}.xpi`;
+    const xpiPath = path.join(rootDir, 'dist', xpiName);
+    fs.copyFileSync(zipPath, xpiPath);
+    console.log(`[QuickFlow] Packaged Firefox XPI -> dist/${xpiName} (${kb} KB)`);
+  }
 }
 
 main();
