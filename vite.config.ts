@@ -21,8 +21,9 @@ export default defineConfig(({ mode }) => {
     },
     build: isExtensionBuild
       ? {
-          outDir: `dist/${mode}`,
+          outDir: isChrome ? 'chrome-dist' : 'firefox-dist',
           emptyOutDir: false,
+          sourcemap: false,
           rollupOptions: {
             input: {
               editor: path.resolve(__dirname, 'index.html'),

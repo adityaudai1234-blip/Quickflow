@@ -31,8 +31,10 @@ jobs:
       - name: Run automated test suite
         run: npm test
 
-      - name: Build web preview and browser extensions
-        run: npm run build:all
+      - name: Build and verify Chrome and Firefox distributions
+        run: |
+          npm run build
+          npm run build:web
 
       - name: Package Chrome and Firefox release archives
         run: npm run package:all

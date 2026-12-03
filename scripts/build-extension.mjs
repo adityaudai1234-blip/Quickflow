@@ -3,6 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as viteBuild } from 'vite';
 import esbuild from 'esbuild';
+import { cleanTargetDir, TARGET_DIST_DIRS } from './clean-builds.mjs';
+import { verifyExtensionBuild } from './verify-builds.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -14,16 +16,16 @@ if (targetArg !== 'chrome' && targetArg !== 'firefox') {
 }
 
 const target = targetArg;
-const outDir = path.resolve(rootDir, 'dist', target);
+const distDirName = TARGET_DIST_DIRS[target];
+const outDir = path.resolve(rootDir, distDirName);
 
 async function buildExtension() {
-  console.log(`\n[QuickFlow] Building ${target.toUpperCase()} extension -> dist/${target}/`);
+  console.log(`\n[QuickFlow] Building ${target.toUpperCase()} extension -> ${distDirName}/`);
 
-  // Clean previous target output
-  fs.rmSync(outDir, { recursive: true, force: true });
-  fs.mkdirSync(outDir, { recursive: true });
+  // Clean ONLY this browser's output directory so the other browser's build stays intact
+  cleanTargetDir(target, { recreate: true, rootDir });
 
-  // 1. Build shared React UI (Full Editor + Popup) via Vite
+  // 1. Build shared React UI (Full Editor + Popup) via Vite in target mode
   await viteBuild({
     root: rootDir,
     mode: target,
@@ -77,26 +79,12 @@ async function buildExtension() {
     }
   }
 
-  // 6. Verify output integrity
-  const manifest = JSON.parse(fs.readFileSync(manifestDest, 'utf-8'));
-  const requiredPaths = [
-    manifest.action?.default_popup,
-    ...(manifest.background?.service_worker ? [manifest.background.service_worker] : []),
-    ...(Array.isArray(manifest.background?.scripts) ? manifest.background.scripts : []),
-    'content/content.js',
-    'index.html',
-    ...Object.values(manifest.icons || {}),
-  ].filter(Boolean);
+  // 6. Verify manifest, referenced HTML/JS/CSS/icon/background/content assets
+  const report = verifyExtensionBuild(target, { rootDir });
 
-  for (const relPath of requiredPaths) {
-    const cleanRel = String(relPath).split('?')[0];
-    const abs = path.join(outDir, cleanRel);
-    if (!fs.existsSync(abs)) {
-      throw new Error(`Missing required extension build artifact: dist/${target}/${cleanRel}`);
-    }
-  }
-
-  console.log(`[QuickFlow] ${target.toUpperCase()} extension build verified in dist/${target}/\n`);
+  console.log(
+    `[QuickFlow] ${target.toUpperCase()} extension build verified in ${report.dirName}/ (${report.fileCount} files)\n`
+  );
 }
 
 buildExtension().catch((err) => {

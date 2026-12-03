@@ -52,7 +52,7 @@ export const RunNoticeModal: React.FC = () => {
               Extension Environment Notice:
             </h4>
             <p className="text-[11px] text-indigo-950/80 dark:text-indigo-300/80">
-              Live tab creation, navigation, and webpage DOM interaction require running QuickFlow inside Chrome (<code className="font-mono">dist/chrome</code>) or Firefox (<code className="font-mono">dist/firefox</code>). Web Preview validates graphs honestly without simulating fake browser execution.
+              Live tab creation, navigation, and webpage DOM interaction require running QuickFlow inside Chrome (<code className="font-mono">chrome-dist/</code>) or Firefox (<code className="font-mono">firefox-dist/</code>). Web Preview validates graphs honestly without simulating fake browser execution.
             </p>
           </div>
 

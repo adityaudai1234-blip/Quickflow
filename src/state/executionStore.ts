@@ -228,7 +228,7 @@ export const useExecutionStore = create<ExecutionUIState>((set, get) => ({
       const previewError: ExecutionError = {
         code: 'BROWSER_API_FAILURE',
         message:
-          'Browser tab & DOM automation requires running QuickFlow as a Chrome or Firefox extension. Load dist/chrome or dist/firefox to run workflows on live browser tabs.',
+          'Browser tab & DOM automation requires running QuickFlow as a Chrome or Firefox extension. Load chrome-dist/ or firefox-dist/ to run workflows on live browser tabs.',
         executionId: validationId,
         recoverable: false,
       };

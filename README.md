@@ -71,7 +71,7 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 - **Dynamic Variables & Control Flow**: Typed workflow variables, `{{variable}}` template interpolation across URLs/selectors/text, expression & multi-rule `AND`/`OR` conditions, `count` / `while` / `for_each` / `elements` loops, plus `Break Loop` and `Continue Loop` signals.
 - **Step-by-Step Debugger & Recovery**: Breakpoints on individual nodes, step-over execution, pause/resume/stop controls, single-node testing, live variable & node I/O inspection, execution history timeline, and checkpoint snapshot recovery if a Service Worker restarts mid-run.
 - **Templates, Productivity & Organization**: Pre-built reusable template library with category filtering & search, folders/tags/favorites, workflow duplication, versioned schema JSON import/export with integrity checks, and configurable user settings.
-- **Cross-Browser Extension Infrastructure**: Separate Chrome MV3 (`dist/chrome/`) and Firefox MV3 (`dist/firefox/`) manifests, optional permission prompts (`tabs`, `scripting`, `alarms`, `notifications`, hosts), popup launcher, context menus, and global browser shortcuts.
+- **Cross-Browser Extension Infrastructure**: Separate Chrome MV3 (`chrome-dist/`) and Firefox MV3 (`firefox-dist/`) production distributions, optional permission prompts (`tabs`, `scripting`, `alarms`, `notifications`, hosts), popup launcher, context menus, and global browser shortcuts.
 
 ---
 
@@ -130,37 +130,38 @@ Open `http://localhost:3000` in your browser. Note that live multi-tab WebExtens
 
 ## Build Commands & Artifacts
 
-All build and packaging scripts live in `scripts/build-extension.mjs` and `scripts/package-extension.mjs`:
+All build, clean, verification, and packaging scripts live in `scripts/`:
 
 | Command | Action | Output Path |
 | :--- | :--- | :--- |
-| `npm run build` | Builds the standalone web app bundle via Vite | `dist/` |
-| `npm run build:chrome` | Builds the Chrome MV3 extension (Vite UI + ESM Service Worker + IIFE content script + manifest + icons) | `dist/chrome/` |
-| `npm run build:firefox` | Builds the Firefox MV3 extension (Vite UI + IIFE background script + IIFE content script + Gecko manifest + icons) | `dist/firefox/` |
-| `npm run build:all` | Runs `build`, `build:chrome`, and `build:firefox` | `dist/`, `dist/chrome/`, `dist/firefox/` |
-| `npm run package:chrome` | Builds `dist/chrome/`, validates contents, and creates the Chrome archive | `dist/quickflow-chrome-v1.0.0.zip` |
-| `npm run package:firefox` | Builds `dist/firefox/`, validates contents, and creates both Firefox `.zip` and `.xpi` | `dist/quickflow-firefox-v1.0.0.zip` & `dist/quickflow-firefox-v1.0.0.xpi` |
+| `npm run clean` | Safely removes `chrome-dist/` and `firefox-dist/` without touching source files | — |
+| `npm run build:chrome` | Cleans `chrome-dist/`, builds Chrome MV3 UI + ESM Service Worker + IIFE content script + manifest + icons, and verifies all references | `chrome-dist/` |
+| `npm run build:firefox` | Cleans `firefox-dist/`, builds Firefox MV3 UI + IIFE background script + IIFE content script + Gecko manifest + icons, and verifies all references | `firefox-dist/` |
+| `npm run build` | Cleans both distribution folders, builds both `chrome-dist/` and `firefox-dist/`, and verifies both targets | `chrome-dist/` & `firefox-dist/` |
+| `npm run verify:builds` | Validates both Chrome & Firefox manifests, assets, HTML links, and production hygiene rules | Console output |
+| `npm run build:web` | Builds the standalone web preview bundle via Vite | `dist/` |
+| `npm run package:chrome` | Builds & verifies `chrome-dist/`, then creates the Chrome Web Store archive | `dist/quickflow-chrome-v1.0.0.zip` |
+| `npm run package:firefox` | Builds & verifies `firefox-dist/`, then creates both Firefox `.zip` and `.xpi` | `dist/quickflow-firefox-v1.0.0.zip` & `dist/quickflow-firefox-v1.0.0.xpi` |
 | `npm run package:xpi` | Alias for `package:firefox` focused on generating the `.xpi` package | `dist/quickflow-firefox-v1.0.0.xpi` |
 | `npm run package:all` | Builds and packages Chrome `.zip`, Firefox `.zip`, and Firefox `.xpi` | `dist/quickflow-*.{zip,xpi}` |
 | `npm run typecheck` / `npm run lint` | Runs strict TypeScript typechecking (`tsc --noEmit`) | Console output |
 | `npm test` | Runs the complete Vitest suite (`vitest run`) | Console output |
-| `npm run clean` | Removes generated `dist/` and `server.js` artifacts | — |
 
 ### Extension Build Output Layout
 
-After running `npm run package:all`:
+After running `npm run build` (and optionally `npm run package:all`):
 
 ```text
-dist/
-├── chrome/
+QuickFlow/
+├── chrome-dist/                 # Ready to load unpacked in Chrome (chrome://extensions)
 │   ├── manifest.json            # Chrome MV3 manifest (service_worker + type: module)
 │   ├── index.html               # Full editor, dashboard, templates, settings
 │   ├── popup/index.html         # Toolbar popup entry point
-│   ├── assets/                  # Bundled CSS & React chunks (no sourcemaps)
+│   ├── assets/                  # Compiled JS & CSS bundles (no sourcemaps)
 │   ├── background/background.js # Bundled ESM Service Worker
 │   ├── content/content.js       # Self-contained IIFE content script
 │   └── icons/                   # icon-16.png, icon-48.png, icon-128.png
-├── firefox/
+├── firefox-dist/                # Ready to load in Firefox (about:debugging)
 │   ├── manifest.json            # Firefox MV3 manifest (gecko id + background.scripts)
 │   ├── index.html
 │   ├── popup/index.html
@@ -168,9 +169,10 @@ dist/
 │   ├── background/background.js # Self-contained IIFE background script
 │   ├── content/content.js       # Self-contained IIFE content script
 │   └── icons/
-├── quickflow-chrome-v1.0.0.zip
-├── quickflow-firefox-v1.0.0.zip
-└── quickflow-firefox-v1.0.0.xpi   # Firefox installable archive (manifest.json at root)
+└── dist/                        # Optional web preview & release archives
+    ├── quickflow-chrome-v1.0.0.zip
+    ├── quickflow-firefox-v1.0.0.zip
+    └── quickflow-firefox-v1.0.0.xpi
 ```
 
 ---
@@ -189,9 +191,9 @@ npm run package:xpi
 
 What `npm run package:xpi` automatically executes:
 
-1. Cleans `dist/firefox/` and rebuilds the Vite UI, Firefox IIFE background script (`target: firefox128`), and IIFE content script with production defines and **zero sourcemaps**.
+1. Cleans `firefox-dist/` and rebuilds the Vite UI, Firefox IIFE background script (`target: firefox128`), and IIFE content script with production defines and **zero sourcemaps**.
 2. Copies `extension/firefox/manifest.json` (`quickflow@automation.dev`, `strict_min_version: 128.0`) and `extension/icons/*.png`.
-3. Validates that `manifest_version === 3`, `manifest.version === package.json` (`1.0.0`), and **no** `.map`, `.ts`, `.tsx`, `.test.`, `.spec.`, or `node_modules/` files are present.
+3. Validates that `manifest_version === 3`, `manifest.version === package.json` (`1.0.0`), all referenced HTML/JS/CSS/background/content/icon files exist, and **no** `.map`, `.ts`, `.tsx`, `.test.`, `.spec.`, or `node_modules/` files are present.
 4. Packages the files with CRC32 + deflate compression into:
    - `dist/quickflow-firefox-v1.0.0.zip`
    - `dist/quickflow-firefox-v1.0.0.xpi`
@@ -211,13 +213,13 @@ If you prefer creating or inspecting the `.xpi` using standard CLI tools after `
 
 #### Using `zip`
 
-Always `cd` **inside** `dist/firefox` so `manifest.json` is at the top level of the archive:
+Always `cd` **inside** `firefox-dist` so `manifest.json` is at the top level of the archive:
 
 ```bash
 npm run build:firefox
-cd dist/firefox
-zip -r -FS ../quickflow-firefox-manual.xpi .
-cd ../..
+cd firefox-dist
+zip -r -FS ../dist/quickflow-firefox-manual.xpi .
+cd ..
 ```
 
 #### Using Mozilla `web-ext`
@@ -226,8 +228,8 @@ cd ../..
 
 ```bash
 npm run build:firefox
-npx web-ext lint --source-dir dist/firefox
-npx web-ext build --source-dir dist/firefox --artifacts-dir dist --overwrite-dest
+npx web-ext lint --source-dir firefox-dist
+npx web-ext build --source-dir firefox-dist --artifacts-dir dist --overwrite-dest
 ```
 
 *(Note: `web-ext build` creates `dist/quickflow-*.zip`, which can be copied to `.xpi` or replaced directly by `npm run package:xpi`.)*
@@ -256,7 +258,7 @@ export WEB_EXT_API_KEY="your-amo-jwt-issuer"
 export WEB_EXT_API_SECRET="your-amo-jwt-secret"
 
 npx web-ext sign \
-  --source-dir dist/firefox \
+  --source-dir firefox-dist \
   --artifacts-dir dist/signed \
   --channel unlisted
 ```
@@ -279,13 +281,13 @@ The signed `.xpi` will be downloaded into `dist/signed/`.
    chrome://extensions
    ```
 3. Toggle **Developer mode** **ON** (top-right corner).
-4. Click **Load unpacked** and select the **`dist/chrome`** folder inside your project directory (not the project root and not `dist/`).
+4. Click **Load unpacked** and select the **`chrome-dist/`** folder directly inside your project root.
 5. Confirm **QuickFlow — Visual Workflow Automation (`1.0.0`)** appears cleanly with **0 errors** in the extension card.
 6. *(Recommended)* Pin the QuickFlow puzzle-piece icon to your toolbar for quick popup access.
 
 ### 2. Chrome Verification Checklist
 
-Walk through these end-to-end checks after loading `dist/chrome`:
+Walk through these end-to-end checks after loading `chrome-dist/`:
 
 1. **Popup & Launchers**:
    - Click the toolbar icon (or press `Ctrl+Shift+Q` / `Cmd+Shift+Q`) to open `popup/index.html`.
@@ -329,11 +331,11 @@ Works on **all** Firefox editions (including standard Firefox Release) without s
    ```
 3. Click **Load Temporary Add-on...**
 4. Select either:
-   - `dist/firefox/manifest.json` *(for unpacked iterative testing)*, **or**
+   - `firefox-dist/manifest.json` *(for unpacked iterative testing)*, **or**
    - `dist/quickflow-firefox-v1.0.0.xpi` *(to test the packaged `.xpi` directly)*.
 5. Confirm **QuickFlow — Visual Workflow Automation** loads under **Temporary Extensions** with ID `quickflow@automation.dev`.
 
-> **Note:** Temporary add-ons are automatically removed when Firefox restarts. Click **Reload** in `about:debugging` after rebuilding `dist/firefox/`.
+> **Note:** Temporary add-ons are automatically removed when Firefox restarts. Click **Reload** in `about:debugging` after rebuilding `firefox-dist/`.
 
 ---
 

@@ -46,6 +46,8 @@ src/
 
 ## Build Pipeline
 
-- `vite.config.ts`: Builds shared editor (`index.html`) and popup (`popup/index.html`) into `dist/chrome/` or `dist/firefox/` with `base: './'`.
-- `scripts/build-extension.mjs`: Runs Vite UI build, bundles background and content scripts with `esbuild`, copies target `manifest.json` and icons, and validates all manifest entry points exist.
-- `scripts/package-extension.mjs`: Runs clean target build, verifies zero `.map`, test, or `.ts` files exist in output, checks manifest version alignment (`1.0.0`), and produces `dist/quickflow-<target>-v1.0.0.zip`.
+- `vite.config.ts`: Builds shared editor (`index.html`) and popup (`popup/index.html`) into `chrome-dist/` or `firefox-dist/` with `base: './'` (or `dist/` for standalone web preview).
+- `scripts/clean-builds.mjs`: Safely removes `chrome-dist/` and/or `firefox-dist/` without touching source files or the other browser target during single-browser builds.
+- `scripts/build-extension.mjs`: Cleans the selected target directory, runs the Vite UI build, bundles background and content scripts with `esbuild`, copies target `manifest.json` and icons, and calls `verifyExtensionBuild()`.
+- `scripts/verify-builds.mjs`: Validates Chrome and Firefox MV3 manifests, background/content/popup/options/icon entries, relative HTML asset references, and production hygiene rules.
+- `scripts/package-extension.mjs`: Runs a verified target build and creates `dist/quickflow-<target>-v1.0.0.zip` (plus `dist/quickflow-firefox-v1.0.0.xpi` for Firefox).

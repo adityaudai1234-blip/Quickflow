@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import zlib from 'node:zlib';
 
+import { TARGET_DIST_DIRS } from './clean-builds.mjs';
+import { verifyExtensionBuild } from './verify-builds.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
@@ -42,21 +45,6 @@ function toDosTimeDate(date) {
   const dosTime = (hours << 11) | (minutes << 5) | seconds;
   const dosDate = ((year - 1980) << 9) | (month << 5) | day;
   return { dosTime, dosDate };
-}
-
-function collectFiles(dir, baseDir = dir) {
-  const entries = [];
-  const list = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
-  for (const item of list) {
-    const abs = path.join(dir, item.name);
-    const rel = path.relative(baseDir, abs).split(path.sep).join('/');
-    if (item.isDirectory()) {
-      entries.push(...collectFiles(abs, baseDir));
-    } else if (item.isFile()) {
-      entries.push({ abs, rel });
-    }
-  }
-  return entries;
 }
 
 function createZipArchive(files, outZipPath) {
@@ -127,38 +115,9 @@ function createZipArchive(files, outZipPath) {
   endOfCentral.writeUInt16LE(0, 20); // comment len
 
   const archive = Buffer.concat([...localParts, centralDirBuffer, endOfCentral]);
+  fs.mkdirSync(path.dirname(outZipPath), { recursive: true });
   fs.writeFileSync(outZipPath, archive);
   return archive.length;
-}
-
-function validateBuildOutput(outDir, pkgVersion) {
-  const manifestPath = path.join(outDir, 'manifest.json');
-  if (!fs.existsSync(manifestPath)) {
-    throw new Error(`Missing manifest.json in ${outDir}`);
-  }
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  if (manifest.manifest_version !== 3) {
-    throw new Error(`Expected manifest_version 3, got ${manifest.manifest_version}`);
-  }
-  if (manifest.version !== pkgVersion) {
-    throw new Error(`Manifest version (${manifest.version}) does not match package.json (${pkgVersion})`);
-  }
-
-  const files = collectFiles(outDir);
-  const disallowed = files.filter((f) =>
-    f.rel.endsWith('.map') ||
-    f.rel.includes('.test.') ||
-    f.rel.includes('.spec.') ||
-    f.rel.endsWith('.ts') ||
-    f.rel.endsWith('.tsx') ||
-    f.rel.startsWith('node_modules/')
-  );
-  if (disallowed.length > 0) {
-    throw new Error(
-      `Disallowed dev/source/test artifacts found in dist/${target}: ${disallowed.map((d) => d.rel).join(', ')}`
-    );
-  }
-  return files;
 }
 
 function main() {
@@ -171,20 +130,23 @@ function main() {
     stdio: 'inherit',
   });
 
-  const targetDir = path.join(rootDir, 'dist', target);
-  const files = validateBuildOutput(targetDir, pkgVersion);
+  const report = verifyExtensionBuild(target, { rootDir });
+  const files = report.files;
 
+  const distDir = path.join(rootDir, 'dist');
   const zipName = `quickflow-${target}-v${pkgVersion}.zip`;
-  const zipPath = path.join(rootDir, 'dist', zipName);
+  const zipPath = path.join(distDir, zipName);
   fs.rmSync(zipPath, { force: true });
 
   const totalBytes = createZipArchive(files, zipPath);
   const kb = (totalBytes / 1024).toFixed(1);
-  console.log(`[QuickFlow] Packaged ${files.length} files -> dist/${zipName} (${kb} KB)`);
+  console.log(
+    `[QuickFlow] Packaged ${files.length} files from ${TARGET_DIST_DIRS[target]}/ -> dist/${zipName} (${kb} KB)`
+  );
 
   if (target === 'firefox') {
     const xpiName = `quickflow-firefox-v${pkgVersion}.xpi`;
-    const xpiPath = path.join(rootDir, 'dist', xpiName);
+    const xpiPath = path.join(distDir, xpiName);
     fs.copyFileSync(zipPath, xpiPath);
     console.log(`[QuickFlow] Packaged Firefox XPI -> dist/${xpiName} (${kb} KB)`);
   }

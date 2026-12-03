@@ -13,10 +13,10 @@ npm run package:all
 ```
 
 Expected outputs:
-- Unpacked Chrome MV3 extension: `dist/chrome/`
-- Unpacked Firefox MV3 extension: `dist/firefox/`
+- Unpacked Chrome MV3 extension: `chrome-dist/`
+- Unpacked Firefox MV3 extension: `firefox-dist/`
 - Chrome Web Store archive: `dist/quickflow-chrome-v1.0.0.zip`
-- Firefox Add-ons (AMO) archive: `dist/quickflow-firefox-v1.0.0.zip`
+- Firefox Add-ons (AMO) archive: `dist/quickflow-firefox-v1.0.0.zip` (and `dist/quickflow-firefox-v1.0.0.xpi`)
 
 ---
 
@@ -25,13 +25,13 @@ Expected outputs:
 ### Google Chrome
 1. Open `chrome://extensions`.
 2. Toggle **Developer mode** ON (top right).
-3. Click **Load unpacked** and select `<repo>/dist/chrome`.
+3. Click **Load unpacked** and select `<repo>/chrome-dist`.
 4. Confirm QuickFlow `1.0.0` loads with zero manifest or Service Worker errors.
 
 ### Mozilla Firefox
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on...**.
-3. Select `<repo>/dist/firefox/manifest.json`.
+3. Select `<repo>/firefox-dist/manifest.json`.
 4. Confirm QuickFlow `1.0.0` loads and note the temporary extension UUID.
 
 ---
@@ -71,5 +71,5 @@ Expected outputs:
 
 ### Firefox Add-ons (AMO)
 - Upload `dist/quickflow-firefox-v1.0.0.zip` alongside clean source archive (`git archive`) if requested for AMO review because Vite/esbuild bundle JS output.
-- Verify `browser_specific_settings.gecko.id` (`quickflow@automation.dev`) and `strict_min_version` (`128.0`) are set in `dist/firefox/manifest.json`.
+- Verify `browser_specific_settings.gecko.id` (`quickflow@automation.dev`) and `strict_min_version` (`128.0`) are set in `firefox-dist/manifest.json`.
 - Confirm zero `eval()` / `new Function()` or unbundled dev artifacts.
