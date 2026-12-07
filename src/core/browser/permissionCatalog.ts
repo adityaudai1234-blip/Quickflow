@@ -45,13 +45,6 @@ export const EXTENSION_PERMISSION_CATALOG: PermissionDefinition[] = [
     featureImpact: 'Prepares page element inspection and Phase 5 DOM automation.',
   },
   {
-    name: 'alarms',
-    required: false,
-    kind: 'api',
-    description: 'Schedule background lifecycle checks and future timed triggers.',
-    featureImpact: 'Supports reliable MV3 service worker wakeups and interval triggers.',
-  },
-  {
     name: 'notifications',
     required: false,
     kind: 'api',

@@ -188,6 +188,7 @@ describe('QuickFlow - Messaging, Background Router & Manifests (Phase 4)', () =>
     expect(chromeManifest.action?.default_popup).toBe('popup/index.html');
     expect(chromeManifest.permissions).toContain('storage');
     expect(chromeManifest.permissions).toContain('contextMenus');
+    expect(chromeManifest.optional_permissions).toEqual(['tabs', 'scripting', 'notifications']);
     expect(chromeManifest.optional_host_permissions).toBeDefined();
     expect(chromeManifest.commands?.['open-quickflow-editor']).toBeDefined();
 
@@ -197,6 +198,9 @@ describe('QuickFlow - Messaging, Background Router & Manifests (Phase 4)', () =>
     expect(firefoxManifest.background?.service_worker).toBeUndefined();
     expect(firefoxManifest.browser_specific_settings?.gecko?.id).toBeTruthy();
     expect(firefoxManifest.browser_specific_settings?.gecko?.strict_min_version).toBeTruthy();
+    expect(firefoxManifest.optional_permissions).toEqual(['tabs', 'scripting', 'notifications']);
+    expect(firefoxManifest.optional_permissions).not.toContain('alarms');
+    expect(firefoxManifest.optional_host_permissions).toBeDefined();
     expect(firefoxManifest.action?.default_popup).toBe('popup/index.html');
     expect(firefoxManifest.commands?.['open-workflow-dashboard']).toBeDefined();
 

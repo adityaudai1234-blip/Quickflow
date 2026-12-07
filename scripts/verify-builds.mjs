@@ -214,6 +214,18 @@ export function verifyExtensionBuild(target, options = {}) {
         `[${targetLabel}] Firefox manifest must define browser_specific_settings.gecko.strict_min_version.`
       );
     }
+    const FIREFOX_UNSUPPORTED_OPTIONAL_PERMISSIONS = new Set([
+      'alarms',
+      'storage',
+      'unlimitedStorage',
+    ]);
+    for (const optPerm of manifest.optional_permissions || []) {
+      if (FIREFOX_UNSUPPORTED_OPTIONAL_PERMISSIONS.has(optPerm) || optPerm.includes('://')) {
+        throw new Error(
+          `[${targetLabel}] Invalid Firefox optional_permissions entry "${optPerm}". Firefox rejects "${optPerm}" in optional_permissions; move required APIs to permissions or hosts to optional_host_permissions.`
+        );
+      }
+    }
   }
 
   // 4. Content scripts validation (declared + programmatic injection bundle)

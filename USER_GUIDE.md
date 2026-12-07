@@ -37,4 +37,4 @@ Open QuickFlow from the browser toolbar popup (`Open Full Editor`) or via keyboa
 
 - **Export**: Sensitive variable values and temporary UI selection flags are automatically stripped from exported JSON files.
 - **Import Preview**: Before saving an imported `.json` file, QuickFlow previews its schema version, required permissions, validation status, and ID collisions, allowing you to copy or explicitly confirm overwriting.
-- **Permissions**: Optional permissions (`tabs`, `scripting`, `alarms`, `notifications`, and `http/https` host access) can be requested or revoked anytime in **Settings -> Permissions**.
+- **Permissions**: Optional permissions (`tabs`, `scripting`, `notifications`, and `http/https` host access) can be requested or revoked anytime in **Settings -> Permissions**.

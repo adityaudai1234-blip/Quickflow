@@ -43,7 +43,7 @@ Expected outputs:
 - [ ] Clicking **Open Full Editor** opens `index.html` in a tab; keyboard shortcuts (`Alt+Shift+Q`, `Alt+Shift+W`) work.
 - [ ] Right-clicking any HTTPS webpage shows QuickFlow context menu items (`Open with QuickFlow`, `Create Workflow for Current Page`, `Run Workflow`, etc.).
 - [ ] Right-clicking a restricted page (`chrome://extensions`) safely notifies rather than attempting injection.
-- [ ] Settings -> Permissions requests and revokes optional `tabs`, `scripting`, `alarms`, `notifications`, and `https://*/*` permissions cleanly.
+- [ ] Settings -> Permissions requests and revokes optional `tabs`, `scripting`, `notifications`, and `https://*/*` permissions cleanly.
 - [ ] Creating, saving, reloading the extension, and reopening preserves workflows, folders, tags, and preferences.
 - [ ] Running a live workflow (New Tab -> Navigate -> Type Text -> Click -> Get Text -> Condition -> Loop) executes against a real webpage.
 - [ ] Clicking **Stop** mid-run cancels cleanly; breakpoints & Step Over pause and inspect live variables.

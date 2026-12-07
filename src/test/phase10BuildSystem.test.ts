@@ -157,5 +157,12 @@ describe('QuickFlow Phase 10 — Distribution Cleanup, Isolation & Manifest Veri
       '<!doctype html><html><body><script type="module" src="/src/main.tsx"></script></body></html>'
     );
     expect(() => verifyExtensionBuild('chrome', { rootDir: cleanRoot })).toThrow(/development script/i);
+
+    // Firefox manifest rejects unsupported optional_permissions entries like "alarms"
+    const ffDir = populateValidDistribution(cleanRoot, 'firefox');
+    const badFfManifest = JSON.parse(fs.readFileSync(path.join(ffDir, 'manifest.json'), 'utf8'));
+    badFfManifest.optional_permissions = ['tabs', 'scripting', 'alarms', 'notifications'];
+    fs.writeFileSync(path.join(ffDir, 'manifest.json'), JSON.stringify(badFfManifest, null, 2));
+    expect(() => verifyExtensionBuild('firefox', { rootDir: cleanRoot })).toThrow(/optional_permissions.*alarms/i);
   });
 });

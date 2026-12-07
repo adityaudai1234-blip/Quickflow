@@ -11,7 +11,6 @@
   "optional_permissions": [
     "tabs",
     "scripting",
-    "alarms",
     "notifications"
   ],
   "optional_host_permissions": [

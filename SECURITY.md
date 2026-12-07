@@ -10,7 +10,7 @@ QuickFlow is designed as a **local-first, privacy-respecting browser extension**
 ## Permission Model (Least Privilege)
 
 - **Required Install Permissions**: Only `storage`, `activeTab`, and `contextMenus` are requested at install time.
-- **Optional Permissions**: `tabs`, `scripting`, `alarms`, `notifications`, and `https://*/*` / `http://*/*` host access are declared as optional permissions and requested only when enabled or required by the user.
+- **Optional Permissions**: `tabs`, `scripting`, `notifications`, and `https://*/*` / `http://*/*` host access are declared as optional permissions and requested only when enabled or required by the user.
 
 ## Safe Execution & Input Hardening
 

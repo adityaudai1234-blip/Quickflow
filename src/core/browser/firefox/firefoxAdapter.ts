@@ -362,7 +362,7 @@ export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibili
           : ['storage', 'activeTab', 'contextMenus'],
         optionalPermissions: Array.isArray(manifest?.optional_permissions)
           ? (manifest.optional_permissions as string[])
-          : ['tabs', 'scripting', 'alarms', 'notifications'],
+          : ['tabs', 'scripting', 'notifications'],
         optionalHostPermissions: Array.isArray(manifest?.optional_host_permissions)
           ? (manifest.optional_host_permissions as string[])
           : ['https://*/*', 'http://*/*'],

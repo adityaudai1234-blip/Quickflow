@@ -71,7 +71,7 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 - **Dynamic Variables & Control Flow**: Typed workflow variables, `{{variable}}` template interpolation across URLs/selectors/text, expression & multi-rule `AND`/`OR` conditions, `count` / `while` / `for_each` / `elements` loops, plus `Break Loop` and `Continue Loop` signals.
 - **Step-by-Step Debugger & Recovery**: Breakpoints on individual nodes, step-over execution, pause/resume/stop controls, single-node testing, live variable & node I/O inspection, execution history timeline, and checkpoint snapshot recovery if a Service Worker restarts mid-run.
 - **Templates, Productivity & Organization**: Pre-built reusable template library with category filtering & search, folders/tags/favorites, workflow duplication, versioned schema JSON import/export with integrity checks, and configurable user settings.
-- **Cross-Browser Extension Infrastructure**: Separate Chrome MV3 (`chrome-dist/`) and Firefox MV3 (`firefox-dist/`) production distributions, optional permission prompts (`tabs`, `scripting`, `alarms`, `notifications`, hosts), popup launcher, context menus, and global browser shortcuts.
+- **Cross-Browser Extension Infrastructure**: Separate Chrome MV3 (`chrome-dist/`) and Firefox MV3 (`firefox-dist/`) production distributions, optional permission prompts (`tabs`, `scripting`, `notifications`, hosts), popup launcher, context menus, and global browser shortcuts.
 
 ---
 
@@ -124,7 +124,7 @@ Run the interactive UI dev server (editor, dashboard, templates, simulator/debug
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser. Note that live multi-tab WebExtensions API calls (`chrome.tabs`, `chrome.scripting`, `chrome.alarms`) operate in real extension builds loaded into Chrome or Firefox, while web preview mode uses the safe local fallback adapter.
+Open `http://localhost:3000` in your browser. Note that live multi-tab WebExtensions API calls (`chrome.tabs`, `chrome.scripting`, `chrome.notifications`) operate in real extension builds loaded into Chrome or Firefox, while web preview mode uses the safe local fallback adapter.
 
 ---
 
@@ -296,7 +296,7 @@ Walk through these end-to-end checks after loading `chrome-dist/`:
    - Right-click any standard `https://` webpage and confirm **QuickFlow** context menu entries appear and launch the editor/workflow cleanly.
 3. **Optional Permissions Grant Flow**:
    - Open QuickFlow **Settings** (`index.html?view=settings`).
-   - Grant optional permissions (`tabs`, `scripting`, `alarms`, `notifications`, and host access `https://*/*`) and confirm Chrome's native permission dialog approves and persists the state.
+   - Grant optional permissions (`tabs`, `scripting`, `notifications`, and host access `https://*/*`) and confirm Chrome's native permission dialog approves and persists the state.
 4. **Live Workflow Execution**:
    - Open the **Templates** library or build a workflow: `Trigger -> New Tab (https://example.com) -> Wait (500ms) -> Get Text (h1 -> $heading) -> Condition ($heading exists) -> End`.
    - Click **Run** and verify the tab opens, DOM text is extracted into `$heading`, variables update, and **Execution History** logs each step with duration and snapshots.
@@ -361,7 +361,7 @@ To test permanent `.xpi` installation:
 ### 3. Firefox Verification Checklist
 
 1. **Extension Toolbar & Popup**: Click the QuickFlow icon (open the Extensions puzzle icon if hidden and choose **Pin to Toolbar**), verify popup renders cleanly, and verify keyboard shortcuts (`Ctrl+Shift+Q` / `Alt+Shift+Q` / `Alt+Shift+W`).
-2. **Optional Host & API Permissions**: In Firefox MV3, grant optional `tabs`, `scripting`, `alarms`, `notifications`, and `https://*/*` permissions from QuickFlow Settings and accept Firefox's permission doorhanger. Also verify Firefox's **Permissions** tab in `about:addons` -> QuickFlow allows toggling host access.
+2. **Optional Host & API Permissions**: In Firefox MV3, grant optional `tabs`, `scripting`, `notifications`, and `https://*/*` permissions from QuickFlow Settings and accept Firefox's permission doorhanger. Also verify Firefox's **Permissions** tab in `about:addons` -> QuickFlow allows toggling host access.
 3. **Cross-Tab Automation & Content Script**: Run a workflow that opens a tab, clicks an element, types text, extracts values (`Get Text`, `Get Attribute`, `Get Element Count`), evaluates a `Loop` + `Condition`, and finishes at `End`.
 4. **Local-First Persistence**: Close and reopen the QuickFlow dashboard tab (`index.html`), confirming workflows, folders, execution logs, and settings persist via `browser.storage.local`.
 5. **Popup & Dashboard Responsiveness**: Verify there are no CSP violations, unhandled promise rejections, or console errors in Firefox's Add-on Debugger.
@@ -422,7 +422,7 @@ unzip -t dist/quickflow-firefox-v1.0.0.xpi
 - **100% Local-First**: Workflows, variables, execution logs, snapshots, and preferences stay strictly in local extension storage (`storage.local` / `localStorage` fallback). Zero analytics, zero telemetry, zero remote servers.
 - **No Dynamic Code Evaluation**: Variable interpolation (`{{var}}`) and condition evaluation use a deterministic, CSP-safe parser — **never `eval()` or `new Function()`**.
 - **Safe Import Sanitization**: Imported workflow JSON files are size-bounded (`MAX_IMPORT_JSON_BYTES`), prototype-pollution keys (`__proto__`, `constructor`, `prototype`) are stripped recursively, and dangerous URL schemes (`javascript:`, `data:`, `vbscript:`) are blocked before execution.
-- **Least-Privilege Permissions**: Only `storage`, `activeTab`, and `contextMenus` are requested upfront; `tabs`, `scripting`, `alarms`, `notifications`, and broad host patterns are strictly `optional_permissions`.
+- **Least-Privilege Permissions**: Only `storage`, `activeTab`, and `contextMenus` are requested upfront; `tabs`, `scripting`, `notifications`, and broad host patterns are strictly `optional_permissions`.
 
 See [`SECURITY.md`](./SECURITY.md) for the complete security architecture and vulnerability checklist.
 
