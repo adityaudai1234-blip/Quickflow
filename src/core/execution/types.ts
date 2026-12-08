@@ -172,7 +172,9 @@ export type ExecutionErrorCode =
   | 'CONTINUE_OUTSIDE_LOOP'
   // Phase 7 Recovery & Debug safety codes
   | 'RECOVERY_UNSAFE'
-  | 'RETRY_BLOCKED';
+  | 'RETRY_BLOCKED'
+  // Phase 11 Data Extraction error codes
+  | 'INVALID_ATTRIBUTE';
 
 export interface ExecutionLimits {
   maxExecutionSteps: number;

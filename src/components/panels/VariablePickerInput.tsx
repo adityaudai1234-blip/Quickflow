@@ -56,6 +56,35 @@ export function collectWorkflowVariableOptions(workflow: Workflow): AvailableVar
         type: 'number',
         sourceLabel: node.data.label || 'Get Element Count',
       });
+    } else if (
+      (type === 'extract_text' ||
+        type === 'extract_multiple' ||
+        type === 'extract_link' ||
+        type === 'extract_image_url' ||
+        type === 'extract_attribute' ||
+        type === 'extract_element_info') &&
+      typeof cfg.variableName === 'string' &&
+      cfg.variableName.trim()
+    ) {
+      const inferred: VariableType =
+        type === 'extract_text'
+          ? 'string'
+          : type === 'extract_multiple'
+          ? 'array'
+          : type === 'extract_link' || type === 'extract_element_info'
+          ? 'object'
+          : type === 'extract_image_url'
+          ? cfg.multiple
+            ? 'array'
+            : 'object'
+          : cfg.multiple
+          ? 'array'
+          : 'string';
+      map.set(cfg.variableName.trim(), {
+        name: cfg.variableName.trim(),
+        type: inferred,
+        sourceLabel: node.data.label || type,
+      });
     } else if (type === 'loop') {
       if (typeof cfg.itemVariableName === 'string' && cfg.itemVariableName.trim()) {
         map.set(cfg.itemVariableName.trim(), {

@@ -11,6 +11,12 @@ import {
   GetAttributeConfig,
   GetInputValueConfig,
   GetElementCountConfig,
+  ExtractTextConfig,
+  ExtractMultipleConfig,
+  ExtractLinkConfig,
+  ExtractImageUrlConfig,
+  ExtractAttributeConfig,
+  ExtractElementInfoConfig,
   SetVariableConfig,
   ConditionConfig,
   LoopConfig,
@@ -49,10 +55,12 @@ export interface NodeDefinition<TConfig = Record<string, unknown>> {
 }
 
 /**
- * Normalizes legacy or aliased categories to the 4 primary Phase 2 categories:
- * Flow, Browser, Data, Logic
+ * Normalizes legacy or aliased categories to the primary QuickFlow categories:
+ * Flow, Browser, Data, Data Extraction, Logic
  */
-export function normalizeCategory(category: string): 'flow' | 'browser' | 'data' | 'logic' {
+export function normalizeCategory(
+  category: string
+): 'flow' | 'browser' | 'data' | 'data_extraction' | 'logic' {
   switch (category) {
     case 'flow':
     case 'trigger':
@@ -63,6 +71,8 @@ export function normalizeCategory(category: string): 'flow' | 'browser' | 'data'
       return 'browser';
     case 'data':
       return 'data';
+    case 'data_extraction':
+      return 'data_extraction';
     case 'logic':
     case 'control':
       return 'logic';
@@ -72,7 +82,7 @@ export function normalizeCategory(category: string): 'flow' | 'browser' | 'data'
 }
 
 export const CATEGORY_METADATA: Record<
-  'flow' | 'browser' | 'data' | 'logic',
+  'flow' | 'browser' | 'data' | 'data_extraction' | 'logic',
   { label: string; description: string; color: string; badge: string }
 > = {
   flow: {
@@ -89,9 +99,15 @@ export const CATEGORY_METADATA: Record<
   },
   data: {
     label: 'Data',
-    description: 'Information extraction and variable storage',
+    description: 'Variable storage and legacy element readers',
     color: 'amber',
     badge: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
+  },
+  data_extraction: {
+    label: 'Data Extraction',
+    description: 'Structured webpage text, links, images, attributes, and DOM metadata extraction',
+    color: 'teal',
+    badge: 'bg-teal-100 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300',
   },
   logic: {
     label: 'Logic',
@@ -487,6 +503,230 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     summaryFormatter: (cfg: GetElementCountConfig) => {
       const sel = cfg.selector ? (cfg.selector.length > 14 ? cfg.selector.slice(0, 12) + '...' : cfg.selector) : 'items';
       return `Count(${sel}) → $${cfg.variableName || 'count'}`;
+    },
+  },
+
+  // Data Extraction Category (Phase 11)
+  extract_text: {
+    type: 'extract_text',
+    label: 'Extract Text',
+    shortLabel: 'Text',
+    description: 'Extracts innerText or textContent from a single DOM element with whitespace normalization.',
+    category: 'data_extraction',
+    icon: 'FileSearch',
+    color: {
+      bg: 'bg-teal-500/10 dark:bg-teal-500/20',
+      border: 'border-teal-500/30 dark:border-teal-500/40',
+      accent: 'text-teal-600 dark:text-teal-400',
+      text: 'text-teal-950 dark:text-teal-100',
+      badge: 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300',
+    },
+    defaultConfig: {
+      selector: 'h1',
+      selectorType: 'css',
+      mode: 'innerText',
+      variableName: 'extractedText',
+      trimWhitespace: true,
+      normalizeWhitespace: true,
+      waitForElement: true,
+      timeoutMs: 5000,
+      required: true,
+    } as ExtractTextConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractTextConfig) => {
+      const sel = cfg.selector ? (cfg.selector.length > 16 ? cfg.selector.slice(0, 14) + '...' : cfg.selector) : 'selector';
+      return `${sel} → $${cfg.variableName || 'extractedText'}`;
+    },
+  },
+
+  extract_multiple: {
+    type: 'extract_multiple',
+    label: 'Extract Multiple Elements',
+    shortLabel: 'List',
+    description: 'Extracts an ordered string array from all DOM elements matching a selector.',
+    category: 'data_extraction',
+    icon: 'ListFilter',
+    color: {
+      bg: 'bg-cyan-500/10 dark:bg-cyan-500/20',
+      border: 'border-cyan-500/30 dark:border-cyan-500/40',
+      accent: 'text-cyan-600 dark:text-cyan-400',
+      text: 'text-cyan-950 dark:text-cyan-100',
+      badge: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-300',
+    },
+    defaultConfig: {
+      selector: '.product-title',
+      selectorType: 'css',
+      mode: 'innerText',
+      maxElements: 50,
+      variableName: 'extractedItems',
+      trimWhitespace: true,
+      normalizeWhitespace: true,
+      waitForElement: false,
+      timeoutMs: 5000,
+      required: false,
+    } as ExtractMultipleConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractMultipleConfig) => {
+      const sel = cfg.selector ? (cfg.selector.length > 14 ? cfg.selector.slice(0, 12) + '...' : cfg.selector) : 'items';
+      return `${sel}[] (max ${cfg.maxElements ?? 50}) → $${cfg.variableName || 'items'}`;
+    },
+  },
+
+  extract_link: {
+    type: 'extract_link',
+    label: 'Extract Link',
+    shortLabel: 'Link',
+    description: 'Extracts structured link text, raw href attribute, and resolved absolute URL without navigating.',
+    category: 'data_extraction',
+    icon: 'Link2',
+    color: {
+      bg: 'bg-sky-500/10 dark:bg-sky-500/20',
+      border: 'border-sky-500/30 dark:border-sky-500/40',
+      accent: 'text-sky-600 dark:text-sky-400',
+      text: 'text-sky-950 dark:text-sky-100',
+      badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+    },
+    defaultConfig: {
+      selector: 'a.product-link',
+      selectorType: 'css',
+      variableName: 'extractedLink',
+      includeText: true,
+      includeUrl: true,
+      includeHref: true,
+      trimWhitespace: true,
+      waitForElement: true,
+      timeoutMs: 5000,
+      required: true,
+    } as ExtractLinkConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractLinkConfig) => {
+      const sel = cfg.selector ? (cfg.selector.length > 15 ? cfg.selector.slice(0, 13) + '...' : cfg.selector) : 'a';
+      return `Link(${sel}) → $${cfg.variableName || 'extractedLink'}`;
+    },
+  },
+
+  extract_image_url: {
+    type: 'extract_image_url',
+    label: 'Extract Image URL',
+    shortLabel: 'Image',
+    description: 'Extracts resolved image URLs, lazy-load attributes, alt text, and title metadata without downloading.',
+    category: 'data_extraction',
+    icon: 'Image',
+    color: {
+      bg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
+      border: 'border-emerald-500/30 dark:border-emerald-500/40',
+      accent: 'text-emerald-600 dark:text-emerald-400',
+      text: 'text-emerald-950 dark:text-emerald-100',
+      badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
+    },
+    defaultConfig: {
+      selector: 'img.product-image',
+      selectorType: 'css',
+      variableName: 'extractedImage',
+      includeSrc: true,
+      includeRawSrc: true,
+      includeAlt: true,
+      includeTitle: false,
+      lazyAttribute: 'data-src',
+      multiple: false,
+      maxElements: 50,
+      waitForElement: true,
+      timeoutMs: 5000,
+      required: true,
+    } as ExtractImageUrlConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractImageUrlConfig) => {
+      const mode = cfg.multiple ? '[]' : '';
+      const sel = cfg.selector ? (cfg.selector.length > 13 ? cfg.selector.slice(0, 11) + '..' : cfg.selector) : 'img';
+      return `Img${mode}(${sel}) → $${cfg.variableName || 'extractedImage'}`;
+    },
+  },
+
+  extract_attribute: {
+    type: 'extract_attribute',
+    label: 'Extract Attribute',
+    shortLabel: 'Attribute',
+    description: 'Reads standard, data-*, or aria-* attribute values from one or multiple matching elements.',
+    category: 'data_extraction',
+    icon: 'Tag',
+    color: {
+      bg: 'bg-teal-500/10 dark:bg-teal-500/20',
+      border: 'border-teal-500/30 dark:border-teal-500/40',
+      accent: 'text-teal-600 dark:text-teal-400',
+      text: 'text-teal-950 dark:text-teal-100',
+      badge: 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300',
+    },
+    defaultConfig: {
+      selector: '[data-price]',
+      selectorType: 'css',
+      attributeName: 'data-price',
+      variableName: 'extractedAttr',
+      multiple: false,
+      maxElements: 50,
+      trimWhitespace: true,
+      waitForElement: true,
+      timeoutMs: 5000,
+      required: true,
+    } as ExtractAttributeConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractAttributeConfig) => {
+      const mode = cfg.multiple ? '[]' : '';
+      return `@${cfg.attributeName || 'attr'}${mode} → $${cfg.variableName || 'extractedAttr'}`;
+    },
+  },
+
+  extract_element_info: {
+    type: 'extract_element_info',
+    label: 'Extract Element Information',
+    shortLabel: 'Info',
+    description: 'Captures a structured metadata object (tag, text, id, classes, attributes, URL) for an element.',
+    category: 'data_extraction',
+    icon: 'Braces',
+    color: {
+      bg: 'bg-cyan-500/10 dark:bg-cyan-500/20',
+      border: 'border-cyan-500/30 dark:border-cyan-500/40',
+      accent: 'text-cyan-600 dark:text-cyan-400',
+      text: 'text-cyan-950 dark:text-cyan-100',
+      badge: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-300',
+    },
+    defaultConfig: {
+      selector: '.product-card',
+      selectorType: 'css',
+      variableName: 'elementInfo',
+      includeTagName: true,
+      includeText: true,
+      includeId: true,
+      includeClasses: true,
+      includeAttributes: true,
+      attributeNames: ['href', 'src', 'data-price', 'aria-label'],
+      includeUrl: true,
+      trimWhitespace: true,
+      waitForElement: true,
+      timeoutMs: 5000,
+      required: true,
+    } as ExtractElementInfoConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractElementInfoConfig) => {
+      const sel = cfg.selector ? (cfg.selector.length > 14 ? cfg.selector.slice(0, 12) + '...' : cfg.selector) : 'element';
+      return `Info(${sel}) → $${cfg.variableName || 'elementInfo'}`;
     },
   },
 

@@ -56,7 +56,15 @@ export type QuickFlowMessageType =
   // Phase 8 Productivity, Popup Quick-Run & Context Menu Messages
   | 'RUN_WORKFLOW_BY_ID'
   | 'CREATE_WORKFLOW_FROM_PAGE'
-  | 'SAVE_PAGE_URL_WORKFLOW';
+  | 'SAVE_PAGE_URL_WORKFLOW'
+  // Phase 11 Data Extraction & Safe Selector Testing Messages
+  | 'EXECUTE_EXTRACT_TEXT'
+  | 'EXECUTE_EXTRACT_MULTIPLE'
+  | 'EXECUTE_EXTRACT_LINK'
+  | 'EXECUTE_EXTRACT_IMAGE_URL'
+  | 'EXECUTE_EXTRACT_ATTRIBUTE'
+  | 'EXECUTE_EXTRACT_ELEMENT_INFO'
+  | 'TEST_EXTRACTION_SELECTOR';
 
 export interface ExecuteClickPayload {
   selector: string;
@@ -117,6 +125,99 @@ export interface ExecuteGetElementsDataPayload {
 export interface WaitForElementPayload {
   selector: string;
   timeoutMs?: number;
+}
+
+export interface ExecuteExtractTextPayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  mode?: 'textContent' | 'innerText';
+  trimWhitespace?: boolean;
+  normalizeWhitespace?: boolean;
+  waitForElement?: boolean;
+  timeoutMs?: number;
+  required?: boolean;
+}
+
+export interface ExecuteExtractMultiplePayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  mode?: 'textContent' | 'innerText';
+  maxElements?: number;
+  trimWhitespace?: boolean;
+  normalizeWhitespace?: boolean;
+  waitForElement?: boolean;
+  timeoutMs?: number;
+  required?: boolean;
+}
+
+export interface ExecuteExtractLinkPayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  includeText?: boolean;
+  includeUrl?: boolean;
+  includeHref?: boolean;
+  trimWhitespace?: boolean;
+  waitForElement?: boolean;
+  timeoutMs?: number;
+  required?: boolean;
+}
+
+export interface ExecuteExtractImageUrlPayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  includeSrc?: boolean;
+  includeRawSrc?: boolean;
+  includeAlt?: boolean;
+  includeTitle?: boolean;
+  lazyAttribute?: string;
+  multiple?: boolean;
+  maxElements?: number;
+  waitForElement?: boolean;
+  timeoutMs?: number;
+  required?: boolean;
+}
+
+export interface ExecuteExtractAttributePayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  attributeName: string;
+  multiple?: boolean;
+  maxElements?: number;
+  trimWhitespace?: boolean;
+  waitForElement?: boolean;
+  timeoutMs?: number;
+  required?: boolean;
+}
+
+export interface ExecuteExtractElementInfoPayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  includeTagName?: boolean;
+  includeText?: boolean;
+  includeId?: boolean;
+  includeClasses?: boolean;
+  includeAttributes?: boolean;
+  attributeNames?: string[];
+  includeUrl?: boolean;
+  trimWhitespace?: boolean;
+  waitForElement?: boolean;
+  timeoutMs?: number;
+  required?: boolean;
+}
+
+export interface TestExtractionSelectorPayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  tabId?: number;
+}
+
+export interface TestExtractionSelectorResult {
+  found: boolean;
+  selector: string;
+  matchCount: number;
+  tagName?: string;
+  samplePreview?: string;
+  url?: string;
 }
 
 export interface MessagePayloadMap {
@@ -185,6 +286,13 @@ export interface MessagePayloadMap {
   RUN_WORKFLOW_BY_ID: { workflowId: string; mode?: 'normal' | 'debug' };
   CREATE_WORKFLOW_FROM_PAGE: { url: string; title?: string; openInEditor?: boolean };
   SAVE_PAGE_URL_WORKFLOW: { url: string; title?: string };
+  EXECUTE_EXTRACT_TEXT: ExecuteExtractTextPayload;
+  EXECUTE_EXTRACT_MULTIPLE: ExecuteExtractMultiplePayload;
+  EXECUTE_EXTRACT_LINK: ExecuteExtractLinkPayload;
+  EXECUTE_EXTRACT_IMAGE_URL: ExecuteExtractImageUrlPayload;
+  EXECUTE_EXTRACT_ATTRIBUTE: ExecuteExtractAttributePayload;
+  EXECUTE_EXTRACT_ELEMENT_INFO: ExecuteExtractElementInfoPayload;
+  TEST_EXTRACTION_SELECTOR: TestExtractionSelectorPayload;
 }
 
 export interface WorkflowSummaryItem {
@@ -218,7 +326,13 @@ export interface AutomationDomResultData {
     | 'get_input_value'
     | 'get_element_count'
     | 'get_elements_data'
-    | 'wait_for_element';
+    | 'wait_for_element'
+    | 'extract_text'
+    | 'extract_multiple'
+    | 'extract_link'
+    | 'extract_image_url'
+    | 'extract_attribute'
+    | 'extract_element_info';
   selector: string;
   tagName?: string;
   textPreview?: string;
@@ -229,6 +343,8 @@ export interface AutomationDomResultData {
   items?: ElementDescriptorItem[];
   length?: number;
   found?: boolean;
+  extractedValue?: unknown;
+  matchCount?: number;
 }
 
 export interface MessageResponseMap {
@@ -355,6 +471,13 @@ export interface MessageResponseMap {
     workflowId: string;
     name: string;
   };
+  EXECUTE_EXTRACT_TEXT: AutomationDomResultData;
+  EXECUTE_EXTRACT_MULTIPLE: AutomationDomResultData;
+  EXECUTE_EXTRACT_LINK: AutomationDomResultData;
+  EXECUTE_EXTRACT_IMAGE_URL: AutomationDomResultData;
+  EXECUTE_EXTRACT_ATTRIBUTE: AutomationDomResultData;
+  EXECUTE_EXTRACT_ELEMENT_INFO: AutomationDomResultData;
+  TEST_EXTRACTION_SELECTOR: TestExtractionSelectorResult;
 }
 
 export interface QuickFlowMessageEnvelope<K extends QuickFlowMessageType = QuickFlowMessageType> {

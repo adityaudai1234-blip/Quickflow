@@ -8,6 +8,7 @@ import {
   isRestrictedBrowserUrl,
   validateIncomingMessage,
 } from '../../core/browser/messaging/messageValidation';
+import { ContentScriptBridge, ExecutionActionError } from '../../core/execution/ContentScriptBridge';
 import { WorkflowEngine } from '../../core/execution/WorkflowEngine';
 import { WorkflowStorageAdapter } from '../../core/storage/adapter';
 import { SCHEMA_VERSION, Workflow } from '../../core/workflow/schema';
@@ -619,10 +620,60 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
           );
         }
 
+        case 'TEST_EXTRACTION_SELECTOR': {
+          const payload = msg.payload as {
+            selector: string;
+            selectorType?: 'css' | 'xpath';
+            tabId?: number;
+          };
+          let targetTabId = payload.tabId ?? null;
+
+          if (targetTabId === null) {
+            const active = await adapter.tabs.getActiveTab();
+            if (active && active.id !== null && !isRestrictedBrowserUrl(active.url || '')) {
+              targetTabId = active.id;
+            } else {
+              try {
+                const tabs = await adapter.tabs.listTabs({});
+                const webTab = tabs.find(
+                  (t) =>
+                    t.id !== null &&
+                    typeof t.url === 'string' &&
+                    /^https?:\/\//i.test(t.url) &&
+                    !isRestrictedBrowserUrl(t.url)
+                );
+                if (webTab && webTab.id !== null) {
+                  targetTabId = webTab.id;
+                }
+              } catch {
+                // ignore if tabs listing permission is not granted
+              }
+            }
+          }
+
+          if (targetTabId === null) {
+            return errorResponse(
+              'RESTRICTED_PAGE',
+              'No accessible webpage tab is active. Open or focus a normal http:// or https:// tab to test this selector.',
+              reqId
+            );
+          }
+
+          const bridge = new ContentScriptBridge(adapter);
+          const result = await bridge.testExtractionSelector(targetTabId, {
+            selector: payload.selector,
+            selectorType: payload.selectorType,
+          });
+          return successResponse(result, reqId);
+        }
+
         default:
           return errorResponse('INVALID_MESSAGE', `Unsupported message type: ${msg.type}`, reqId);
       }
     } catch (err) {
+      if (err instanceof ExecutionActionError) {
+        return errorResponse(err.code, err.message, reqId);
+      }
       if (err instanceof BrowserAdapterError) {
         return errorResponse(err.code, err.message, reqId);
       }

@@ -119,6 +119,56 @@ export function resolveSafeNodeInputs(
         selector: safeResolveString(cfg.selector || ''),
         targetVariable: cfg.variableName,
       };
+    case 'extract_text':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        mode: cfg.mode || 'innerText',
+        targetVariable: cfg.variableName,
+        required: cfg.required !== false,
+      };
+    case 'extract_multiple':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        mode: cfg.mode || 'innerText',
+        maxElements: cfg.maxElements ?? 50,
+        targetVariable: cfg.variableName,
+        required: Boolean(cfg.required),
+      };
+    case 'extract_link':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        targetVariable: cfg.variableName,
+        required: cfg.required !== false,
+      };
+    case 'extract_image_url':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        lazyAttribute: cfg.lazyAttribute ? safeResolveString(cfg.lazyAttribute) : '',
+        multiple: Boolean(cfg.multiple),
+        targetVariable: cfg.variableName,
+        required: cfg.required !== false,
+      };
+    case 'extract_attribute':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        attributeName: safeResolveString(cfg.attributeName || ''),
+        multiple: Boolean(cfg.multiple),
+        targetVariable: cfg.variableName,
+        required: cfg.required !== false,
+      };
+    case 'extract_element_info':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        attributeNames: cfg.attributeNames,
+        targetVariable: cfg.variableName,
+        required: cfg.required !== false,
+      };
     case 'set_variable': {
       const isSensitive = Boolean(cfg.sensitive);
       let previewValue: unknown = cfg.value;

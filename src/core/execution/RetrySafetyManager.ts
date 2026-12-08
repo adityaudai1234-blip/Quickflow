@@ -10,6 +10,12 @@ const READ_ONLY_SAFE_TYPES = new Set<NodeType>([
   'get_attribute',
   'get_input_value',
   'get_element_count',
+  'extract_text',
+  'extract_multiple',
+  'extract_link',
+  'extract_image_url',
+  'extract_attribute',
+  'extract_element_info',
   'set_variable',
   'condition',
   'trigger',
@@ -136,6 +142,11 @@ export function getErrorTroubleshootingSteps(code: ExecutionErrorCode): string[]
       return [
         'Check CSS/XPath syntax in the block Properties Panel.',
         'Ensure dynamic {{variable}} placeholders resolve to a non-empty valid selector.',
+      ];
+    case 'INVALID_ATTRIBUTE':
+      return [
+        'Provide a valid HTML attribute name (for example: href, src, alt, title, data-price, or aria-label).',
+        'Avoid spaces or invalid punctuation inside the attribute name.',
       ];
     case 'INVALID_URL':
       return [

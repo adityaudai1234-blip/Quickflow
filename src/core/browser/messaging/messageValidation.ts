@@ -46,6 +46,13 @@ const VALID_MESSAGE_TYPES = new Set<QuickFlowMessageType>([
   'RUN_WORKFLOW_BY_ID',
   'CREATE_WORKFLOW_FROM_PAGE',
   'SAVE_PAGE_URL_WORKFLOW',
+  'EXECUTE_EXTRACT_TEXT',
+  'EXECUTE_EXTRACT_MULTIPLE',
+  'EXECUTE_EXTRACT_LINK',
+  'EXECUTE_EXTRACT_IMAGE_URL',
+  'EXECUTE_EXTRACT_ATTRIBUTE',
+  'EXECUTE_EXTRACT_ELEMENT_INFO',
+  'TEST_EXTRACTION_SELECTOR',
 ]);
 
 const FORBIDDEN_URL_PROTOCOLS = ['javascript:', 'data:', 'vbscript:', 'file:'];
@@ -601,6 +608,187 @@ export function validateMessagePayload(
           url: p.url.trim(),
           title: typeof p.title === 'string' ? p.title.slice(0, 200) : undefined,
           openInEditor: type === 'CREATE_WORKFLOW_FROM_PAGE' ? p.openInEditor !== false : undefined,
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_TEXT': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_TEXT requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_EXTRACT_TEXT');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          mode: p.mode === 'textContent' ? 'textContent' : 'innerText',
+          trimWhitespace: p.trimWhitespace !== false,
+          normalizeWhitespace: p.normalizeWhitespace !== false,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+          required: p.required !== false,
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_MULTIPLE': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_MULTIPLE requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_EXTRACT_MULTIPLE');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          mode: p.mode === 'textContent' ? 'textContent' : 'innerText',
+          maxElements: typeof p.maxElements === 'number' ? Math.min(Math.max(Math.floor(p.maxElements), 1), 500) : 50,
+          trimWhitespace: p.trimWhitespace !== false,
+          normalizeWhitespace: p.normalizeWhitespace !== false,
+          waitForElement: Boolean(p.waitForElement),
+          timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+          required: Boolean(p.required),
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_LINK': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_LINK requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_EXTRACT_LINK');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          includeText: p.includeText !== false,
+          includeUrl: p.includeUrl !== false,
+          includeHref: p.includeHref !== false,
+          trimWhitespace: p.trimWhitespace !== false,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+          required: p.required !== false,
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_IMAGE_URL': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_IMAGE_URL requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_EXTRACT_IMAGE_URL');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          includeSrc: p.includeSrc !== false,
+          includeRawSrc: p.includeRawSrc !== false,
+          includeAlt: p.includeAlt !== false,
+          includeTitle: Boolean(p.includeTitle),
+          lazyAttribute:
+            typeof p.lazyAttribute === 'string' && p.lazyAttribute.trim()
+              ? p.lazyAttribute.trim().slice(0, 128)
+              : '',
+          multiple: Boolean(p.multiple),
+          maxElements: typeof p.maxElements === 'number' ? Math.min(Math.max(Math.floor(p.maxElements), 1), 500) : 50,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+          required: p.required !== false,
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_ATTRIBUTE': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_ATTRIBUTE requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_EXTRACT_ATTRIBUTE');
+      if (!selCheck.valid) return selCheck;
+      if (typeof p.attributeName !== 'string' || !p.attributeName.trim()) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_ATTRIBUTE requires a non-empty attributeName' };
+      }
+      const attrName = p.attributeName.trim();
+      if (!/^[A-Za-z_:][A-Za-z0-9_.:-]*$/.test(attrName) || attrName.length > 128) {
+        return { valid: false, error: `Invalid HTML attribute name: "${attrName}"` };
+      }
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          attributeName: attrName,
+          multiple: Boolean(p.multiple),
+          maxElements: typeof p.maxElements === 'number' ? Math.min(Math.max(Math.floor(p.maxElements), 1), 500) : 50,
+          trimWhitespace: p.trimWhitespace !== false,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+          required: p.required !== false,
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_ELEMENT_INFO': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_ELEMENT_INFO requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_EXTRACT_ELEMENT_INFO');
+      if (!selCheck.valid) return selCheck;
+      const rawAttrs = Array.isArray(p.attributeNames)
+        ? p.attributeNames
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .map((item) => item.trim())
+            .slice(0, 25)
+        : undefined;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          includeTagName: p.includeTagName !== false,
+          includeText: p.includeText !== false,
+          includeId: p.includeId !== false,
+          includeClasses: p.includeClasses !== false,
+          includeAttributes: p.includeAttributes !== false,
+          attributeNames: rawAttrs,
+          includeUrl: p.includeUrl !== false,
+          trimWhitespace: p.trimWhitespace !== false,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs: typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+          required: p.required !== false,
+        },
+      };
+    }
+
+    case 'TEST_EXTRACTION_SELECTOR': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'TEST_EXTRACTION_SELECTOR requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'TEST_EXTRACTION_SELECTOR');
+      if (!selCheck.valid) return selCheck;
+      const tabId = p.tabId;
+      if (tabId !== undefined && (typeof tabId !== 'number' || !Number.isInteger(tabId) || tabId < 0)) {
+        return { valid: false, error: 'TEST_EXTRACTION_SELECTOR tabId must be a valid integer' };
+      }
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          tabId: typeof tabId === 'number' ? tabId : undefined,
         },
       };
     }

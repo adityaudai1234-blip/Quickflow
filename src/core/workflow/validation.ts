@@ -3,6 +3,12 @@ import {
   ConditionConfig,
   ConditionGroup,
   ConditionRule,
+  ExtractAttributeConfig,
+  ExtractElementInfoConfig,
+  ExtractImageUrlConfig,
+  ExtractLinkConfig,
+  ExtractMultipleConfig,
+  ExtractTextConfig,
   GetAttributeConfig,
   GetElementCountConfig,
   GetInputValueConfig,
@@ -494,6 +500,147 @@ export function validateWorkflow(
             field: 'variableName',
             severity: 'error',
           });
+        }
+        break;
+      }
+
+      case 'extract_text':
+      case 'extract_multiple':
+      case 'extract_link':
+      case 'extract_image_url':
+      case 'extract_attribute':
+      case 'extract_element_info': {
+        const extCfg = config as
+          | ExtractTextConfig
+          | ExtractMultipleConfig
+          | ExtractLinkConfig
+          | ExtractImageUrlConfig
+          | ExtractAttributeConfig
+          | ExtractElementInfoConfig;
+        const label = node.data.label || nodeType;
+
+        if (!extCfg.selector || extCfg.selector.trim() === '') {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Element selector is required.`,
+            nodeId: node.id,
+            field: 'selector',
+            severity: 'error',
+          });
+        } else {
+          checkTemplateField(extCfg.selector, node, 'selector', errors);
+        }
+
+        if (!extCfg.variableName || extCfg.variableName.trim() === '') {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Output variable name is required.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        } else if (!isValidVariableName(extCfg.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Invalid variable name "${extCfg.variableName}".`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+
+        if (extCfg.timeoutMs !== undefined) {
+          const timeoutVal = Number(extCfg.timeoutMs);
+          if (!Number.isFinite(timeoutVal) || timeoutVal < 100 || timeoutVal > 60000) {
+            errors.push({
+              code: 'OUT_OF_RANGE_VALUE',
+              message: `Node "${label}": Timeout must be between 100 and 60000 ms.`,
+              nodeId: node.id,
+              field: 'timeoutMs',
+              severity: 'error',
+            });
+          }
+        }
+
+        if (
+          nodeType === 'extract_multiple' ||
+          ((nodeType === 'extract_image_url' || nodeType === 'extract_attribute') &&
+            Boolean((extCfg as ExtractImageUrlConfig | ExtractAttributeConfig).multiple))
+        ) {
+          const maxEl = Number(
+            (extCfg as ExtractMultipleConfig | ExtractImageUrlConfig | ExtractAttributeConfig)
+              .maxElements
+          );
+          if (
+            (extCfg as ExtractMultipleConfig).maxElements !== undefined &&
+            (!Number.isFinite(maxEl) || maxEl < 1 || maxEl > 500)
+          ) {
+            errors.push({
+              code: 'OUT_OF_RANGE_VALUE',
+              message: `Node "${label}": Max elements must be between 1 and 500.`,
+              nodeId: node.id,
+              field: 'maxElements',
+              severity: 'error',
+            });
+          }
+        }
+
+        if (nodeType === 'extract_image_url') {
+          const imgCfg = extCfg as ExtractImageUrlConfig;
+          if (imgCfg.lazyAttribute) {
+            checkTemplateField(imgCfg.lazyAttribute, node, 'lazyAttribute', errors);
+          }
+        }
+
+        if (nodeType === 'extract_attribute') {
+          const attrCfg = extCfg as ExtractAttributeConfig;
+          if (!attrCfg.attributeName || attrCfg.attributeName.trim() === '') {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Attribute name is required.`,
+              nodeId: node.id,
+              field: 'attributeName',
+              severity: 'error',
+            });
+          } else {
+            checkTemplateField(attrCfg.attributeName, node, 'attributeName', errors);
+            if (
+              !hasDynamicReferences(attrCfg.attributeName) &&
+              !/^[A-Za-z_:][A-Za-z0-9_.:-]*$/.test(attrCfg.attributeName.trim())
+            ) {
+              errors.push({
+                code: 'INVALID_NODE_CONFIG',
+                message: `Node "${label}": Invalid HTML attribute name "${attrCfg.attributeName}".`,
+                nodeId: node.id,
+                field: 'attributeName',
+                severity: 'error',
+              });
+            }
+          }
+        }
+
+        if (nodeType === 'extract_element_info') {
+          const infoCfg = extCfg as ExtractElementInfoConfig;
+          const attrList = Array.isArray(infoCfg.attributeNames)
+            ? infoCfg.attributeNames
+            : typeof infoCfg.attributeNames === 'string'
+            ? infoCfg.attributeNames
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : [];
+          for (const attr of attrList) {
+            if (!/^[A-Za-z_:][A-Za-z0-9_.:-]*$/.test(attr)) {
+              errors.push({
+                code: 'INVALID_NODE_CONFIG',
+                message: `Node "${label}": Invalid attribute name "${attr}" in requested attributes list.`,
+                nodeId: node.id,
+                field: 'attributeNames',
+                severity: 'error',
+              });
+              break;
+            }
+          }
         }
         break;
       }

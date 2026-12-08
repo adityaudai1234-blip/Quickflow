@@ -1,6 +1,6 @@
 import { Workflow, WorkflowEdge, WorkflowNode } from '../workflow/schema';
 import { computeLoopBodyNodeIds, validateWorkflow } from '../workflow/validation';
-import { PHASE6_SUPPORTED_NODE_TYPES } from './NodeExecutorRegistry';
+import { SUPPORTED_EXECUTION_NODE_TYPES } from './NodeExecutorRegistry';
 import {
   DEFAULT_EXECUTION_LIMITS,
   ExecutionError,
@@ -268,7 +268,7 @@ export function validateWorkflowForExecution(
       }
 
       const nodeType = node.data?.nodeType;
-      if (!nodeType || !PHASE6_SUPPORTED_NODE_TYPES.has(nodeType)) {
+      if (!nodeType || !SUPPORTED_EXECUTION_NODE_TYPES.has(nodeType)) {
         errors.push(
           createError(
             executionId,

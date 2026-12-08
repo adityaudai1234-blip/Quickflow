@@ -12,6 +12,7 @@ export type NodeCategory =
   | 'flow'
   | 'browser'
   | 'data'
+  | 'data_extraction'
   | 'logic'
   | 'trigger'
   | 'actions'
@@ -29,6 +30,12 @@ export type NodeType =
   | 'get_attribute'
   | 'get_input_value'
   | 'get_element_count'
+  | 'extract_text'
+  | 'extract_multiple'
+  | 'extract_link'
+  | 'extract_image_url'
+  | 'extract_attribute'
+  | 'extract_element_info'
   | 'set_variable'
   | 'condition'
   | 'loop'
@@ -135,6 +142,90 @@ export interface GetElementCountConfig {
   timeoutMs?: number;
 }
 
+export interface ExtractTextConfig {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  mode: 'textContent' | 'innerText';
+  variableName: string;
+  trimWhitespace: boolean;
+  normalizeWhitespace: boolean;
+  waitForElement: boolean;
+  timeoutMs: number;
+  required: boolean;
+}
+
+export interface ExtractMultipleConfig {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  mode: 'textContent' | 'innerText';
+  maxElements: number;
+  variableName: string;
+  trimWhitespace: boolean;
+  normalizeWhitespace: boolean;
+  waitForElement: boolean;
+  timeoutMs: number;
+  required: boolean;
+}
+
+export interface ExtractLinkConfig {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  variableName: string;
+  includeText: boolean;
+  includeUrl: boolean;
+  includeHref: boolean;
+  trimWhitespace?: boolean;
+  waitForElement: boolean;
+  timeoutMs: number;
+  required: boolean;
+}
+
+export interface ExtractImageUrlConfig {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  variableName: string;
+  includeSrc: boolean;
+  includeRawSrc: boolean;
+  includeAlt: boolean;
+  includeTitle: boolean;
+  lazyAttribute: string;
+  multiple: boolean;
+  maxElements: number;
+  waitForElement: boolean;
+  timeoutMs: number;
+  required: boolean;
+}
+
+export interface ExtractAttributeConfig {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  attributeName: string;
+  variableName: string;
+  multiple: boolean;
+  maxElements: number;
+  trimWhitespace: boolean;
+  waitForElement: boolean;
+  timeoutMs: number;
+  required: boolean;
+}
+
+export interface ExtractElementInfoConfig {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  variableName: string;
+  includeTagName: boolean;
+  includeText: boolean;
+  includeId: boolean;
+  includeClasses: boolean;
+  includeAttributes: boolean;
+  attributeNames: string[] | string;
+  includeUrl: boolean;
+  trimWhitespace?: boolean;
+  waitForElement: boolean;
+  timeoutMs: number;
+  required: boolean;
+}
+
 export interface SetVariableConfig {
   variableName: string;
   variableType: VariableType;
@@ -235,6 +326,12 @@ export type NodeConfiguration =
   | { type: 'get_attribute'; data: GetAttributeConfig }
   | { type: 'get_input_value'; data: GetInputValueConfig }
   | { type: 'get_element_count'; data: GetElementCountConfig }
+  | { type: 'extract_text'; data: ExtractTextConfig }
+  | { type: 'extract_multiple'; data: ExtractMultipleConfig }
+  | { type: 'extract_link'; data: ExtractLinkConfig }
+  | { type: 'extract_image_url'; data: ExtractImageUrlConfig }
+  | { type: 'extract_attribute'; data: ExtractAttributeConfig }
+  | { type: 'extract_element_info'; data: ExtractElementInfoConfig }
   | { type: 'set_variable'; data: SetVariableConfig }
   | { type: 'condition'; data: ConditionConfig }
   | { type: 'loop'; data: LoopConfig }

@@ -10,6 +10,7 @@ export function isValidVariableName(name: string): boolean {
   const trimmed = name.trim();
   if (!trimmed || trimmed.length > 64) return false;
   if (FORBIDDEN_KEYS.has(trimmed)) return false;
+  if (/^quickflow_/i.test(trimmed)) return false;
   return VARIABLE_NAME_REGEX.test(trimmed);
 }
 

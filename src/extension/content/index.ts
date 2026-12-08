@@ -1,12 +1,19 @@
 import { browserAdapter } from '../../core/browser/adapter';
 import {
   ExecuteClickPayload,
+  ExecuteExtractAttributePayload,
+  ExecuteExtractElementInfoPayload,
+  ExecuteExtractImageUrlPayload,
+  ExecuteExtractLinkPayload,
+  ExecuteExtractMultiplePayload,
+  ExecuteExtractTextPayload,
   ExecuteGetAttributePayload,
   ExecuteGetElementCountPayload,
   ExecuteGetElementsDataPayload,
   ExecuteGetInputValuePayload,
   ExecuteGetTextPayload,
   ExecuteTypePayload,
+  TestExtractionSelectorPayload,
   WaitForElementPayload,
 } from '../../core/browser/messaging/messageTypes';
 import {
@@ -25,6 +32,7 @@ import {
   performTypeAction,
   performWaitForElement,
 } from './domActions';
+import { DOMExtractionService } from './DOMExtractionService';
 
 const INIT_FLAG = '__quickflowContentScriptInitialized';
 
@@ -198,6 +206,62 @@ function initQuickFlowContentScript(): void {
 
         case 'WAIT_FOR_ELEMENT': {
           const data = await performWaitForElement(document, msg.payload as WaitForElementPayload);
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_TEXT': {
+          const data = await DOMExtractionService.extractText(
+            document,
+            msg.payload as ExecuteExtractTextPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_MULTIPLE': {
+          const data = await DOMExtractionService.extractMultiple(
+            document,
+            msg.payload as ExecuteExtractMultiplePayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_LINK': {
+          const data = await DOMExtractionService.extractLink(
+            document,
+            msg.payload as ExecuteExtractLinkPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_IMAGE_URL': {
+          const data = await DOMExtractionService.extractImageUrl(
+            document,
+            msg.payload as ExecuteExtractImageUrlPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_ATTRIBUTE': {
+          const data = await DOMExtractionService.extractAttribute(
+            document,
+            msg.payload as ExecuteExtractAttributePayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_ELEMENT_INFO': {
+          const data = await DOMExtractionService.extractElementInfo(
+            document,
+            msg.payload as ExecuteExtractElementInfoPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'TEST_EXTRACTION_SELECTOR': {
+          const data = DOMExtractionService.testSelector(
+            document,
+            msg.payload as TestExtractionSelectorPayload
+          );
           return { ok: true, requestId: msg.requestId, data };
         }
 

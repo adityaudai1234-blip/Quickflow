@@ -988,6 +988,15 @@ function classifyLegacyTemplate(id: string): {
         popularityScore: 80,
         expectedBehavior: 'Builds a dynamic URL from {{targetHost}} and {{searchQuery}} variables and extracts the page heading.',
       };
+    case 'tmpl_phase11_product_info_extractor':
+      return {
+        category: 'Data Extraction',
+        icon: 'FileSearch',
+        featured: true,
+        popularityScore: 96,
+        expectedBehavior:
+          'Navigates to a product page and extracts title text, product list items, link URL, image URL, data-price attribute, and structured element info.',
+      };
     default:
       return {
         category: 'Productivity',

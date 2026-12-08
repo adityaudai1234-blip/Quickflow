@@ -12,6 +12,14 @@ import {
   createTypeTextExecutor,
 } from './executors/browserExecutors';
 import {
+  createExtractAttributeExecutor,
+  createExtractElementInfoExecutor,
+  createExtractImageUrlExecutor,
+  createExtractLinkExecutor,
+  createExtractMultipleExecutor,
+  createExtractTextExecutor,
+} from './executors/extractionExecutors';
+import {
   createEndNodeExecutor,
   createWaitNodeExecutor,
   executeTriggerNode,
@@ -54,6 +62,16 @@ export const PHASE6_SUPPORTED_NODE_TYPES = new Set<NodeType>([
   'end',
 ]);
 
+export const SUPPORTED_EXECUTION_NODE_TYPES = new Set<NodeType>([
+  ...PHASE6_SUPPORTED_NODE_TYPES,
+  'extract_text',
+  'extract_multiple',
+  'extract_link',
+  'extract_image_url',
+  'extract_attribute',
+  'extract_element_info',
+]);
+
 export class NodeExecutorRegistry {
   private readonly executors = new Map<NodeType, NodeExecutorFn>();
 
@@ -69,6 +87,12 @@ export class NodeExecutorRegistry {
     this.executors.set('get_attribute', createGetAttributeExecutor(actions));
     this.executors.set('get_input_value', createGetInputValueExecutor(actions));
     this.executors.set('get_element_count', createGetElementCountExecutor(actions));
+    this.executors.set('extract_text', createExtractTextExecutor(actions));
+    this.executors.set('extract_multiple', createExtractMultipleExecutor(actions));
+    this.executors.set('extract_link', createExtractLinkExecutor(actions));
+    this.executors.set('extract_image_url', createExtractImageUrlExecutor(actions));
+    this.executors.set('extract_attribute', createExtractAttributeExecutor(actions));
+    this.executors.set('extract_element_info', createExtractElementInfoExecutor(actions));
     this.executors.set('set_variable', executeSetVariableNode);
     this.executors.set('condition', executeConditionNode);
     this.executors.set('break', executeBreakNode);

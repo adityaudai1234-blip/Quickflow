@@ -21,6 +21,7 @@ import { getNodeDefinition, normalizeCategory, CATEGORY_METADATA } from '../../c
 import { NodeType, VariableDefinition, VariableType } from '../../core/workflow/schema';
 import { VariablePickerInput } from './VariablePickerInput';
 import { ConditionBuilder } from './ConditionBuilder';
+import { DataExtractionProperties, isDataExtractionNodeType } from './DataExtractionProperties';
 
 export const PropertiesPanel: React.FC = () => {
   const {
@@ -972,6 +973,15 @@ export const PropertiesPanel: React.FC = () => {
                 />
               </div>
             </div>
+          )}
+
+          {/* Phase 11 Data Extraction Nodes */}
+          {isDataExtractionNodeType(selectedNode.data.nodeType) && (
+            <DataExtractionProperties
+              selectedNode={selectedNode}
+              workflow={workflow}
+              updateNodeConfig={updateNodeConfig}
+            />
           )}
 
           {/* Set Variable Node */}

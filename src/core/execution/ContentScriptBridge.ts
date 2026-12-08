@@ -5,12 +5,21 @@ import {
 import {
   AutomationDomResultData,
   ExecuteClickPayload,
+  ExecuteExtractAttributePayload,
+  ExecuteExtractElementInfoPayload,
+  ExecuteExtractImageUrlPayload,
+  ExecuteExtractLinkPayload,
+  ExecuteExtractMultiplePayload,
+  ExecuteExtractTextPayload,
   ExecuteGetAttributePayload,
   ExecuteGetElementCountPayload,
   ExecuteGetElementsDataPayload,
   ExecuteGetInputValuePayload,
   ExecuteGetTextPayload,
   ExecuteTypePayload,
+  QuickFlowMessageType,
+  TestExtractionSelectorPayload,
+  TestExtractionSelectorResult,
   WaitForElementPayload,
 } from '../browser/messaging/messageTypes';
 import { isRestrictedBrowserUrl } from '../browser/messaging/messageValidation';
@@ -49,30 +58,12 @@ export class ContentScriptBridge {
     }
   }
 
-  private async sendAutomationCommand<
-    K extends
-      | 'EXECUTE_CLICK'
-      | 'EXECUTE_TYPE'
-      | 'EXECUTE_GET_TEXT'
-      | 'EXECUTE_GET_ATTRIBUTE'
-      | 'EXECUTE_GET_INPUT_VALUE'
-      | 'EXECUTE_GET_ELEMENT_COUNT'
-      | 'EXECUTE_GET_ELEMENTS_DATA'
-      | 'WAIT_FOR_ELEMENT'
-  >(
+  private async sendAutomationCommand<TResponse = AutomationDomResultData>(
     tabId: number,
-    type: K,
-    payload:
-      | ExecuteClickPayload
-      | ExecuteTypePayload
-      | ExecuteGetTextPayload
-      | ExecuteGetAttributePayload
-      | ExecuteGetInputValuePayload
-      | ExecuteGetElementCountPayload
-      | ExecuteGetElementsDataPayload
-      | WaitForElementPayload,
+    type: QuickFlowMessageType,
+    payload: unknown,
     signal?: AbortSignal
-  ): Promise<AutomationDomResultData> {
+  ): Promise<TResponse> {
     await this.ensureNotAborted(signal);
 
     // Verify tab exists and check for restricted URLs before messaging/injecting
@@ -105,14 +96,44 @@ export class ContentScriptBridge {
 
     const envelope = createMessageEnvelope(type, payload as any);
 
+    const runWithAbort = <T>(promise: Promise<T>): Promise<T> => {
+      if (!signal) return promise;
+      if (signal.aborted) {
+        return Promise.reject(
+          new ExecutionActionError('EXECUTION_CANCELLED', 'Workflow execution was cancelled.', false)
+        );
+      }
+      return new Promise<T>((resolve, reject) => {
+        const onAbort = () => {
+          reject(
+            new ExecutionActionError('EXECUTION_CANCELLED', 'Workflow execution was cancelled.', false)
+          );
+        };
+        signal.addEventListener('abort', onAbort, { once: true });
+        promise.then(
+          (val) => {
+            signal.removeEventListener('abort', onAbort);
+            resolve(val);
+          },
+          (err) => {
+            signal.removeEventListener('abort', onAbort);
+            reject(err);
+          }
+        );
+      });
+    };
+
     const trySend = async (): Promise<unknown> => {
-      return this.adapter.tabs.sendMessage(tabId, envelope);
+      return runWithAbort(this.adapter.tabs.sendMessage(tabId, envelope));
     };
 
     let rawResponse: unknown;
     try {
       rawResponse = await trySend();
     } catch (firstErr) {
+      if (firstErr instanceof ExecutionActionError) {
+        throw firstErr;
+      }
       const isMissingReceiver =
         firstErr instanceof BrowserAdapterError &&
         firstErr.code === 'RECEIVER_UNAVAILABLE';
@@ -179,7 +200,7 @@ export class ContentScriptBridge {
 
     await this.ensureNotAborted(signal);
 
-    const normalized = normalizeMessageResponse<AutomationDomResultData>(
+    const normalized = normalizeMessageResponse<TResponse>(
       rawResponse,
       envelope.requestId
     );
@@ -258,5 +279,66 @@ export class ContentScriptBridge {
     signal?: AbortSignal
   ): Promise<AutomationDomResultData> {
     return this.sendAutomationCommand(tabId, 'WAIT_FOR_ELEMENT', payload, signal);
+  }
+
+  async executeExtractText(
+    tabId: number,
+    payload: ExecuteExtractTextPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_TEXT', payload, signal);
+  }
+
+  async executeExtractMultiple(
+    tabId: number,
+    payload: ExecuteExtractMultiplePayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_MULTIPLE', payload, signal);
+  }
+
+  async executeExtractLink(
+    tabId: number,
+    payload: ExecuteExtractLinkPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_LINK', payload, signal);
+  }
+
+  async executeExtractImageUrl(
+    tabId: number,
+    payload: ExecuteExtractImageUrlPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_IMAGE_URL', payload, signal);
+  }
+
+  async executeExtractAttribute(
+    tabId: number,
+    payload: ExecuteExtractAttributePayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_ATTRIBUTE', payload, signal);
+  }
+
+  async executeExtractElementInfo(
+    tabId: number,
+    payload: ExecuteExtractElementInfoPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_ELEMENT_INFO', payload, signal);
+  }
+
+  async testExtractionSelector(
+    tabId: number,
+    payload: TestExtractionSelectorPayload,
+    signal?: AbortSignal
+  ): Promise<TestExtractionSelectorResult> {
+    return this.sendAutomationCommand<TestExtractionSelectorResult>(
+      tabId,
+      'TEST_EXTRACTION_SELECTOR',
+      payload,
+      signal
+    );
   }
 }
