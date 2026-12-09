@@ -17,8 +17,12 @@ Open QuickFlow from the browser toolbar popup (`Open Full Editor`) or via keyboa
    - **Navigate**: Load a URL in the active tab or a new tab and optionally wait for page load completion.
    - **Click Element / Type Text**: Target page elements with CSS or XPath selectors.
    - **Wait**: Pause for a fixed duration (`ms` or `s`) or wait until a selector becomes visible.
-3. **Data Extraction**:
-   - **Get Text**, **Get Attribute**, **Get Input Value**, and **Get Element Count** save extracted results into workflow variables.
+3. **Data Extraction (Phase 11 & Phase 12)**:
+   - **Element & Page Extraction**: **Get Text**, **Get Attribute**, **Get Input Value**, **Get Element Count**, **Extract Text**, **Extract Multiple Elements**, **Extract Link**, **Extract Image URL**, **Extract Attribute**, and **Extract Element Information** store single values, arrays, or element metadata objects into workflow variables.
+   - **HTML Tables (`extract_html_table`, `extract_table_rows`, `extract_table_columns`)**: Extracts structured headers, row objects/arrays, or specific columns (by header name or 0-based index), automatically expanding `colspan`/`rowspan`, normalizing duplicate headers (`Price`, `Price_2`), and isolating nested tables.
+   - **Structured Metadata (`extract_json_ld`, `extract_microdata`, `extract_open_graph`, `extract_meta_tags`)**: Safely parses `application/ld+json` (`@graph` + `@type` filtering + dot/bracket `jsonPath`), `itemscope`/`itemprop` hierarchies, `og:*` metadata with URL resolution, and `<meta>` tags.
+   - **Repeating Records & Object Composition (`extract_repeating_records`, `build_structured_object`)**: Extracts multi-field item objects from repeating cards/containers in DOM order and combines workflow variables into clean nested JSON objects using field mappings or a safe JSON template.
+   - **Controlled Extraction Preview**: Click **Preview Extraction** inside any Structured Data node's inspector panel to run a read-only preview table or expandable JSON tree against the active browser tab before running the full workflow.
 
 ## 3. Variables, Conditions & Loops
 

@@ -20,7 +20,7 @@ export const DEFAULT_WAIT_TIMEOUT_MS = 5000;
 export const HTML_ATTRIBUTE_NAME_REGEX = /^[A-Za-z_:][A-Za-z0-9_.:-]*$/;
 const UNSAFE_URL_SCHEME_REGEX = /^(javascript|vbscript|data):/i;
 
-function assertNotAborted(signal?: AbortSignal): void {
+export function assertNotAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
     throw new ContentActionError('EXECUTION_CANCELLED', 'Extraction cancelled by user.');
   }
@@ -78,7 +78,7 @@ export function validateAttributeName(rawName: string): string {
   return trimmed;
 }
 
-function queryFirst(
+export function queryFirst(
   doc: Document,
   selector: string,
   selectorType: 'css' | 'xpath' = 'css'
@@ -90,7 +90,7 @@ function queryFirst(
   return doc.querySelector(selector) as HTMLElement | null;
 }
 
-function queryAll(
+export function queryAll(
   doc: Document,
   selector: string,
   selectorType: 'css' | 'xpath' = 'css'
@@ -107,12 +107,12 @@ function queryAll(
   return Array.from(doc.querySelectorAll(selector)) as HTMLElement[];
 }
 
-function clampTimeoutMs(timeoutMs?: number): number {
+export function clampTimeoutMs(timeoutMs?: number): number {
   const num = typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) ? timeoutMs : DEFAULT_WAIT_TIMEOUT_MS;
   return Math.min(Math.max(num, MIN_WAIT_TIMEOUT_MS), MAX_WAIT_TIMEOUT_MS);
 }
 
-function clampMaxElements(maxElements?: number): number {
+export function clampMaxElements(maxElements?: number): number {
   const num =
     typeof maxElements === 'number' && Number.isFinite(maxElements)
       ? Math.floor(maxElements)
@@ -180,7 +180,7 @@ export function resolveSafeUrl(doc: Document, rawValue: string | null): string {
   }
 }
 
-async function waitForMatchedElements(
+export async function waitForMatchedElements(
   doc: Document,
   selector: string,
   selectorType: 'css' | 'xpath',
@@ -274,7 +274,7 @@ function assertNotPasswordValueRead(el: HTMLElement, attributeName: string, sele
   }
 }
 
-function safeReadAttribute(el: HTMLElement, attributeName: string, selector: string): string | null {
+export function safeReadAttribute(el: HTMLElement, attributeName: string, selector: string): string | null {
   assertNotPasswordValueRead(el, attributeName, selector);
   return el.getAttribute(attributeName);
 }

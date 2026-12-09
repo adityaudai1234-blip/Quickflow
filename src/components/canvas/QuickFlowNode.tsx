@@ -70,6 +70,8 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
       ? 'bg-amber-500'
       : category === 'data_extraction'
       ? 'bg-teal-500'
+      : category === 'structured_data'
+      ? 'bg-indigo-500'
       : 'bg-purple-500';
 
   const executionBorderClass =

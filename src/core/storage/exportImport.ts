@@ -59,6 +59,14 @@ export function inferRequiredPermissionsFromNodes(nodes: WorkflowNode[]): string
     'extract_image_url',
     'extract_attribute',
     'extract_element_info',
+    'extract_html_table',
+    'extract_table_rows',
+    'extract_table_columns',
+    'extract_json_ld',
+    'extract_microdata',
+    'extract_open_graph',
+    'extract_meta_tags',
+    'extract_repeating_records',
   ]);
 
   for (const node of nodes) {

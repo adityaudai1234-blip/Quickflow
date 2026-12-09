@@ -16,6 +16,15 @@ const READ_ONLY_SAFE_TYPES = new Set<NodeType>([
   'extract_image_url',
   'extract_attribute',
   'extract_element_info',
+  'extract_html_table',
+  'extract_table_rows',
+  'extract_table_columns',
+  'extract_json_ld',
+  'extract_microdata',
+  'extract_open_graph',
+  'extract_meta_tags',
+  'extract_repeating_records',
+  'build_structured_object',
   'set_variable',
   'condition',
   'trigger',
@@ -195,6 +204,28 @@ export function getErrorTroubleshootingSteps(code: ExecutionErrorCode): string[]
       return [
         'The interrupted step may have side effects or the workflow/tab changed since interruption.',
         'Restart the workflow cleanly or inspect the failed report.',
+      ];
+    case 'TABLE_NOT_FOUND':
+      return [
+        'Verify the table selector targets an existing <table> element on the page.',
+        'If selecting columns by header name, double-check spelling against the table preview headers.',
+      ];
+    case 'INVALID_JSON_LD':
+      return [
+        'The target webpage contains malformed JSON inside a <script type="application/ld+json"> tag.',
+        'Inspect the JSON-LD Preview panel to see which block failed parsing.',
+      ];
+    case 'JSON_PATH_NOT_FOUND':
+      return [
+        'Verify the JSON-LD dot/bracket path (for example offers.price or offers[0].price) matches the page schema.',
+      ];
+    case 'OUTPUT_LIMIT_EXCEEDED':
+      return [
+        'Reduce maxRows/maxRecords or filter JSON-LD with @type, jsonPath, or selectedFields to keep payloads bounded.',
+      ];
+    case 'INVALID_STRUCTURE':
+      return [
+        'Verify structured object field keys, JSON template syntax, and variable types in Build Structured Object.',
       ];
     default:
       return [

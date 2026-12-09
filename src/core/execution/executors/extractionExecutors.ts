@@ -19,7 +19,7 @@ import {
   VariableManager,
 } from '../variables';
 
-function getVarManager(ctx: NodeExecutorContext): VariableManager {
+export function getVarManager(ctx: NodeExecutorContext): VariableManager {
   if (ctx.variableManager) return ctx.variableManager;
   const fallback = new VariableManager();
   for (const [k, v] of Object.entries(ctx.context.variables || {})) {
@@ -28,7 +28,7 @@ function getVarManager(ctx: NodeExecutorContext): VariableManager {
   return fallback;
 }
 
-function storeExtractionResult(
+export function storeExtractionResult(
   ctx: NodeExecutorContext,
   vm: VariableManager,
   variableName: string | undefined,
@@ -68,7 +68,7 @@ function storeExtractionResult(
   );
 }
 
-function resolveSelector(
+export function resolveSelector(
   rawSelector: unknown,
   label: string,
   vm: VariableManager,

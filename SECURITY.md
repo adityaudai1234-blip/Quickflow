@@ -19,6 +19,11 @@ QuickFlow is designed as a **local-first, privacy-respecting browser extension**
 - **Sensitive Variable Protection**: Variables marked `sensitive: true` are redacted (`[REDACTED]`) in `type_text` execution logs, `Set Variable` logs, execution snapshots, desktop notifications, and exported JSON files (values cleared to `""`).
 - **Safe Retry & Recovery Boundaries**: Actions with uncertain side effects are blocked from automatic replay after worker suspension or failures (`RetrySafetyManager`, `RecoveryManager`).
 - **Import Validation Guards**: Imported JSON files enforce a 5 MB payload ceiling, reject prototype-pollution keys (`__proto__`, `constructor`, `prototype`) and excessive nesting, bound workflow/node/edge counts, sanitize metadata strings, and never auto-execute or auto-grant permissions upon import.
+- **Safe Structured Data & Object Composition (Phases 11–12)**:
+  - **Passive DOM & JSON-LD Parsing**: `JSONLDExtractionService` strictly parses `<script type="application/ld+json">` text with `JSON.parse()` and deterministic path tokenization—never executing `<script>` tags or using `eval()` / `new Function()`.
+  - **Prototype Pollution & Circularity Guards**: Structured table parsing, JSON-LD, Microdata, Open Graph, Meta Tags, Repeating Records, and `StructuredObjectBuilder` reject or strip reserved keys (`__proto__`, `constructor`, `prototype`), track object graphs with `WeakSet` cycle detection, clamp nesting depth (max 32 levels), and enforce serialized payload size caps (256 KB default, max 512 KB).
+  - **URL & Sensitive Attribute Hardening**: Link, image, and Open Graph extractors validate URLs safely without navigating or triggering side effects, blocking `javascript:`, `data:`, and `vbscript:` schemes, while password inputs remain blocked from automated reading.
+  - **Controlled Non-Destructive Preview**: Live UI extraction previews dispatch read-only `PREVIEW_STRUCTURED_EXTRACTION` messages through background tab validation with bounded row/item counts and no DOM mutations.
 
 ## Reporting Security Issues
 

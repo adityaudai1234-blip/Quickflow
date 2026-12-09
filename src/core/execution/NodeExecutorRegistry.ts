@@ -20,6 +20,17 @@ import {
   createExtractTextExecutor,
 } from './executors/extractionExecutors';
 import {
+  createExtractHtmlTableExecutor,
+  createExtractJsonLdExecutor,
+  createExtractMetaTagsExecutor,
+  createExtractMicrodataExecutor,
+  createExtractOpenGraphExecutor,
+  createExtractRepeatingRecordsExecutor,
+  createExtractTableColumnsExecutor,
+  createExtractTableRowsExecutor,
+  executeBuildStructuredObjectNode,
+} from './executors/structuredExtractionExecutors';
+import {
   createEndNodeExecutor,
   createWaitNodeExecutor,
   executeTriggerNode,
@@ -70,6 +81,15 @@ export const SUPPORTED_EXECUTION_NODE_TYPES = new Set<NodeType>([
   'extract_image_url',
   'extract_attribute',
   'extract_element_info',
+  'extract_html_table',
+  'extract_table_rows',
+  'extract_table_columns',
+  'extract_json_ld',
+  'extract_microdata',
+  'extract_open_graph',
+  'extract_meta_tags',
+  'extract_repeating_records',
+  'build_structured_object',
 ]);
 
 export class NodeExecutorRegistry {
@@ -93,6 +113,15 @@ export class NodeExecutorRegistry {
     this.executors.set('extract_image_url', createExtractImageUrlExecutor(actions));
     this.executors.set('extract_attribute', createExtractAttributeExecutor(actions));
     this.executors.set('extract_element_info', createExtractElementInfoExecutor(actions));
+    this.executors.set('extract_html_table', createExtractHtmlTableExecutor(actions));
+    this.executors.set('extract_table_rows', createExtractTableRowsExecutor(actions));
+    this.executors.set('extract_table_columns', createExtractTableColumnsExecutor(actions));
+    this.executors.set('extract_json_ld', createExtractJsonLdExecutor(actions));
+    this.executors.set('extract_microdata', createExtractMicrodataExecutor(actions));
+    this.executors.set('extract_open_graph', createExtractOpenGraphExecutor(actions));
+    this.executors.set('extract_meta_tags', createExtractMetaTagsExecutor(actions));
+    this.executors.set('extract_repeating_records', createExtractRepeatingRecordsExecutor(actions));
+    this.executors.set('build_structured_object', executeBuildStructuredObjectNode);
     this.executors.set('set_variable', executeSetVariableNode);
     this.executors.set('condition', executeConditionNode);
     this.executors.set('break', executeBreakNode);

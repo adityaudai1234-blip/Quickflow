@@ -22,6 +22,10 @@ import { NodeType, VariableDefinition, VariableType } from '../../core/workflow/
 import { VariablePickerInput } from './VariablePickerInput';
 import { ConditionBuilder } from './ConditionBuilder';
 import { DataExtractionProperties, isDataExtractionNodeType } from './DataExtractionProperties';
+import {
+  StructuredDataProperties,
+  isStructuredDataNodeType,
+} from './StructuredDataProperties';
 
 export const PropertiesPanel: React.FC = () => {
   const {
@@ -978,6 +982,15 @@ export const PropertiesPanel: React.FC = () => {
           {/* Phase 11 Data Extraction Nodes */}
           {isDataExtractionNodeType(selectedNode.data.nodeType) && (
             <DataExtractionProperties
+              selectedNode={selectedNode}
+              workflow={workflow}
+              updateNodeConfig={updateNodeConfig}
+            />
+          )}
+
+          {/* Phase 12 Structured Data Nodes */}
+          {isStructuredDataNodeType(selectedNode.data.nodeType) && (
+            <StructuredDataProperties
               selectedNode={selectedNode}
               workflow={workflow}
               updateNodeConfig={updateNodeConfig}

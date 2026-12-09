@@ -997,6 +997,33 @@ function classifyLegacyTemplate(id: string): {
         expectedBehavior:
           'Navigates to a product page and extracts title text, product list items, link URL, image URL, data-price attribute, and structured element info.',
       };
+    case 'tmpl_phase12_product_listing_extractor':
+      return {
+        category: 'Data Extraction',
+        icon: 'LayoutList',
+        featured: true,
+        popularityScore: 98,
+        expectedBehavior:
+          'Opens a catalog webpage, extracts repeating product cards with title/price/link mappings, and builds a structured JSON object.',
+      };
+    case 'tmpl_phase12_html_table_extractor':
+      return {
+        category: 'Data Extraction',
+        icon: 'Table',
+        featured: true,
+        popularityScore: 97,
+        expectedBehavior:
+          'Extracts a normalized HTML table (handling spans and headers) and slices target columns into a structured map.',
+      };
+    case 'tmpl_phase12_structured_website_metadata':
+      return {
+        category: 'Data Extraction',
+        icon: 'Code2',
+        featured: true,
+        popularityScore: 95,
+        expectedBehavior:
+          'Extracts Schema.org JSON-LD blocks and Open Graph metadata from the webpage and assembles them into a structured summary object.',
+      };
     default:
       return {
         category: 'Productivity',

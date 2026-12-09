@@ -13,6 +13,7 @@ export type NodeCategory =
   | 'browser'
   | 'data'
   | 'data_extraction'
+  | 'structured_data'
   | 'logic'
   | 'trigger'
   | 'actions'
@@ -36,6 +37,15 @@ export type NodeType =
   | 'extract_image_url'
   | 'extract_attribute'
   | 'extract_element_info'
+  | 'extract_html_table'
+  | 'extract_table_rows'
+  | 'extract_table_columns'
+  | 'extract_json_ld'
+  | 'extract_microdata'
+  | 'extract_open_graph'
+  | 'extract_meta_tags'
+  | 'extract_repeating_records'
+  | 'build_structured_object'
   | 'set_variable'
   | 'condition'
   | 'loop'
@@ -226,6 +236,136 @@ export interface ExtractElementInfoConfig {
   required: boolean;
 }
 
+export interface ExtractHtmlTableConfig {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  variableName: string;
+  hasHeaders: boolean;
+  headerRowIndex?: number;
+  includeFooter?: boolean;
+  outputFormat: 'structured' | 'objects' | 'arrays';
+  maxRows: number;
+  trimWhitespace: boolean;
+  normalizeWhitespace: boolean;
+  waitForElement: boolean;
+  timeoutMs: number;
+  required: boolean;
+}
+
+export interface ExtractTableRowsConfig {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  variableName: string;
+  hasHeaders: boolean;
+  headerRowIndex?: number;
+  startRow?: number;
+  maxRows: number;
+  rowFormat: 'objects' | 'arrays';
+  trimWhitespace: boolean;
+  normalizeWhitespace: boolean;
+  waitForElement: boolean;
+  timeoutMs: number;
+  required: boolean;
+}
+
+export interface ExtractTableColumnsConfig {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  variableName: string;
+  columnNames: string[] | string;
+  hasHeaders: boolean;
+  headerRowIndex?: number;
+  maxRows: number;
+  outputMode: 'map' | 'single_array';
+  trimWhitespace: boolean;
+  normalizeWhitespace: boolean;
+  waitForElement: boolean;
+  timeoutMs: number;
+  required: boolean;
+}
+
+export interface ExtractJsonLdConfig {
+  variableName: string;
+  schemaType?: string;
+  index?: number;
+  extractAll: boolean;
+  jsonPath?: string;
+  selectedFields?: string[] | string;
+  flattenGraph?: boolean;
+  maxOutputBytes?: number;
+  required: boolean;
+}
+
+export interface ExtractMicrodataConfig {
+  variableName: string;
+  itemTypeFilter?: string;
+  rootSelector?: string;
+  multiple: boolean;
+  maxItems: number;
+  includeAttributes: boolean;
+  trimWhitespace: boolean;
+  required: boolean;
+}
+
+export interface ExtractOpenGraphConfig {
+  variableName: string;
+  properties?: string[] | string;
+  resolveUrls: boolean;
+  stripPrefix: boolean;
+  required: boolean;
+}
+
+export interface ExtractMetaTagsConfig {
+  variableName: string;
+  filterNames?: string[] | string;
+  includeStandard: boolean;
+  includeProperty: boolean;
+  includeHttpEquiv: boolean;
+  preserveMultiple: boolean;
+  required: boolean;
+}
+
+export interface RepeatingRecordFieldConfig {
+  id: string;
+  fieldName: string;
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  extractionType: 'text' | 'innerText' | 'attribute' | 'link_url' | 'image_url';
+  attributeName?: string;
+  required?: boolean;
+  trimWhitespace?: boolean;
+  normalizeWhitespace?: boolean;
+  defaultValue?: string;
+}
+
+export interface ExtractRepeatingRecordsConfig {
+  containerSelector: string;
+  containerSelectorType?: 'css' | 'xpath';
+  variableName: string;
+  fields: RepeatingRecordFieldConfig[];
+  maxRecords: number;
+  skipEmptyRecords: boolean;
+  waitForElement: boolean;
+  timeoutMs: number;
+  required: boolean;
+}
+
+export interface StructuredObjectFieldConfig {
+  id: string;
+  key: string;
+  valueTemplate: string;
+  valueType: 'auto' | 'string' | 'number' | 'boolean' | 'json';
+}
+
+export interface BuildStructuredObjectConfig {
+  variableName: string;
+  sourceMode: 'fields' | 'json_template';
+  fields: StructuredObjectFieldConfig[];
+  jsonTemplate?: string;
+  ignoreEmptyFields?: boolean;
+  maxDepth?: number;
+}
+
 export interface SetVariableConfig {
   variableName: string;
   variableType: VariableType;
@@ -332,6 +472,15 @@ export type NodeConfiguration =
   | { type: 'extract_image_url'; data: ExtractImageUrlConfig }
   | { type: 'extract_attribute'; data: ExtractAttributeConfig }
   | { type: 'extract_element_info'; data: ExtractElementInfoConfig }
+  | { type: 'extract_html_table'; data: ExtractHtmlTableConfig }
+  | { type: 'extract_table_rows'; data: ExtractTableRowsConfig }
+  | { type: 'extract_table_columns'; data: ExtractTableColumnsConfig }
+  | { type: 'extract_json_ld'; data: ExtractJsonLdConfig }
+  | { type: 'extract_microdata'; data: ExtractMicrodataConfig }
+  | { type: 'extract_open_graph'; data: ExtractOpenGraphConfig }
+  | { type: 'extract_meta_tags'; data: ExtractMetaTagsConfig }
+  | { type: 'extract_repeating_records'; data: ExtractRepeatingRecordsConfig }
+  | { type: 'build_structured_object'; data: BuildStructuredObjectConfig }
   | { type: 'set_variable'; data: SetVariableConfig }
   | { type: 'condition'; data: ConditionConfig }
   | { type: 'loop'; data: LoopConfig }

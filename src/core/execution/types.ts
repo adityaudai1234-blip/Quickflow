@@ -174,7 +174,13 @@ export type ExecutionErrorCode =
   | 'RECOVERY_UNSAFE'
   | 'RETRY_BLOCKED'
   // Phase 11 Data Extraction error codes
-  | 'INVALID_ATTRIBUTE';
+  | 'INVALID_ATTRIBUTE'
+  // Phase 12 Structured Data & Table Extraction error codes
+  | 'TABLE_NOT_FOUND'
+  | 'INVALID_JSON_LD'
+  | 'JSON_PATH_NOT_FOUND'
+  | 'OUTPUT_LIMIT_EXCEEDED'
+  | 'INVALID_STRUCTURE';
 
 export interface ExecutionLimits {
   maxExecutionSteps: number;

@@ -23,6 +23,7 @@ type PaletteFilter =
   | 'navigation'
   | 'interaction'
   | 'extraction'
+  | 'structured_data'
   | 'variables'
   | 'logic'
   | 'loops'
@@ -48,6 +49,21 @@ const PALETTE_FILTERS: Array<{ id: PaletteFilter; label: string; types?: NodeTyp
       'get_attribute',
       'get_input_value',
       'get_element_count',
+    ],
+  },
+  {
+    id: 'structured_data',
+    label: 'Structured Data',
+    types: [
+      'extract_html_table',
+      'extract_table_rows',
+      'extract_table_columns',
+      'extract_json_ld',
+      'extract_microdata',
+      'extract_open_graph',
+      'extract_meta_tags',
+      'extract_repeating_records',
+      'build_structured_object',
     ],
   },
   { id: 'variables', label: 'Variables', types: ['set_variable'] },

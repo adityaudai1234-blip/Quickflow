@@ -25,6 +25,15 @@ describe('Node Registry', () => {
     'extract_image_url',
     'extract_attribute',
     'extract_element_info',
+    'extract_html_table',
+    'extract_table_rows',
+    'extract_table_columns',
+    'extract_json_ld',
+    'extract_microdata',
+    'extract_open_graph',
+    'extract_meta_tags',
+    'extract_repeating_records',
+    'build_structured_object',
     'set_variable',
     'condition',
     'loop',
@@ -33,9 +42,9 @@ describe('Node Registry', () => {
     'end',
   ];
 
-  it('contains all 22 node types registered through Phase 11', () => {
+  it('contains all 31 node types registered through Phase 12', () => {
     const registeredTypes = Object.keys(NODE_REGISTRY);
-    expect(registeredTypes).toHaveLength(22);
+    expect(registeredTypes).toHaveLength(31);
     expectedTypes.forEach((type) => {
       expect(registeredTypes).toContain(type);
       expect(isValidNodeType(type)).toBe(true);
@@ -73,7 +82,7 @@ describe('Node Registry', () => {
     expect(loopDef.handles.outputs.map((h) => h.id)).toEqual(['body', 'complete']);
   });
 
-  it('has functional summary formatters for all 22 node types', () => {
+  it('has functional summary formatters for all 31 node types', () => {
     getAllNodeDefinitions().forEach((def) => {
       expect(typeof def.summaryFormatter).toBe('function');
       const summary = def.summaryFormatter(def.defaultConfig);
@@ -82,7 +91,7 @@ describe('Node Registry', () => {
     });
   });
 
-  it('organizes nodes into workflow categories including data_extraction', () => {
+  it('organizes nodes into workflow categories including data_extraction and structured_data', () => {
     expect(getNodeDefinition('trigger').category).toBe('flow');
     expect(getNodeDefinition('wait').category).toBe('flow');
     expect(getNodeDefinition('end').category).toBe('flow');
@@ -104,6 +113,16 @@ describe('Node Registry', () => {
     expect(getNodeDefinition('extract_image_url').category).toBe('data_extraction');
     expect(getNodeDefinition('extract_attribute').category).toBe('data_extraction');
     expect(getNodeDefinition('extract_element_info').category).toBe('data_extraction');
+
+    expect(getNodeDefinition('extract_html_table').category).toBe('structured_data');
+    expect(getNodeDefinition('extract_table_rows').category).toBe('structured_data');
+    expect(getNodeDefinition('extract_table_columns').category).toBe('structured_data');
+    expect(getNodeDefinition('extract_json_ld').category).toBe('structured_data');
+    expect(getNodeDefinition('extract_microdata').category).toBe('structured_data');
+    expect(getNodeDefinition('extract_open_graph').category).toBe('structured_data');
+    expect(getNodeDefinition('extract_meta_tags').category).toBe('structured_data');
+    expect(getNodeDefinition('extract_repeating_records').category).toBe('structured_data');
+    expect(getNodeDefinition('build_structured_object').category).toBe('structured_data');
 
     expect(getNodeDefinition('condition').category).toBe('logic');
     expect(getNodeDefinition('loop').category).toBe('logic');

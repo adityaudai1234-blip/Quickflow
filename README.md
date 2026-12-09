@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Version-1.0.0-4F46E5?style=for-the-badge" alt="Version 1.0.0" />
   <img src="https://img.shields.io/badge/Chrome-MV3%20(116%2B)-0EA5E9?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
   <img src="https://img.shields.io/badge/Firefox-MV3%20%2B%20.xpi%20(128%2B)-EA580C?style=for-the-badge&logo=firefox&logoColor=white" alt="Firefox MV3" />
-  <img src="https://img.shields.io/badge/Tests-111%20Passing-10B981?style=for-the-badge" alt="111 Vitest Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-142%20Passing-10B981?style=for-the-badge" alt="142 Vitest Tests Passing" />
 </p>
 <p>
   <img src="https://img.shields.io/badge/React-19-06B6D4?style=flat-square&logo=react&logoColor=white" alt="React 19" />
@@ -31,7 +31,7 @@
 
 - [Overview](#overview)
 - [Core Capabilities](#core-capabilities)
-- [Supported Automation Nodes (16 Blocks)](#supported-automation-nodes-16-blocks)
+- [Supported Automation Nodes (31 Blocks)](#supported-automation-nodes-31-blocks)
 - [Prerequisites](#prerequisites)
 - [Local Development Setup](#local-development-setup)
 - [Build Commands & Artifacts](#build-commands--artifacts)
@@ -75,7 +75,7 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 
 ---
 
-## Supported Automation Nodes (16 Blocks)
+## Supported Automation Nodes (31 Blocks)
 
 | Category | Node Type | Key | Summary |
 | :--- | :--- | :--- | :--- |
@@ -91,6 +91,21 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 | **Data** | **Get Attribute** | `get_attribute` | Reads any HTML attribute (`href`, `src`, `data-*`, `alt`, etc.) into a workflow variable. |
 | **Data** | **Get Input Value** | `get_input_value` | Reads the current `.value` or checkbox/radio state from form inputs, selects, or textareas. |
 | **Data** | **Get Element Count** | `get_element_count` | Counts DOM nodes matching a CSS/XPath selector and saves the numeric count to a variable. |
+| **Data Extraction** | **Extract Text** | `extract_text` | Waits for and extracts normalized `innerText` or `textContent` from an element. |
+| **Data Extraction** | **Extract Multiple Elements** | `extract_multiple` | Extracts text values from up to 500 matching DOM elements in order. |
+| **Data Extraction** | **Extract Link** | `extract_link` | Extracts link text, raw `href`, and resolved absolute URL without navigating. |
+| **Data Extraction** | **Extract Image URL** | `extract_image_url` | Extracts resolved `src`, lazy fallback attributes (`data-src`), `alt`, and `title`. |
+| **Data Extraction** | **Extract Attribute** | `extract_attribute` | Reads `data-*`, `aria-*`, or standard HTML attributes across one or many elements. |
+| **Data Extraction** | **Extract Element Information** | `extract_element_info` | Captures structured element metadata (tag, text, ID, classes, selected attributes, URL). |
+| **Structured Data** | **Extract HTML Table** | `extract_html_table` | Parses tables (`thead`/`tbody`, `colspan`/`rowspan`, nested-table isolation, normalized headers). |
+| **Structured Data** | **Extract Table Rows** | `extract_table_rows` | Extracts sliced table body rows (`startRow`, `maxRows`) as keyed objects or cell arrays. |
+| **Structured Data** | **Extract Table Columns** | `extract_table_columns` | Extracts targeted columns by header name or 0-based index as a column map or single array. |
+| **Structured Data** | **Extract JSON-LD** | `extract_json_ld` | Safely parses `application/ld+json` (`@graph`, `@type`, safe dot/bracket `jsonPath`, bounded bytes). |
+| **Structured Data** | **Extract Microdata** | `extract_microdata` | Captures nested `itemscope`/`itemtype`/`itemprop` trees without child leakage. |
+| **Structured Data** | **Extract Open Graph Metadata** | `extract_open_graph` | Normalizes `og:*` metadata with URL resolution and repeated tag array preservation. |
+| **Structured Data** | **Extract Meta Tags** | `extract_meta_tags` | Reads `<meta>` tags by `name`, `property`, or `http-equiv` with filter options. |
+| **Structured Data** | **Extract Repeating Records** | `extract_repeating_records` | Extracts structured records from repeating containers via scoped relative field mappings. |
+| **Structured Data** | **Build Structured Object** | `build_structured_object` | Composes nested JSON payloads from workflow variables using field paths or safe JSON templates. |
 | **Logic** | **Condition** | `condition` | Branches execution into `True` or `False` handles using single rules, `AND`/`OR` rule groups, or safe expressions. |
 | **Logic** | **Loop** | `loop` | Iterates `Body` -> `Exit` across fixed `count`, `while` rules, `for_each` arrays, or live DOM element collections. |
 | **Logic** | **Break Loop** | `break` | Immediately exits the nearest enclosing `Loop` block and continues from its `Exit` handle. |
@@ -375,13 +390,13 @@ To test permanent `.xpi` installation:
 
 ## Automated Test Suite & Code Quality
 
-QuickFlow ships with **20 Vitest test suites (111 tests)** covering the workflow engine, variable resolver, expression/condition evaluator, loops (`count`/`while`/`for_each`/`elements`/`break`/`continue`), debugger breakpoints & snapshots, template cloning, storage persistence, browser adapters, manifest invariants, import security limits, and error recovery:
+QuickFlow ships with **23 Vitest test suites (142 tests)** covering the workflow engine, variable resolver, expression/condition evaluator, loops (`count`/`while`/`for_each`/`elements`/`break`/`continue`), Phase 11 DOM extraction, Phase 12 structured data & table extraction, debugger breakpoints & snapshots, template cloning, storage persistence, browser adapters, manifest invariants, import security limits, and error recovery:
 
 ```bash
 # Run TypeScript strict typecheck
 npm run typecheck
 
-# Run all 20 Vitest suites (111 tests)
+# Run all 23 Vitest suites (142 tests)
 npm test
 
 # Clean build + verify both Chrome & Firefox packages
@@ -451,14 +466,14 @@ quickflow/
 │   │   ├── shortcuts/             # Shortcut definitions & handlers
 │   │   ├── storage/               # Local-first storage repository & import/export safety
 │   │   ├── templates/             # Reusable workflow templates & categories
-│   │   └── workflow/              # Schema, validation, 16-node registry
+│   │   └── workflow/              # Schema, validation, 31-node registry
 │   ├── extension/
 │   │   ├── background/            # MV3 background service worker / event script
-│   │   ├── content/               # DOM action & extraction content script
+│   │   ├── content/               # DOM action & structured data extraction content script
 │   │   └── popup/                 # Compact popup UI
 │   ├── features/                  # Dashboard, Canvas Editor, Debugger, Logs, Templates
 │   ├── state/                     # Zustand stores (workflow, execution, debug, UI)
-│   └── test/                      # 20 Vitest test suites (111 unit/integration tests)
+│   └── test/                      # 23 Vitest test suites (142 unit/integration tests)
 ├── .github/workflows/ci.yml       # CI pipeline building Chrome .zip + Firefox .zip/.xpi
 ├── ARCHITECTURE.md
 ├── USER_GUIDE.md

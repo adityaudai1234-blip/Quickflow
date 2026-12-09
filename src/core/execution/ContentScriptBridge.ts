@@ -7,9 +7,17 @@ import {
   ExecuteClickPayload,
   ExecuteExtractAttributePayload,
   ExecuteExtractElementInfoPayload,
+  ExecuteExtractHtmlTablePayload,
   ExecuteExtractImageUrlPayload,
+  ExecuteExtractJsonLdPayload,
   ExecuteExtractLinkPayload,
+  ExecuteExtractMetaTagsPayload,
+  ExecuteExtractMicrodataPayload,
   ExecuteExtractMultiplePayload,
+  ExecuteExtractOpenGraphPayload,
+  ExecuteExtractRepeatingRecordsPayload,
+  ExecuteExtractTableColumnsPayload,
+  ExecuteExtractTableRowsPayload,
   ExecuteExtractTextPayload,
   ExecuteGetAttributePayload,
   ExecuteGetElementCountPayload,
@@ -17,6 +25,8 @@ import {
   ExecuteGetInputValuePayload,
   ExecuteGetTextPayload,
   ExecuteTypePayload,
+  PreviewStructuredExtractionPayload,
+  PreviewStructuredExtractionResult,
   QuickFlowMessageType,
   TestExtractionSelectorPayload,
   TestExtractionSelectorResult,
@@ -337,6 +347,83 @@ export class ContentScriptBridge {
     return this.sendAutomationCommand<TestExtractionSelectorResult>(
       tabId,
       'TEST_EXTRACTION_SELECTOR',
+      payload,
+      signal
+    );
+  }
+
+  async executeExtractHtmlTable(
+    tabId: number,
+    payload: ExecuteExtractHtmlTablePayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_HTML_TABLE', payload, signal);
+  }
+
+  async executeExtractTableRows(
+    tabId: number,
+    payload: ExecuteExtractTableRowsPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_TABLE_ROWS', payload, signal);
+  }
+
+  async executeExtractTableColumns(
+    tabId: number,
+    payload: ExecuteExtractTableColumnsPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_TABLE_COLUMNS', payload, signal);
+  }
+
+  async executeExtractJsonLd(
+    tabId: number,
+    payload: ExecuteExtractJsonLdPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_JSON_LD', payload, signal);
+  }
+
+  async executeExtractMicrodata(
+    tabId: number,
+    payload: ExecuteExtractMicrodataPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_MICRODATA', payload, signal);
+  }
+
+  async executeExtractOpenGraph(
+    tabId: number,
+    payload: ExecuteExtractOpenGraphPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_OPEN_GRAPH', payload, signal);
+  }
+
+  async executeExtractMetaTags(
+    tabId: number,
+    payload: ExecuteExtractMetaTagsPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_META_TAGS', payload, signal);
+  }
+
+  async executeExtractRepeatingRecords(
+    tabId: number,
+    payload: ExecuteExtractRepeatingRecordsPayload,
+    signal?: AbortSignal
+  ): Promise<AutomationDomResultData> {
+    return this.sendAutomationCommand(tabId, 'EXECUTE_EXTRACT_REPEATING_RECORDS', payload, signal);
+  }
+
+  async previewStructuredExtraction(
+    tabId: number,
+    payload: PreviewStructuredExtractionPayload,
+    signal?: AbortSignal
+  ): Promise<PreviewStructuredExtractionResult> {
+    return this.sendAutomationCommand<PreviewStructuredExtractionResult>(
+      tabId,
+      'PREVIEW_STRUCTURED_EXTRACTION',
       payload,
       signal
     );

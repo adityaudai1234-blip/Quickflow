@@ -5,6 +5,15 @@ import {
   ConditionRule,
   ExtractAttributeConfig,
   ExtractElementInfoConfig,
+  ExtractHtmlTableConfig,
+  ExtractTableRowsConfig,
+  ExtractTableColumnsConfig,
+  ExtractJsonLdConfig,
+  ExtractMicrodataConfig,
+  ExtractOpenGraphConfig,
+  ExtractMetaTagsConfig,
+  ExtractRepeatingRecordsConfig,
+  BuildStructuredObjectConfig,
   ExtractImageUrlConfig,
   ExtractLinkConfig,
   ExtractMultipleConfig,
@@ -639,6 +648,412 @@ export function validateWorkflow(
                 severity: 'error',
               });
               break;
+            }
+          }
+        }
+        break;
+      }
+
+      case 'extract_html_table':
+      case 'extract_table_rows':
+      case 'extract_table_columns': {
+        const tblCfg = config as
+          | ExtractHtmlTableConfig
+          | ExtractTableRowsConfig
+          | ExtractTableColumnsConfig;
+        const label = node.data.label || nodeType;
+
+        if (!tblCfg.selector || tblCfg.selector.trim() === '') {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Table selector is required.`,
+            nodeId: node.id,
+            field: 'selector',
+            severity: 'error',
+          });
+        } else {
+          checkTemplateField(tblCfg.selector, node, 'selector', errors);
+        }
+
+        if (!tblCfg.variableName || tblCfg.variableName.trim() === '') {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Output variable name is required.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        } else if (!isValidVariableName(tblCfg.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Invalid variable name "${tblCfg.variableName}".`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+
+        if (tblCfg.maxRows !== undefined) {
+          const maxRows = Number(tblCfg.maxRows);
+          if (!Number.isFinite(maxRows) || maxRows < 1 || maxRows > 500) {
+            errors.push({
+              code: 'OUT_OF_RANGE_VALUE',
+              message: `Node "${label}": Max rows must be between 1 and 500.`,
+              nodeId: node.id,
+              field: 'maxRows',
+              severity: 'error',
+            });
+          }
+        }
+
+        if (tblCfg.headerRowIndex !== undefined) {
+          const headerIdx = Number(tblCfg.headerRowIndex);
+          if (!Number.isFinite(headerIdx) || headerIdx < 0 || headerIdx > 50) {
+            errors.push({
+              code: 'OUT_OF_RANGE_VALUE',
+              message: `Node "${label}": Header row index must be between 0 and 50.`,
+              nodeId: node.id,
+              field: 'headerRowIndex',
+              severity: 'error',
+            });
+          }
+        }
+
+        if (nodeType === 'extract_table_rows') {
+          const rowsCfg = tblCfg as ExtractTableRowsConfig;
+          if (rowsCfg.startRow !== undefined) {
+            const startRow = Number(rowsCfg.startRow);
+            if (!Number.isFinite(startRow) || startRow < 0 || startRow > 500) {
+              errors.push({
+                code: 'OUT_OF_RANGE_VALUE',
+                message: `Node "${label}": Start row index must be between 0 and 500.`,
+                nodeId: node.id,
+                field: 'startRow',
+                severity: 'error',
+              });
+            }
+          }
+        }
+
+        if (tblCfg.timeoutMs !== undefined) {
+          const timeoutVal = Number(tblCfg.timeoutMs);
+          if (!Number.isFinite(timeoutVal) || timeoutVal < 100 || timeoutVal > 60000) {
+            errors.push({
+              code: 'OUT_OF_RANGE_VALUE',
+              message: `Node "${label}": Timeout must be between 100 and 60000 ms.`,
+              nodeId: node.id,
+              field: 'timeoutMs',
+              severity: 'error',
+            });
+          }
+        }
+        break;
+      }
+
+      case 'extract_json_ld': {
+        const jldCfg = config as ExtractJsonLdConfig;
+        const label = node.data.label || 'Extract JSON-LD';
+        if (!jldCfg.variableName || jldCfg.variableName.trim() === '') {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Output variable name is required.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        } else if (!isValidVariableName(jldCfg.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Invalid variable name "${jldCfg.variableName}".`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (jldCfg.index !== undefined) {
+          const idx = Number(jldCfg.index);
+          if (!Number.isFinite(idx) || idx < 0 || idx > 100) {
+            errors.push({
+              code: 'OUT_OF_RANGE_VALUE',
+              message: `Node "${label}": JSON-LD block index must be between 0 and 100.`,
+              nodeId: node.id,
+              field: 'index',
+              severity: 'error',
+            });
+          }
+        }
+        if (jldCfg.jsonPath && jldCfg.jsonPath.trim()) {
+          checkTemplateField(jldCfg.jsonPath, node, 'jsonPath', errors);
+          const trimmedPath = jldCfg.jsonPath.trim();
+          if (
+            !hasDynamicReferences(trimmedPath) &&
+            !/^[A-Za-z0-9_@$.[\]-]+$/.test(trimmedPath)
+          ) {
+            errors.push({
+              code: 'INVALID_NODE_CONFIG',
+              message: `Node "${label}": Invalid JSON-LD path expression "${trimmedPath}". Use dot/bracket paths like offers.price or offers[0].price.`,
+              nodeId: node.id,
+              field: 'jsonPath',
+              severity: 'error',
+            });
+          }
+        }
+        break;
+      }
+
+      case 'extract_microdata': {
+        const mdCfg = config as ExtractMicrodataConfig;
+        const label = node.data.label || 'Extract Microdata';
+        if (!mdCfg.variableName || mdCfg.variableName.trim() === '') {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Output variable name is required.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        } else if (!isValidVariableName(mdCfg.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Invalid variable name "${mdCfg.variableName}".`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (mdCfg.rootSelector) {
+          checkTemplateField(mdCfg.rootSelector, node, 'rootSelector', errors);
+        }
+        if (mdCfg.maxItems !== undefined) {
+          const maxItems = Number(mdCfg.maxItems);
+          if (!Number.isFinite(maxItems) || maxItems < 1 || maxItems > 500) {
+            errors.push({
+              code: 'OUT_OF_RANGE_VALUE',
+              message: `Node "${label}": Max items must be between 1 and 500.`,
+              nodeId: node.id,
+              field: 'maxItems',
+              severity: 'error',
+            });
+          }
+        }
+        break;
+      }
+
+      case 'extract_open_graph':
+      case 'extract_meta_tags': {
+        const metaCfg = config as ExtractOpenGraphConfig | ExtractMetaTagsConfig;
+        const label = node.data.label || nodeType;
+        if (!metaCfg.variableName || metaCfg.variableName.trim() === '') {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Output variable name is required.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        } else if (!isValidVariableName(metaCfg.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Invalid variable name "${metaCfg.variableName}".`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'extract_repeating_records': {
+        const rrCfg = config as ExtractRepeatingRecordsConfig;
+        const label = node.data.label || 'Extract Repeating Records';
+        if (!rrCfg.containerSelector || rrCfg.containerSelector.trim() === '') {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Parent container selector is required.`,
+            nodeId: node.id,
+            field: 'containerSelector',
+            severity: 'error',
+          });
+        } else {
+          checkTemplateField(rrCfg.containerSelector, node, 'containerSelector', errors);
+        }
+
+        if (!rrCfg.variableName || rrCfg.variableName.trim() === '') {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Output variable name is required.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        } else if (!isValidVariableName(rrCfg.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Invalid variable name "${rrCfg.variableName}".`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+
+        if (!Array.isArray(rrCfg.fields) || rrCfg.fields.length === 0) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": At least one field mapping is required.`,
+            nodeId: node.id,
+            field: 'fields',
+            severity: 'error',
+          });
+        } else {
+          const seenFieldNames = new Set<string>();
+          for (const [fIdx, field] of rrCfg.fields.entries()) {
+            const fname = (field.fieldName || '').trim();
+            if (!fname) {
+              errors.push({
+                code: 'MISSING_REQUIRED_FIELD',
+                message: `Node "${label}": Field #${fIdx + 1} is missing a field name.`,
+                nodeId: node.id,
+                field: 'fields',
+                severity: 'error',
+              });
+            } else if (/^(__proto__|constructor|prototype)$/.test(fname)) {
+              errors.push({
+                code: 'INVALID_NODE_CONFIG',
+                message: `Node "${label}": Reserved key "${fname}" is not allowed as a field name.`,
+                nodeId: node.id,
+                field: 'fields',
+                severity: 'error',
+              });
+            } else if (seenFieldNames.has(fname)) {
+              errors.push({
+                code: 'INVALID_NODE_CONFIG',
+                message: `Node "${label}": Duplicate field name "${fname}".`,
+                nodeId: node.id,
+                field: 'fields',
+                severity: 'error',
+              });
+            } else {
+              seenFieldNames.add(fname);
+            }
+
+            if (field.extractionType === 'attribute' && !(field.attributeName || '').trim()) {
+              errors.push({
+                code: 'MISSING_REQUIRED_FIELD',
+                message: `Node "${label}": Field "${fname || fIdx + 1}" requires an attribute name.`,
+                nodeId: node.id,
+                field: 'fields',
+                severity: 'error',
+              });
+            }
+          }
+        }
+
+        if (rrCfg.maxRecords !== undefined) {
+          const maxRecs = Number(rrCfg.maxRecords);
+          if (!Number.isFinite(maxRecs) || maxRecs < 1 || maxRecs > 500) {
+            errors.push({
+              code: 'OUT_OF_RANGE_VALUE',
+              message: `Node "${label}": Max records must be between 1 and 500.`,
+              nodeId: node.id,
+              field: 'maxRecords',
+              severity: 'error',
+            });
+          }
+        }
+
+        if (rrCfg.timeoutMs !== undefined) {
+          const timeoutVal = Number(rrCfg.timeoutMs);
+          if (!Number.isFinite(timeoutVal) || timeoutVal < 100 || timeoutVal > 60000) {
+            errors.push({
+              code: 'OUT_OF_RANGE_VALUE',
+              message: `Node "${label}": Timeout must be between 100 and 60000 ms.`,
+              nodeId: node.id,
+              field: 'timeoutMs',
+              severity: 'error',
+            });
+          }
+        }
+        break;
+      }
+
+      case 'build_structured_object': {
+        const objCfg = config as BuildStructuredObjectConfig;
+        const label = node.data.label || 'Build Structured Object';
+        if (!objCfg.variableName || objCfg.variableName.trim() === '') {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Output variable name is required.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        } else if (!isValidVariableName(objCfg.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Invalid variable name "${objCfg.variableName}".`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+
+        if (objCfg.sourceMode === 'json_template') {
+          if (!objCfg.jsonTemplate || !objCfg.jsonTemplate.trim()) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": JSON template cannot be empty in template mode.`,
+              nodeId: node.id,
+              field: 'jsonTemplate',
+              severity: 'error',
+            });
+          } else {
+            checkTemplateField(objCfg.jsonTemplate, node, 'jsonTemplate', errors);
+            try {
+              JSON.parse(objCfg.jsonTemplate);
+            } catch {
+              errors.push({
+                code: 'INVALID_NODE_CONFIG',
+                message: `Node "${label}": JSON template must be valid JSON syntax (wrap {{var}} tokens in quotes).`,
+                nodeId: node.id,
+                field: 'jsonTemplate',
+                severity: 'error',
+              });
+            }
+          }
+        } else {
+          if (!Array.isArray(objCfg.fields) || objCfg.fields.length === 0) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Add at least one field mapping to build a structured object.`,
+              nodeId: node.id,
+              field: 'fields',
+              severity: 'error',
+            });
+          } else {
+            for (const [idx, field] of objCfg.fields.entries()) {
+              const key = (field.key || '').trim();
+              if (!key) {
+                errors.push({
+                  code: 'MISSING_REQUIRED_FIELD',
+                  message: `Node "${label}": Field #${idx + 1} requires a property key path.`,
+                  nodeId: node.id,
+                  field: 'fields',
+                  severity: 'error',
+                });
+              } else if (
+                key.split('.').some((seg) => /^(__proto__|constructor|prototype)$/.test(seg.trim()))
+              ) {
+                errors.push({
+                  code: 'INVALID_NODE_CONFIG',
+                  message: `Node "${label}": Reserved property segment in "${key}" is not allowed.`,
+                  nodeId: node.id,
+                  field: 'fields',
+                  severity: 'error',
+                });
+              }
+              if (field.valueTemplate !== undefined) {
+                checkTemplateField(field.valueTemplate, node, 'fields', errors);
+              }
             }
           }
         }

@@ -40,6 +40,9 @@ function renderShortPreview(value: unknown, sensitive?: boolean): string {
   }
 }
 
+const MAX_TREE_DEPTH = 6;
+const MAX_TREE_ENTRIES = 50;
+
 const CollapsibleJsonNode: React.FC<{ label?: string; data: unknown; depth?: number }> = ({
   label,
   data,
@@ -53,15 +56,28 @@ const CollapsibleJsonNode: React.FC<{ label?: string; data: unknown; depth?: num
       <div className="font-mono text-[11px] flex items-baseline gap-1.5 py-0.5">
         {label !== undefined && <span className="text-slate-500">{label}:</span>}
         <span className="text-indigo-700 dark:text-indigo-300 break-all">
-          {typeof data === 'string' ? `"${data}"` : String(data)}
+          {typeof data === 'string'
+            ? `"${data.length > 240 ? `${data.slice(0, 237)}...` : data}"`
+            : String(data)}
         </span>
       </div>
     );
   }
 
-  const entries = Array.isArray(data)
+  const allEntries = Array.isArray(data)
     ? data.map((v, i) => [String(i), v] as const)
     : Object.entries(data as Record<string, unknown>);
+  const entries = allEntries.slice(0, MAX_TREE_ENTRIES);
+  const truncatedCount = Math.max(0, allEntries.length - entries.length);
+
+  if (depth >= MAX_TREE_DEPTH) {
+    return (
+      <div className="font-mono text-[11px] text-slate-400 py-0.5">
+        {label !== undefined ? `${label}: ` : ''}
+        {Array.isArray(data) ? `[Array(${allEntries.length})]` : `{Object(${allEntries.length})}`}
+      </div>
+    );
+  }
 
   return (
     <div className="font-mono text-[11px]">
@@ -73,7 +89,7 @@ const CollapsibleJsonNode: React.FC<{ label?: string; data: unknown; depth?: num
         {open ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
         {label !== undefined && <span className="text-slate-500">{label}:</span>}
         <span className="text-slate-500">
-          {Array.isArray(data) ? `Array(${entries.length})` : `Object(${entries.length})`}
+          {Array.isArray(data) ? `Array(${allEntries.length})` : `Object(${allEntries.length})`}
         </span>
       </button>
       {open && (
@@ -81,6 +97,11 @@ const CollapsibleJsonNode: React.FC<{ label?: string; data: unknown; depth?: num
           {entries.map(([k, v]) => (
             <CollapsibleJsonNode key={k} label={k} data={v} depth={depth + 1} />
           ))}
+          {truncatedCount > 0 && (
+            <div className="text-[10px] text-slate-400 py-0.5">
+              +{truncatedCount} more entries omitted in inspector preview
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -188,6 +188,35 @@ export function buildWorkflowFromPageUrl(
   };
 }
 
+async function resolveAccessiblePreviewTabId(
+  adapter: IBrowserCompatibilityAdapter,
+  explicitTabId?: number
+): Promise<number | null> {
+  if (typeof explicitTabId === 'number') {
+    return explicitTabId;
+  }
+  const active = await adapter.tabs.getActiveTab();
+  if (active && active.id !== null && !isRestrictedBrowserUrl(active.url || '')) {
+    return active.id;
+  }
+  try {
+    const tabs = await adapter.tabs.listTabs({});
+    const webTab = tabs.find(
+      (t) =>
+        t.id !== null &&
+        typeof t.url === 'string' &&
+        /^https?:\/\//i.test(t.url) &&
+        !isRestrictedBrowserUrl(t.url)
+    );
+    if (webTab && webTab.id !== null) {
+      return webTab.id;
+    }
+  } catch {
+    // ignore if tabs listing permission is not granted
+  }
+  return null;
+}
+
 /**
  * Creates a validated, modular runtime message handler for Chrome MV3 Service Worker
  * and Firefox WebExtensions background scripts.
@@ -626,31 +655,7 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
             selectorType?: 'css' | 'xpath';
             tabId?: number;
           };
-          let targetTabId = payload.tabId ?? null;
-
-          if (targetTabId === null) {
-            const active = await adapter.tabs.getActiveTab();
-            if (active && active.id !== null && !isRestrictedBrowserUrl(active.url || '')) {
-              targetTabId = active.id;
-            } else {
-              try {
-                const tabs = await adapter.tabs.listTabs({});
-                const webTab = tabs.find(
-                  (t) =>
-                    t.id !== null &&
-                    typeof t.url === 'string' &&
-                    /^https?:\/\//i.test(t.url) &&
-                    !isRestrictedBrowserUrl(t.url)
-                );
-                if (webTab && webTab.id !== null) {
-                  targetTabId = webTab.id;
-                }
-              } catch {
-                // ignore if tabs listing permission is not granted
-              }
-            }
-          }
-
+          const targetTabId = await resolveAccessiblePreviewTabId(adapter, payload.tabId);
           if (targetTabId === null) {
             return errorResponse(
               'RESTRICTED_PAGE',
@@ -663,6 +668,25 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
           const result = await bridge.testExtractionSelector(targetTabId, {
             selector: payload.selector,
             selectorType: payload.selectorType,
+          });
+          return successResponse(result, reqId);
+        }
+
+        case 'PREVIEW_STRUCTURED_EXTRACTION': {
+          const payload = msg.payload as import('../../core/browser/messaging/messageTypes').PreviewStructuredExtractionPayload;
+          const targetTabId = await resolveAccessiblePreviewTabId(adapter, payload.tabId);
+          if (targetTabId === null) {
+            return errorResponse(
+              'RESTRICTED_PAGE',
+              'No accessible webpage tab is active. Open or focus a normal http:// or https:// tab to preview structured extraction.',
+              reqId
+            );
+          }
+
+          const bridge = new ContentScriptBridge(adapter);
+          const result = await bridge.previewStructuredExtraction(targetTabId, {
+            nodeType: payload.nodeType,
+            config: payload.config,
           });
           return successResponse(result, reqId);
         }

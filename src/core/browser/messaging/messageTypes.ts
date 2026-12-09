@@ -64,7 +64,17 @@ export type QuickFlowMessageType =
   | 'EXECUTE_EXTRACT_IMAGE_URL'
   | 'EXECUTE_EXTRACT_ATTRIBUTE'
   | 'EXECUTE_EXTRACT_ELEMENT_INFO'
-  | 'TEST_EXTRACTION_SELECTOR';
+  | 'TEST_EXTRACTION_SELECTOR'
+  // Phase 12 Structured Data & Table Extraction Messages
+  | 'EXECUTE_EXTRACT_HTML_TABLE'
+  | 'EXECUTE_EXTRACT_TABLE_ROWS'
+  | 'EXECUTE_EXTRACT_TABLE_COLUMNS'
+  | 'EXECUTE_EXTRACT_JSON_LD'
+  | 'EXECUTE_EXTRACT_MICRODATA'
+  | 'EXECUTE_EXTRACT_OPEN_GRAPH'
+  | 'EXECUTE_EXTRACT_META_TAGS'
+  | 'EXECUTE_EXTRACT_REPEATING_RECORDS'
+  | 'PREVIEW_STRUCTURED_EXTRACTION';
 
 export interface ExecuteClickPayload {
   selector: string;
@@ -220,6 +230,128 @@ export interface TestExtractionSelectorResult {
   url?: string;
 }
 
+export interface ExecuteExtractHtmlTablePayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  hasHeaders?: boolean;
+  headerRowIndex?: number;
+  includeFooter?: boolean;
+  outputFormat?: 'structured' | 'objects' | 'arrays';
+  maxRows?: number;
+  trimWhitespace?: boolean;
+  normalizeWhitespace?: boolean;
+  waitForElement?: boolean;
+  timeoutMs?: number;
+  required?: boolean;
+}
+
+export interface ExecuteExtractTableRowsPayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  hasHeaders?: boolean;
+  headerRowIndex?: number;
+  startRow?: number;
+  maxRows?: number;
+  rowFormat?: 'objects' | 'arrays';
+  trimWhitespace?: boolean;
+  normalizeWhitespace?: boolean;
+  waitForElement?: boolean;
+  timeoutMs?: number;
+  required?: boolean;
+}
+
+export interface ExecuteExtractTableColumnsPayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  columnNames?: string[];
+  hasHeaders?: boolean;
+  headerRowIndex?: number;
+  maxRows?: number;
+  outputMode?: 'map' | 'single_array';
+  trimWhitespace?: boolean;
+  normalizeWhitespace?: boolean;
+  waitForElement?: boolean;
+  timeoutMs?: number;
+  required?: boolean;
+}
+
+export interface ExecuteExtractJsonLdPayload {
+  schemaType?: string;
+  index?: number;
+  extractAll?: boolean;
+  jsonPath?: string;
+  selectedFields?: string[];
+  flattenGraph?: boolean;
+  maxOutputBytes?: number;
+  required?: boolean;
+}
+
+export interface ExecuteExtractMicrodataPayload {
+  itemTypeFilter?: string;
+  rootSelector?: string;
+  multiple?: boolean;
+  maxItems?: number;
+  includeAttributes?: boolean;
+  trimWhitespace?: boolean;
+  required?: boolean;
+}
+
+export interface ExecuteExtractOpenGraphPayload {
+  properties?: string[];
+  resolveUrls?: boolean;
+  stripPrefix?: boolean;
+  required?: boolean;
+}
+
+export interface ExecuteExtractMetaTagsPayload {
+  filterNames?: string[];
+  includeStandard?: boolean;
+  includeProperty?: boolean;
+  includeHttpEquiv?: boolean;
+  preserveMultiple?: boolean;
+  required?: boolean;
+}
+
+export interface ExecuteExtractRepeatingRecordsPayload {
+  containerSelector: string;
+  containerSelectorType?: 'css' | 'xpath';
+  fields: import('../../workflow/schema').RepeatingRecordFieldConfig[];
+  maxRecords?: number;
+  skipEmptyRecords?: boolean;
+  waitForElement?: boolean;
+  timeoutMs?: number;
+  required?: boolean;
+}
+
+export type PreviewStructuredNodeType =
+  | 'extract_html_table'
+  | 'extract_table_rows'
+  | 'extract_table_columns'
+  | 'extract_json_ld'
+  | 'extract_microdata'
+  | 'extract_open_graph'
+  | 'extract_meta_tags'
+  | 'extract_repeating_records';
+
+export interface PreviewStructuredExtractionPayload {
+  nodeType: PreviewStructuredNodeType;
+  config: Record<string, unknown>;
+  tabId?: number;
+}
+
+export interface PreviewStructuredExtractionResult {
+  found: boolean;
+  nodeType: PreviewStructuredNodeType;
+  summary: string;
+  count: number;
+  headers?: string[];
+  columns?: string[];
+  sampleData: unknown;
+  warnings: string[];
+  error?: string;
+  url?: string;
+}
+
 export interface MessagePayloadMap {
   GET_EXTENSION_STATUS: undefined;
   GET_BROWSER_INFO: undefined;
@@ -293,6 +425,15 @@ export interface MessagePayloadMap {
   EXECUTE_EXTRACT_ATTRIBUTE: ExecuteExtractAttributePayload;
   EXECUTE_EXTRACT_ELEMENT_INFO: ExecuteExtractElementInfoPayload;
   TEST_EXTRACTION_SELECTOR: TestExtractionSelectorPayload;
+  EXECUTE_EXTRACT_HTML_TABLE: ExecuteExtractHtmlTablePayload;
+  EXECUTE_EXTRACT_TABLE_ROWS: ExecuteExtractTableRowsPayload;
+  EXECUTE_EXTRACT_TABLE_COLUMNS: ExecuteExtractTableColumnsPayload;
+  EXECUTE_EXTRACT_JSON_LD: ExecuteExtractJsonLdPayload;
+  EXECUTE_EXTRACT_MICRODATA: ExecuteExtractMicrodataPayload;
+  EXECUTE_EXTRACT_OPEN_GRAPH: ExecuteExtractOpenGraphPayload;
+  EXECUTE_EXTRACT_META_TAGS: ExecuteExtractMetaTagsPayload;
+  EXECUTE_EXTRACT_REPEATING_RECORDS: ExecuteExtractRepeatingRecordsPayload;
+  PREVIEW_STRUCTURED_EXTRACTION: PreviewStructuredExtractionPayload;
 }
 
 export interface WorkflowSummaryItem {
@@ -332,7 +473,15 @@ export interface AutomationDomResultData {
     | 'extract_link'
     | 'extract_image_url'
     | 'extract_attribute'
-    | 'extract_element_info';
+    | 'extract_element_info'
+    | 'extract_html_table'
+    | 'extract_table_rows'
+    | 'extract_table_columns'
+    | 'extract_json_ld'
+    | 'extract_microdata'
+    | 'extract_open_graph'
+    | 'extract_meta_tags'
+    | 'extract_repeating_records';
   selector: string;
   tagName?: string;
   textPreview?: string;
@@ -345,6 +494,8 @@ export interface AutomationDomResultData {
   found?: boolean;
   extractedValue?: unknown;
   matchCount?: number;
+  headers?: string[];
+  warnings?: string[];
 }
 
 export interface MessageResponseMap {
@@ -478,6 +629,15 @@ export interface MessageResponseMap {
   EXECUTE_EXTRACT_ATTRIBUTE: AutomationDomResultData;
   EXECUTE_EXTRACT_ELEMENT_INFO: AutomationDomResultData;
   TEST_EXTRACTION_SELECTOR: TestExtractionSelectorResult;
+  EXECUTE_EXTRACT_HTML_TABLE: AutomationDomResultData;
+  EXECUTE_EXTRACT_TABLE_ROWS: AutomationDomResultData;
+  EXECUTE_EXTRACT_TABLE_COLUMNS: AutomationDomResultData;
+  EXECUTE_EXTRACT_JSON_LD: AutomationDomResultData;
+  EXECUTE_EXTRACT_MICRODATA: AutomationDomResultData;
+  EXECUTE_EXTRACT_OPEN_GRAPH: AutomationDomResultData;
+  EXECUTE_EXTRACT_META_TAGS: AutomationDomResultData;
+  EXECUTE_EXTRACT_REPEATING_RECORDS: AutomationDomResultData;
+  PREVIEW_STRUCTURED_EXTRACTION: PreviewStructuredExtractionResult;
 }
 
 export interface QuickFlowMessageEnvelope<K extends QuickFlowMessageType = QuickFlowMessageType> {

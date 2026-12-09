@@ -17,6 +17,15 @@ import {
   ExtractImageUrlConfig,
   ExtractAttributeConfig,
   ExtractElementInfoConfig,
+  ExtractHtmlTableConfig,
+  ExtractTableRowsConfig,
+  ExtractTableColumnsConfig,
+  ExtractJsonLdConfig,
+  ExtractMicrodataConfig,
+  ExtractOpenGraphConfig,
+  ExtractMetaTagsConfig,
+  ExtractRepeatingRecordsConfig,
+  BuildStructuredObjectConfig,
   SetVariableConfig,
   ConditionConfig,
   LoopConfig,
@@ -60,7 +69,7 @@ export interface NodeDefinition<TConfig = Record<string, unknown>> {
  */
 export function normalizeCategory(
   category: string
-): 'flow' | 'browser' | 'data' | 'data_extraction' | 'logic' {
+): 'flow' | 'browser' | 'data' | 'data_extraction' | 'structured_data' | 'logic' {
   switch (category) {
     case 'flow':
     case 'trigger':
@@ -73,6 +82,8 @@ export function normalizeCategory(
       return 'data';
     case 'data_extraction':
       return 'data_extraction';
+    case 'structured_data':
+      return 'structured_data';
     case 'logic':
     case 'control':
       return 'logic';
@@ -82,7 +93,7 @@ export function normalizeCategory(
 }
 
 export const CATEGORY_METADATA: Record<
-  'flow' | 'browser' | 'data' | 'data_extraction' | 'logic',
+  'flow' | 'browser' | 'data' | 'data_extraction' | 'structured_data' | 'logic',
   { label: string; description: string; color: string; badge: string }
 > = {
   flow: {
@@ -108,6 +119,12 @@ export const CATEGORY_METADATA: Record<
     description: 'Structured webpage text, links, images, attributes, and DOM metadata extraction',
     color: 'teal',
     badge: 'bg-teal-100 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300',
+  },
+  structured_data: {
+    label: 'Structured Data',
+    description: 'HTML tables, JSON-LD, Microdata, Open Graph, meta tags, repeating records, and object assembly',
+    color: 'indigo',
+    badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300',
   },
   logic: {
     label: 'Logic',
@@ -727,6 +744,374 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     summaryFormatter: (cfg: ExtractElementInfoConfig) => {
       const sel = cfg.selector ? (cfg.selector.length > 14 ? cfg.selector.slice(0, 12) + '...' : cfg.selector) : 'element';
       return `Info(${sel}) → $${cfg.variableName || 'elementInfo'}`;
+    },
+  },
+
+  // Structured Data Category (Phase 12)
+  extract_html_table: {
+    type: 'extract_html_table',
+    label: 'Extract HTML Table',
+    shortLabel: 'HTML Table',
+    description: 'Parses an HTML table into normalized headers and rows with colspan/rowspan and nested-table safety.',
+    category: 'structured_data',
+    icon: 'Table',
+    color: {
+      bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
+      border: 'border-indigo-500/30 dark:border-indigo-500/40',
+      accent: 'text-indigo-600 dark:text-indigo-400',
+      text: 'text-indigo-950 dark:text-indigo-100',
+      badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300',
+    },
+    defaultConfig: {
+      selector: 'table',
+      selectorType: 'css',
+      variableName: 'tableData',
+      hasHeaders: true,
+      headerRowIndex: 0,
+      includeFooter: false,
+      outputFormat: 'structured',
+      maxRows: 200,
+      trimWhitespace: true,
+      normalizeWhitespace: true,
+      waitForElement: true,
+      timeoutMs: 5000,
+      required: true,
+    } as ExtractHtmlTableConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractHtmlTableConfig) => {
+      const sel = cfg.selector ? (cfg.selector.length > 14 ? cfg.selector.slice(0, 12) + '..' : cfg.selector) : 'table';
+      return `Table(${sel}) → $${cfg.variableName || 'tableData'}`;
+    },
+  },
+
+  extract_table_rows: {
+    type: 'extract_table_rows',
+    label: 'Extract Table Rows',
+    shortLabel: 'Table Rows',
+    description: 'Extracts HTML table body rows as structured row objects or arrays with range and max row limits.',
+    category: 'structured_data',
+    icon: 'Rows3',
+    color: {
+      bg: 'bg-cyan-500/10 dark:bg-cyan-500/20',
+      border: 'border-cyan-500/30 dark:border-cyan-500/40',
+      accent: 'text-cyan-600 dark:text-cyan-400',
+      text: 'text-cyan-950 dark:text-cyan-100',
+      badge: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-300',
+    },
+    defaultConfig: {
+      selector: 'table',
+      selectorType: 'css',
+      variableName: 'tableRows',
+      hasHeaders: true,
+      headerRowIndex: 0,
+      startRow: 0,
+      maxRows: 100,
+      rowFormat: 'objects',
+      trimWhitespace: true,
+      normalizeWhitespace: true,
+      waitForElement: true,
+      timeoutMs: 5000,
+      required: true,
+    } as ExtractTableRowsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractTableRowsConfig) => {
+      const sel = cfg.selector ? (cfg.selector.length > 14 ? cfg.selector.slice(0, 12) + '..' : cfg.selector) : 'table';
+      return `Rows(${sel}, max ${cfg.maxRows ?? 100}) → $${cfg.variableName || 'tableRows'}`;
+    },
+  },
+
+  extract_table_columns: {
+    type: 'extract_table_columns',
+    label: 'Extract Table Columns',
+    shortLabel: 'Columns',
+    description: 'Extracts selected columns from an HTML table by header name or 0-based index.',
+    category: 'structured_data',
+    icon: 'Columns3',
+    color: {
+      bg: 'bg-teal-500/10 dark:bg-teal-500/20',
+      border: 'border-teal-500/30 dark:border-teal-500/40',
+      accent: 'text-teal-600 dark:text-teal-400',
+      text: 'text-teal-950 dark:text-teal-100',
+      badge: 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300',
+    },
+    defaultConfig: {
+      selector: 'table',
+      selectorType: 'css',
+      variableName: 'tableColumns',
+      columnNames: [],
+      hasHeaders: true,
+      headerRowIndex: 0,
+      maxRows: 200,
+      outputMode: 'map',
+      trimWhitespace: true,
+      normalizeWhitespace: true,
+      waitForElement: true,
+      timeoutMs: 5000,
+      required: true,
+    } as ExtractTableColumnsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractTableColumnsConfig) => {
+      const cols = Array.isArray(cfg.columnNames)
+        ? cfg.columnNames.join(', ')
+        : cfg.columnNames || 'all';
+      const label = cols ? (cols.length > 14 ? cols.slice(0, 12) + '..' : cols) : 'all';
+      return `Cols(${label}) → $${cfg.variableName || 'tableColumns'}`;
+    },
+  },
+
+  extract_json_ld: {
+    type: 'extract_json_ld',
+    label: 'Extract JSON-LD',
+    shortLabel: 'JSON-LD',
+    description: 'Safely parses application/ld+json blocks with @graph traversal, @type filtering, and path selection.',
+    category: 'structured_data',
+    icon: 'Code2',
+    color: {
+      bg: 'bg-violet-500/10 dark:bg-violet-500/20',
+      border: 'border-violet-500/30 dark:border-violet-500/40',
+      accent: 'text-violet-600 dark:text-violet-400',
+      text: 'text-violet-950 dark:text-violet-100',
+      badge: 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300',
+    },
+    defaultConfig: {
+      variableName: 'jsonLdData',
+      schemaType: '',
+      index: 0,
+      extractAll: false,
+      jsonPath: '',
+      selectedFields: [],
+      flattenGraph: true,
+      maxOutputBytes: 262144,
+      required: false,
+    } as ExtractJsonLdConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractJsonLdConfig) => {
+      const typeLabel = cfg.schemaType || (cfg.extractAll ? 'all' : 'first');
+      return `JSON-LD(${typeLabel}) → $${cfg.variableName || 'jsonLdData'}`;
+    },
+  },
+
+  extract_microdata: {
+    type: 'extract_microdata',
+    label: 'Extract Microdata',
+    shortLabel: 'Microdata',
+    description: 'Extracts HTML Microdata itemscope/itemtype/itemprop hierarchies without merging nested items.',
+    category: 'structured_data',
+    icon: 'Boxes',
+    color: {
+      bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
+      border: 'border-indigo-500/30 dark:border-indigo-500/40',
+      accent: 'text-indigo-600 dark:text-indigo-400',
+      text: 'text-indigo-950 dark:text-indigo-100',
+      badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300',
+    },
+    defaultConfig: {
+      variableName: 'microdataItems',
+      itemTypeFilter: '',
+      rootSelector: '',
+      multiple: true,
+      maxItems: 50,
+      includeAttributes: true,
+      trimWhitespace: true,
+      required: false,
+    } as ExtractMicrodataConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractMicrodataConfig) => {
+      const filter = cfg.itemTypeFilter ? cfg.itemTypeFilter.split('/').pop() : 'all';
+      return `Microdata(${filter}) → $${cfg.variableName || 'microdataItems'}`;
+    },
+  },
+
+  extract_open_graph: {
+    type: 'extract_open_graph',
+    label: 'Extract Open Graph Metadata',
+    shortLabel: 'Open Graph',
+    description: 'Extracts normalized og:* metadata tags with relative URL resolution and repeated tag support.',
+    category: 'structured_data',
+    icon: 'Share2',
+    color: {
+      bg: 'bg-sky-500/10 dark:bg-sky-500/20',
+      border: 'border-sky-500/30 dark:border-sky-500/40',
+      accent: 'text-sky-600 dark:text-sky-400',
+      text: 'text-sky-950 dark:text-sky-100',
+      badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+    },
+    defaultConfig: {
+      variableName: 'openGraphData',
+      properties: [],
+      resolveUrls: true,
+      stripPrefix: false,
+      required: false,
+    } as ExtractOpenGraphConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractOpenGraphConfig) => {
+      return `og:* → $${cfg.variableName || 'openGraphData'}`;
+    },
+  },
+
+  extract_meta_tags: {
+    type: 'extract_meta_tags',
+    label: 'Extract Meta Tags',
+    shortLabel: 'Meta Tags',
+    description: 'Extracts page <meta> tags by name, property, or http-equiv while preserving repeated values.',
+    category: 'structured_data',
+    icon: 'Tags',
+    color: {
+      bg: 'bg-teal-500/10 dark:bg-teal-500/20',
+      border: 'border-teal-500/30 dark:border-teal-500/40',
+      accent: 'text-teal-600 dark:text-teal-400',
+      text: 'text-teal-950 dark:text-teal-100',
+      badge: 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300',
+    },
+    defaultConfig: {
+      variableName: 'metaTags',
+      filterNames: [],
+      includeStandard: true,
+      includeProperty: true,
+      includeHttpEquiv: false,
+      preserveMultiple: true,
+      required: false,
+    } as ExtractMetaTagsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractMetaTagsConfig) => {
+      return `<meta> → $${cfg.variableName || 'metaTags'}`;
+    },
+  },
+
+  extract_repeating_records: {
+    type: 'extract_repeating_records',
+    label: 'Extract Repeating Records',
+    shortLabel: 'Records',
+    description: 'Extracts structured item objects from repeating cards, search results, or list rows using relative field selectors.',
+    category: 'structured_data',
+    icon: 'LayoutList',
+    color: {
+      bg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
+      border: 'border-emerald-500/30 dark:border-emerald-500/40',
+      accent: 'text-emerald-600 dark:text-emerald-400',
+      text: 'text-emerald-950 dark:text-emerald-100',
+      badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
+    },
+    defaultConfig: {
+      containerSelector: '.product-card',
+      containerSelectorType: 'css',
+      variableName: 'extractedRecords',
+      fields: [
+        {
+          id: 'f_title',
+          fieldName: 'title',
+          selector: '.title, h2, h3',
+          extractionType: 'innerText',
+          required: true,
+          trimWhitespace: true,
+          normalizeWhitespace: true,
+        },
+        {
+          id: 'f_price',
+          fieldName: 'price',
+          selector: '.price',
+          extractionType: 'innerText',
+          required: false,
+          trimWhitespace: true,
+          normalizeWhitespace: true,
+          defaultValue: '',
+        },
+        {
+          id: 'f_url',
+          fieldName: 'url',
+          selector: 'a',
+          extractionType: 'link_url',
+          required: false,
+          trimWhitespace: true,
+        },
+      ],
+      maxRecords: 50,
+      skipEmptyRecords: true,
+      waitForElement: true,
+      timeoutMs: 5000,
+      required: false,
+    } as ExtractRepeatingRecordsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: ExtractRepeatingRecordsConfig) => {
+      const sel = cfg.containerSelector
+        ? cfg.containerSelector.length > 13
+          ? cfg.containerSelector.slice(0, 11) + '..'
+          : cfg.containerSelector
+        : 'items';
+      const count = Array.isArray(cfg.fields) ? cfg.fields.length : 0;
+      return `${sel}[${count}f] → $${cfg.variableName || 'extractedRecords'}`;
+    },
+  },
+
+  build_structured_object: {
+    type: 'build_structured_object',
+    label: 'Build Structured Object',
+    shortLabel: 'Build Object',
+    description: 'Assembles extracted variables into a clean nested JSON object or record payload.',
+    category: 'structured_data',
+    icon: 'PackagePlus',
+    color: {
+      bg: 'bg-amber-500/10 dark:bg-amber-500/20',
+      border: 'border-amber-500/30 dark:border-amber-500/40',
+      accent: 'text-amber-600 dark:text-amber-400',
+      text: 'text-amber-950 dark:text-amber-100',
+      badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300',
+    },
+    defaultConfig: {
+      variableName: 'structuredOutput',
+      sourceMode: 'fields',
+      fields: [
+        {
+          id: 'obj_title',
+          key: 'pageTitle',
+          valueTemplate: '{{openGraphData.og:title}}',
+          valueType: 'auto',
+        },
+        {
+          id: 'obj_items',
+          key: 'items',
+          valueTemplate: '{{extractedRecords}}',
+          valueType: 'json',
+        },
+      ],
+      jsonTemplate: '{\n  "title": "{{openGraphData.og:title}}",\n  "items": "{{extractedRecords}}"\n}',
+      ignoreEmptyFields: false,
+      maxDepth: 16,
+    } as BuildStructuredObjectConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right' }],
+    },
+    summaryFormatter: (cfg: BuildStructuredObjectConfig) => {
+      const count =
+        cfg.sourceMode === 'json_template'
+          ? 'template'
+          : `${Array.isArray(cfg.fields) ? cfg.fields.length : 0} fields`;
+      return `Object(${count}) → $${cfg.variableName || 'structuredOutput'}`;
     },
   },
 

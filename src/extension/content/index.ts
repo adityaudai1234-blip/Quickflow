@@ -4,8 +4,16 @@ import {
   ExecuteExtractAttributePayload,
   ExecuteExtractElementInfoPayload,
   ExecuteExtractImageUrlPayload,
+  ExecuteExtractJsonLdPayload,
   ExecuteExtractLinkPayload,
+  ExecuteExtractMetaTagsPayload,
+  ExecuteExtractMicrodataPayload,
   ExecuteExtractMultiplePayload,
+  ExecuteExtractOpenGraphPayload,
+  ExecuteExtractRepeatingRecordsPayload,
+  ExecuteExtractTableColumnsPayload,
+  ExecuteExtractTableRowsPayload,
+  ExecuteExtractHtmlTablePayload,
   ExecuteExtractTextPayload,
   ExecuteGetAttributePayload,
   ExecuteGetElementCountPayload,
@@ -13,6 +21,7 @@ import {
   ExecuteGetInputValuePayload,
   ExecuteGetTextPayload,
   ExecuteTypePayload,
+  PreviewStructuredExtractionPayload,
   TestExtractionSelectorPayload,
   WaitForElementPayload,
 } from '../../core/browser/messaging/messageTypes';
@@ -33,6 +42,12 @@ import {
   performWaitForElement,
 } from './domActions';
 import { DOMExtractionService } from './DOMExtractionService';
+import { JSONLDExtractionService } from './JSONLDExtractionService';
+import { MetadataExtractionService } from './MetadataExtractionService';
+import { MicrodataExtractionService } from './MicrodataExtractionService';
+import { runStructuredPreview } from './StructuredPreviewService';
+import { StructuredRecordExtractionService } from './StructuredRecordExtractionService';
+import { TableExtractionService } from './TableExtractionService';
 
 const INIT_FLAG = '__quickflowContentScriptInitialized';
 
@@ -261,6 +276,78 @@ function initQuickFlowContentScript(): void {
           const data = DOMExtractionService.testSelector(
             document,
             msg.payload as TestExtractionSelectorPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_HTML_TABLE': {
+          const data = await TableExtractionService.extractHtmlTable(
+            document,
+            msg.payload as ExecuteExtractHtmlTablePayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_TABLE_ROWS': {
+          const data = await TableExtractionService.extractTableRows(
+            document,
+            msg.payload as ExecuteExtractTableRowsPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_TABLE_COLUMNS': {
+          const data = await TableExtractionService.extractTableColumns(
+            document,
+            msg.payload as ExecuteExtractTableColumnsPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_JSON_LD': {
+          const data = await JSONLDExtractionService.extractJsonLd(
+            document,
+            msg.payload as ExecuteExtractJsonLdPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_MICRODATA': {
+          const data = await MicrodataExtractionService.extractMicrodata(
+            document,
+            msg.payload as ExecuteExtractMicrodataPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_OPEN_GRAPH': {
+          const data = await MetadataExtractionService.extractOpenGraph(
+            document,
+            msg.payload as ExecuteExtractOpenGraphPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_META_TAGS': {
+          const data = await MetadataExtractionService.extractMetaTags(
+            document,
+            msg.payload as ExecuteExtractMetaTagsPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_EXTRACT_REPEATING_RECORDS': {
+          const data = await StructuredRecordExtractionService.extractRepeatingRecords(
+            document,
+            msg.payload as ExecuteExtractRepeatingRecordsPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'PREVIEW_STRUCTURED_EXTRACTION': {
+          const data = await runStructuredPreview(
+            document,
+            msg.payload as PreviewStructuredExtractionPayload
           );
           return { ok: true, requestId: msg.requestId, data };
         }

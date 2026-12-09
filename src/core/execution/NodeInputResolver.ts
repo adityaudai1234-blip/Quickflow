@@ -169,6 +169,52 @@ export function resolveSafeNodeInputs(
         targetVariable: cfg.variableName,
         required: cfg.required !== false,
       };
+    case 'extract_html_table':
+    case 'extract_table_rows':
+    case 'extract_table_columns':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        hasHeaders: cfg.hasHeaders !== false,
+        maxRows: cfg.maxRows ?? 200,
+        targetVariable: cfg.variableName,
+      };
+    case 'extract_json_ld':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        schemaType: cfg.schemaType ? safeResolveString(cfg.schemaType) : '',
+        jsonPath: cfg.jsonPath ? safeResolveString(cfg.jsonPath) : '',
+        extractAll: Boolean(cfg.extractAll),
+        targetVariable: cfg.variableName,
+      };
+    case 'extract_microdata':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        itemTypeFilter: cfg.itemTypeFilter || '',
+        rootSelector: cfg.rootSelector ? safeResolveString(cfg.rootSelector) : '',
+        multiple: cfg.multiple !== false,
+        targetVariable: cfg.variableName,
+      };
+    case 'extract_open_graph':
+    case 'extract_meta_tags':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        targetVariable: cfg.variableName,
+      };
+    case 'extract_repeating_records':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        containerSelector: safeResolveString(cfg.containerSelector || ''),
+        fieldCount: Array.isArray(cfg.fields) ? cfg.fields.length : 0,
+        maxRecords: cfg.maxRecords ?? 50,
+        targetVariable: cfg.variableName,
+      };
+    case 'build_structured_object':
+      return {
+        sourceMode: cfg.sourceMode || 'fields',
+        fieldCount: Array.isArray(cfg.fields) ? cfg.fields.length : 0,
+        targetVariable: cfg.variableName,
+      };
     case 'set_variable': {
       const isSensitive = Boolean(cfg.sensitive);
       let previewValue: unknown = cfg.value;
@@ -283,6 +329,8 @@ export function getVariablesReferencedByNode(node: WorkflowNode | null): Set<str
           const r = item as Record<string, unknown>;
           if (typeof r.leftOperand === 'string') scanString(r.leftOperand);
           if (typeof r.rightOperand === 'string') scanString(r.rightOperand);
+          if (typeof r.valueTemplate === 'string') scanString(r.valueTemplate);
+          if (typeof r.selector === 'string') scanString(r.selector);
           if (typeof r.leftOperand === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(r.leftOperand.trim())) {
             vars.add(r.leftOperand.trim());
           }

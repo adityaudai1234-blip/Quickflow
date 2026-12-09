@@ -85,6 +85,38 @@ export function collectWorkflowVariableOptions(workflow: Workflow): AvailableVar
         type: inferred,
         sourceLabel: node.data.label || type,
       });
+    } else if (
+      (type === 'extract_html_table' ||
+        type === 'extract_table_rows' ||
+        type === 'extract_table_columns' ||
+        type === 'extract_json_ld' ||
+        type === 'extract_microdata' ||
+        type === 'extract_open_graph' ||
+        type === 'extract_meta_tags' ||
+        type === 'extract_repeating_records' ||
+        type === 'build_structured_object') &&
+      typeof cfg.variableName === 'string' &&
+      cfg.variableName.trim()
+    ) {
+      let inferred: VariableType = 'object';
+      if (type === 'extract_html_table') {
+        inferred = cfg.outputFormat === 'objects' || cfg.outputFormat === 'arrays' ? 'array' : 'object';
+      } else if (type === 'extract_table_rows' || type === 'extract_repeating_records') {
+        inferred = 'array';
+      } else if (type === 'extract_table_columns') {
+        inferred = cfg.outputMode === 'single_array' ? 'array' : 'object';
+      } else if (type === 'extract_json_ld') {
+        inferred = cfg.extractAll ? 'array' : 'object';
+      } else if (type === 'extract_microdata') {
+        inferred = cfg.multiple !== false ? 'array' : 'object';
+      } else {
+        inferred = 'object';
+      }
+      map.set(cfg.variableName.trim(), {
+        name: cfg.variableName.trim(),
+        type: inferred,
+        sourceLabel: node.data.label || type,
+      });
     } else if (type === 'loop') {
       if (typeof cfg.itemVariableName === 'string' && cfg.itemVariableName.trim()) {
         map.set(cfg.itemVariableName.trim(), {

@@ -53,6 +53,15 @@ const VALID_MESSAGE_TYPES = new Set<QuickFlowMessageType>([
   'EXECUTE_EXTRACT_ATTRIBUTE',
   'EXECUTE_EXTRACT_ELEMENT_INFO',
   'TEST_EXTRACTION_SELECTOR',
+  'EXECUTE_EXTRACT_HTML_TABLE',
+  'EXECUTE_EXTRACT_TABLE_ROWS',
+  'EXECUTE_EXTRACT_TABLE_COLUMNS',
+  'EXECUTE_EXTRACT_JSON_LD',
+  'EXECUTE_EXTRACT_MICRODATA',
+  'EXECUTE_EXTRACT_OPEN_GRAPH',
+  'EXECUTE_EXTRACT_META_TAGS',
+  'EXECUTE_EXTRACT_REPEATING_RECORDS',
+  'PREVIEW_STRUCTURED_EXTRACTION',
 ]);
 
 const FORBIDDEN_URL_PROTOCOLS = ['javascript:', 'data:', 'vbscript:', 'file:'];
@@ -788,6 +797,305 @@ export function validateMessagePayload(
         data: {
           selector: selCheck.data,
           selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          tabId: typeof tabId === 'number' ? tabId : undefined,
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_HTML_TABLE': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_HTML_TABLE requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_EXTRACT_HTML_TABLE');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          hasHeaders: p.hasHeaders !== false,
+          headerRowIndex:
+            typeof p.headerRowIndex === 'number'
+              ? Math.min(Math.max(Math.floor(p.headerRowIndex), 0), 50)
+              : 0,
+          includeFooter: Boolean(p.includeFooter),
+          outputFormat:
+            p.outputFormat === 'objects' || p.outputFormat === 'arrays'
+              ? p.outputFormat
+              : 'structured',
+          maxRows:
+            typeof p.maxRows === 'number'
+              ? Math.min(Math.max(Math.floor(p.maxRows), 1), 500)
+              : 200,
+          trimWhitespace: p.trimWhitespace !== false,
+          normalizeWhitespace: p.normalizeWhitespace !== false,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs:
+            typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+          required: p.required !== false,
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_TABLE_ROWS': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_TABLE_ROWS requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_EXTRACT_TABLE_ROWS');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          hasHeaders: p.hasHeaders !== false,
+          headerRowIndex:
+            typeof p.headerRowIndex === 'number'
+              ? Math.min(Math.max(Math.floor(p.headerRowIndex), 0), 50)
+              : 0,
+          startRow:
+            typeof p.startRow === 'number'
+              ? Math.min(Math.max(Math.floor(p.startRow), 0), 500)
+              : 0,
+          maxRows:
+            typeof p.maxRows === 'number'
+              ? Math.min(Math.max(Math.floor(p.maxRows), 1), 500)
+              : 100,
+          rowFormat: p.rowFormat === 'arrays' ? 'arrays' : 'objects',
+          trimWhitespace: p.trimWhitespace !== false,
+          normalizeWhitespace: p.normalizeWhitespace !== false,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs:
+            typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+          required: p.required !== false,
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_TABLE_COLUMNS': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_TABLE_COLUMNS requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_EXTRACT_TABLE_COLUMNS');
+      if (!selCheck.valid) return selCheck;
+      const cols = Array.isArray(p.columnNames)
+        ? p.columnNames
+            .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+            .map((c) => c.trim())
+            .slice(0, 50)
+        : [];
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          columnNames: cols,
+          hasHeaders: p.hasHeaders !== false,
+          headerRowIndex:
+            typeof p.headerRowIndex === 'number'
+              ? Math.min(Math.max(Math.floor(p.headerRowIndex), 0), 50)
+              : 0,
+          maxRows:
+            typeof p.maxRows === 'number'
+              ? Math.min(Math.max(Math.floor(p.maxRows), 1), 500)
+              : 200,
+          outputMode: p.outputMode === 'single_array' ? 'single_array' : 'map',
+          trimWhitespace: p.trimWhitespace !== false,
+          normalizeWhitespace: p.normalizeWhitespace !== false,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs:
+            typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+          required: p.required !== false,
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_JSON_LD': {
+      if (payload !== undefined && payload !== null && (typeof payload !== 'object' || Array.isArray(payload))) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_JSON_LD payload must be an object' };
+      }
+      const p = ((payload as Record<string, unknown>) || {});
+      const selectedFields = Array.isArray(p.selectedFields)
+        ? p.selectedFields
+            .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+            .map((s) => s.trim())
+            .slice(0, 50)
+        : [];
+      return {
+        valid: true,
+        data: {
+          schemaType: typeof p.schemaType === 'string' ? p.schemaType.trim().slice(0, 128) : '',
+          index:
+            typeof p.index === 'number' ? Math.min(Math.max(Math.floor(p.index), 0), 100) : 0,
+          extractAll: Boolean(p.extractAll),
+          jsonPath: typeof p.jsonPath === 'string' ? p.jsonPath.trim().slice(0, 256) : '',
+          selectedFields,
+          flattenGraph: p.flattenGraph !== false,
+          maxOutputBytes:
+            typeof p.maxOutputBytes === 'number'
+              ? Math.min(Math.max(Math.floor(p.maxOutputBytes), 1024), 524288)
+              : 262144,
+          required: Boolean(p.required),
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_MICRODATA': {
+      if (payload !== undefined && payload !== null && (typeof payload !== 'object' || Array.isArray(payload))) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_MICRODATA payload must be an object' };
+      }
+      const p = ((payload as Record<string, unknown>) || {});
+      return {
+        valid: true,
+        data: {
+          itemTypeFilter:
+            typeof p.itemTypeFilter === 'string' ? p.itemTypeFilter.trim().slice(0, 256) : '',
+          rootSelector:
+            typeof p.rootSelector === 'string' ? p.rootSelector.trim().slice(0, 500) : '',
+          multiple: p.multiple !== false,
+          maxItems:
+            typeof p.maxItems === 'number'
+              ? Math.min(Math.max(Math.floor(p.maxItems), 1), 500)
+              : 50,
+          includeAttributes: p.includeAttributes !== false,
+          trimWhitespace: p.trimWhitespace !== false,
+          required: Boolean(p.required),
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_OPEN_GRAPH': {
+      if (payload !== undefined && payload !== null && (typeof payload !== 'object' || Array.isArray(payload))) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_OPEN_GRAPH payload must be an object' };
+      }
+      const p = ((payload as Record<string, unknown>) || {});
+      const properties = Array.isArray(p.properties)
+        ? p.properties
+            .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+            .map((s) => s.trim().slice(0, 128))
+            .slice(0, 50)
+        : [];
+      return {
+        valid: true,
+        data: {
+          properties,
+          resolveUrls: p.resolveUrls !== false,
+          stripPrefix: Boolean(p.stripPrefix),
+          required: Boolean(p.required),
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_META_TAGS': {
+      if (payload !== undefined && payload !== null && (typeof payload !== 'object' || Array.isArray(payload))) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_META_TAGS payload must be an object' };
+      }
+      const p = ((payload as Record<string, unknown>) || {});
+      const filterNames = Array.isArray(p.filterNames)
+        ? p.filterNames
+            .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+            .map((s) => s.trim().slice(0, 128))
+            .slice(0, 50)
+        : [];
+      return {
+        valid: true,
+        data: {
+          filterNames,
+          includeStandard: p.includeStandard !== false,
+          includeProperty: p.includeProperty !== false,
+          includeHttpEquiv: Boolean(p.includeHttpEquiv),
+          preserveMultiple: p.preserveMultiple !== false,
+          required: Boolean(p.required),
+        },
+      };
+    }
+
+    case 'EXECUTE_EXTRACT_REPEATING_RECORDS': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_REPEATING_RECORDS requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.containerSelector, 'EXECUTE_EXTRACT_REPEATING_RECORDS');
+      if (!selCheck.valid) return selCheck;
+      if (!Array.isArray(p.fields) || p.fields.length === 0) {
+        return { valid: false, error: 'EXECUTE_EXTRACT_REPEATING_RECORDS requires at least one field mapping' };
+      }
+      const fields = p.fields.slice(0, 40).map((raw, idx) => {
+        const f = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+        return {
+          id: typeof f.id === 'string' ? f.id : `field_${idx}`,
+          fieldName: typeof f.fieldName === 'string' ? f.fieldName.trim().slice(0, 128) : '',
+          selector: typeof f.selector === 'string' ? f.selector.trim().slice(0, 500) : '',
+          selectorType: f.selectorType === 'xpath' ? 'xpath' : 'css',
+          extractionType:
+            f.extractionType === 'text' ||
+            f.extractionType === 'innerText' ||
+            f.extractionType === 'attribute' ||
+            f.extractionType === 'link_url' ||
+            f.extractionType === 'image_url'
+              ? f.extractionType
+              : 'innerText',
+          attributeName:
+            typeof f.attributeName === 'string' ? f.attributeName.trim().slice(0, 128) : undefined,
+          required: Boolean(f.required),
+          trimWhitespace: f.trimWhitespace !== false,
+          normalizeWhitespace: f.normalizeWhitespace !== false,
+          defaultValue:
+            typeof f.defaultValue === 'string' ? f.defaultValue.slice(0, 500) : undefined,
+        };
+      });
+      return {
+        valid: true,
+        data: {
+          containerSelector: selCheck.data,
+          containerSelectorType: p.containerSelectorType === 'xpath' ? 'xpath' : 'css',
+          fields,
+          maxRecords:
+            typeof p.maxRecords === 'number'
+              ? Math.min(Math.max(Math.floor(p.maxRecords), 1), 500)
+              : 50,
+          skipEmptyRecords: p.skipEmptyRecords !== false,
+          waitForElement: p.waitForElement !== false,
+          timeoutMs:
+            typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 5000,
+          required: Boolean(p.required),
+        },
+      };
+    }
+
+    case 'PREVIEW_STRUCTURED_EXTRACTION': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'PREVIEW_STRUCTURED_EXTRACTION requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const allowedNodeTypes = new Set([
+        'extract_html_table',
+        'extract_table_rows',
+        'extract_table_columns',
+        'extract_json_ld',
+        'extract_microdata',
+        'extract_open_graph',
+        'extract_meta_tags',
+        'extract_repeating_records',
+      ]);
+      if (typeof p.nodeType !== 'string' || !allowedNodeTypes.has(p.nodeType)) {
+        return { valid: false, error: 'Invalid structured extraction nodeType for preview' };
+      }
+      if (!p.config || typeof p.config !== 'object' || Array.isArray(p.config)) {
+        return { valid: false, error: 'PREVIEW_STRUCTURED_EXTRACTION requires a config object' };
+      }
+      const tabId = p.tabId;
+      if (tabId !== undefined && (typeof tabId !== 'number' || !Number.isInteger(tabId) || tabId < 0)) {
+        return { valid: false, error: 'PREVIEW_STRUCTURED_EXTRACTION tabId must be a valid integer' };
+      }
+      return {
+        valid: true,
+        data: {
+          nodeType: p.nodeType,
+          config: p.config,
           tabId: typeof tabId === 'number' ? tabId : undefined,
         },
       };
