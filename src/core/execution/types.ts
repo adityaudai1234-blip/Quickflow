@@ -22,6 +22,7 @@ export type ExecutionLogCategory =
   | 'node'
   | 'browser'
   | 'navigation'
+  | 'pagination'
   | 'variable'
   | 'condition'
   | 'loop'
@@ -180,7 +181,17 @@ export type ExecutionErrorCode =
   | 'INVALID_JSON_LD'
   | 'JSON_PATH_NOT_FOUND'
   | 'OUTPUT_LIMIT_EXCEEDED'
-  | 'INVALID_STRUCTURE';
+  | 'INVALID_STRUCTURE'
+  // Phase 13 Pagination & Multi-Page Extraction error codes
+  | 'NEXT_BUTTON_NOT_FOUND'
+  | 'NEXT_BUTTON_DISABLED'
+  | 'NEXT_URL_MISSING'
+  | 'REPEATED_URL_DETECTED'
+  | 'PAGE_CHANGE_TIMEOUT'
+  | 'NO_NEW_CONTENT'
+  | 'MAX_PAGES_REACHED'
+  | 'MAX_RECORDS_REACHED'
+  | 'AMBIGUOUS_RECOVERY_STATE';
 
 export interface ExecutionLimits {
   maxExecutionSteps: number;
@@ -212,16 +223,52 @@ export type ExecutionSignal =
   | { type: 'CONTINUE'; reason?: string }
   | { type: 'END' };
 
+export type PaginationStopReason =
+  | 'active'
+  | 'no_next_page'
+  | 'next_disabled'
+  | 'max_pages_reached'
+  | 'max_records_reached'
+  | 'max_duration_reached'
+  | 'repeated_url'
+  | 'no_new_content'
+  | 'stop_selector_matched'
+  | 'break_signal'
+  | 'cancelled'
+  | 'completed';
+
+export type PaginationCheckpointPhase =
+  | 'idle'
+  | 'navigating_next'
+  | 'page_completed';
+
+export interface PaginationState {
+  loopNodeId?: string;
+  currentPage: number;
+  processedPages: number;
+  extractedRecords: number;
+  navigationAttempts: number;
+  visitedUrls: string[];
+  completedPages: number[];
+  lastCheckpointPhase: PaginationCheckpointPhase;
+  lastCompletedPageUrl?: string;
+  stopReason: PaginationStopReason;
+  isRunning: boolean;
+  method?: 'next_button' | 'next_url' | 'url_pattern' | 'infinite_scroll';
+  duplicatesRemoved?: number;
+}
+
 export interface LoopFrame {
   loopNodeId: string;
   loopLabel: string;
-  loopType: 'count' | 'elements' | 'while' | 'for_each';
+  loopType: 'count' | 'elements' | 'while' | 'for_each' | 'pagination';
   currentIteration: number; // 1-based while executing body
   maxIterations: number;
   totalItems?: number;
   items?: unknown[];
   itemVariableName?: string;
   indexVariableName?: string;
+  pageVariableName?: string;
   bodyStartNodeId: string | null;
   completeTargetNodeId: string | null;
   bodyNodeIds: string[];
@@ -300,6 +347,7 @@ export interface ExecutionContext {
   recentlyChangedVariables: string[];
   timelineEvents: TimelineEvent[];
   debugState?: DebugExecutionState;
+  paginationState?: PaginationState;
   currentStepIndex: number;
   totalExecutableNodes: number;
 }
@@ -330,6 +378,7 @@ export interface ExecutionSnapshot {
   recentlyChangedVariables?: string[];
   timelineEvents?: TimelineEvent[];
   debugState?: DebugExecutionState;
+  paginationState?: PaginationState;
   currentStepIndex: number;
   totalExecutableNodes: number;
   lastUpdatedAt: number;
@@ -378,6 +427,7 @@ export interface VersionedExecutionSnapshot {
   skippedEdgeIds: string[];
   nodeStates: Record<string, NodeExecutionState>;
   nodeRecords: Record<string, NodeExecutionRecord>;
+  paginationState?: PaginationState;
   pendingAmbiguousAction: boolean;
   pendingActionReason?: string;
 }

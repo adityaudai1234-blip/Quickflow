@@ -24,6 +24,7 @@ type PaletteFilter =
   | 'interaction'
   | 'extraction'
   | 'structured_data'
+  | 'pagination'
   | 'variables'
   | 'logic'
   | 'loops'
@@ -64,6 +65,20 @@ const PALETTE_FILTERS: Array<{ id: PaletteFilter; label: string; types?: NodeTyp
       'extract_meta_tags',
       'extract_repeating_records',
       'build_structured_object',
+    ],
+  },
+  {
+    id: 'pagination',
+    label: 'Pagination',
+    types: [
+      'pagination_loop',
+      'click_next_page',
+      'navigate_next_page',
+      'wait_for_page_change',
+      'detect_pagination',
+      'extract_across_pages',
+      'combine_extracted_results',
+      'remove_duplicate_records',
     ],
   },
   { id: 'variables', label: 'Variables', types: ['set_variable'] },

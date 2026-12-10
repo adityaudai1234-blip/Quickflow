@@ -132,6 +132,88 @@ export function collectWorkflowVariableOptions(workflow: Workflow): AvailableVar
           sourceLabel: `${node.data.label || 'Loop'} index`,
         });
       }
+    } else if (type === 'pagination_loop') {
+      const pageVar =
+        typeof cfg.pageVariableName === 'string' && cfg.pageVariableName.trim()
+          ? cfg.pageVariableName.trim()
+          : 'currentPage';
+      map.set(pageVar, {
+        name: pageVar,
+        type: 'number',
+        sourceLabel: `${node.data.label || 'Pagination Loop'} page`,
+      });
+      if (typeof cfg.indexVariableName === 'string' && cfg.indexVariableName.trim()) {
+        map.set(cfg.indexVariableName.trim(), {
+          name: cfg.indexVariableName.trim(),
+          type: 'number',
+          sourceLabel: `${node.data.label || 'Pagination Loop'} index`,
+        });
+      }
+      const outVar =
+        typeof cfg.outputVariableName === 'string' && cfg.outputVariableName.trim()
+          ? cfg.outputVariableName.trim()
+          : 'paginationState';
+      map.set(outVar, {
+        name: outVar,
+        type: 'object',
+        sourceLabel: `${node.data.label || 'Pagination Loop'} state`,
+      });
+      map.set('pageNumber', {
+        name: 'pageNumber',
+        type: 'number',
+        sourceLabel: 'Pagination URL token',
+      });
+    } else if (type === 'extract_across_pages') {
+      if (typeof cfg.variableName === 'string' && cfg.variableName.trim()) {
+        map.set(cfg.variableName.trim(), {
+          name: cfg.variableName.trim(),
+          type: 'array',
+          sourceLabel: node.data.label || 'Extract Across Pages',
+        });
+      }
+      if (
+        typeof cfg.pageResultsVariableName === 'string' &&
+        cfg.pageResultsVariableName.trim()
+      ) {
+        map.set(cfg.pageResultsVariableName.trim(), {
+          name: cfg.pageResultsVariableName.trim(),
+          type: 'array',
+          sourceLabel: `${node.data.label || 'Extract Across Pages'} pages`,
+        });
+      }
+      map.set('totalPagesProcessed', {
+        name: 'totalPagesProcessed',
+        type: 'number',
+        sourceLabel: 'Pagination summary',
+      });
+      map.set('totalRecords', {
+        name: 'totalRecords',
+        type: 'number',
+        sourceLabel: 'Pagination summary',
+      });
+    } else if (
+      (type === 'combine_extracted_results' || type === 'remove_duplicate_records') &&
+      typeof cfg.variableName === 'string' &&
+      cfg.variableName.trim()
+    ) {
+      map.set(cfg.variableName.trim(), {
+        name: cfg.variableName.trim(),
+        type: 'array',
+        sourceLabel: node.data.label || type,
+      });
+    } else if (
+      (type === 'detect_pagination' ||
+        type === 'click_next_page' ||
+        type === 'navigate_next_page' ||
+        type === 'wait_for_page_change') &&
+      typeof cfg.variableName === 'string' &&
+      cfg.variableName.trim()
+    ) {
+      map.set(cfg.variableName.trim(), {
+        name: cfg.variableName.trim(),
+        type: 'object',
+        sourceLabel: node.data.label || type,
+      });
     }
   }
 

@@ -62,6 +62,12 @@ const VALID_MESSAGE_TYPES = new Set<QuickFlowMessageType>([
   'EXECUTE_EXTRACT_META_TAGS',
   'EXECUTE_EXTRACT_REPEATING_RECORDS',
   'PREVIEW_STRUCTURED_EXTRACTION',
+  'EXECUTE_DETECT_PAGINATION',
+  'PREVIEW_PAGINATION_DETECTION',
+  'EXECUTE_CLICK_NEXT_PAGE',
+  'EXECUTE_RESOLVE_NEXT_PAGE_URL',
+  'EXECUTE_WAIT_FOR_PAGE_CHANGE',
+  'EXECUTE_INFINITE_SCROLL_STEP',
 ]);
 
 const FORBIDDEN_URL_PROTOCOLS = ['javascript:', 'data:', 'vbscript:', 'file:'];
@@ -1097,6 +1103,191 @@ export function validateMessagePayload(
           nodeType: p.nodeType,
           config: p.config,
           tabId: typeof tabId === 'number' ? tabId : undefined,
+        },
+      };
+    }
+
+    case 'EXECUTE_DETECT_PAGINATION':
+    case 'PREVIEW_PAGINATION_DETECTION': {
+      if (payload !== undefined && payload !== null && (typeof payload !== 'object' || Array.isArray(payload))) {
+        return { valid: false, error: `${type} payload must be an object` };
+      }
+      const p = ((payload as Record<string, unknown>) || {});
+      if (p.tabId !== undefined && (typeof p.tabId !== 'number' || !Number.isInteger(p.tabId) || p.tabId < 0)) {
+        return { valid: false, error: `${type} tabId must be a valid integer` };
+      }
+      return {
+        valid: true,
+        data: {
+          nextSelectorHint:
+            typeof p.nextSelectorHint === 'string' ? p.nextSelectorHint.trim().slice(0, 1000) : undefined,
+          containerSelectorHint:
+            typeof p.containerSelectorHint === 'string'
+              ? p.containerSelectorHint.trim().slice(0, 1000)
+              : undefined,
+          ...(typeof p.tabId === 'number' ? { tabId: p.tabId } : {}),
+        },
+      };
+    }
+
+    case 'EXECUTE_CLICK_NEXT_PAGE': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_CLICK_NEXT_PAGE requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const selCheck = validateSelectorField(p.selector, 'EXECUTE_CLICK_NEXT_PAGE');
+      if (!selCheck.valid) return selCheck;
+      return {
+        valid: true,
+        data: {
+          selector: selCheck.data,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          textMatch: typeof p.textMatch === 'string' ? p.textMatch.trim().slice(0, 200) : undefined,
+          waitBeforeClickMs:
+            typeof p.waitBeforeClickMs === 'number'
+              ? Math.min(Math.max(p.waitBeforeClickMs, 0), 30000)
+              : 150,
+          waitForChange: p.waitForChange !== false,
+          waitCondition:
+            typeof p.waitCondition === 'string' ? p.waitCondition : 'dom_content_changed',
+          waitSelector:
+            typeof p.waitSelector === 'string' ? p.waitSelector.trim().slice(0, 1000) : undefined,
+          timeoutMs:
+            typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 10000,
+          failIfMissing: p.failIfMissing !== false,
+          failIfDisabled: p.failIfDisabled !== false,
+          preventDuplicateClick: p.preventDuplicateClick !== false,
+        },
+      };
+    }
+
+    case 'EXECUTE_RESOLVE_NEXT_PAGE_URL': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_RESOLVE_NEXT_PAGE_URL requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const sourceMode =
+        p.sourceMode === 'selector_href' || p.sourceMode === 'url_pattern'
+          ? p.sourceMode
+          : 'auto_detect';
+      if (sourceMode === 'selector_href') {
+        const selCheck = validateSelectorField(p.selector, 'EXECUTE_RESOLVE_NEXT_PAGE_URL');
+        if (!selCheck.valid) return selCheck;
+      }
+      if (sourceMode === 'url_pattern') {
+        if (typeof p.urlPattern !== 'string' || !p.urlPattern.trim()) {
+          return { valid: false, error: 'EXECUTE_RESOLVE_NEXT_PAGE_URL requires a urlPattern' };
+        }
+        const trimmedPattern = p.urlPattern.trim().toLowerCase();
+        if (FORBIDDEN_URL_PROTOCOLS.some((proto) => trimmedPattern.startsWith(proto))) {
+          return { valid: false, error: 'Unsafe URL protocol in urlPattern is not allowed' };
+        }
+      }
+      const visitedUrls = Array.isArray(p.visitedUrls)
+        ? p.visitedUrls.filter((u): u is string => typeof u === 'string').slice(0, 1000)
+        : [];
+      return {
+        valid: true,
+        data: {
+          sourceMode,
+          selector: typeof p.selector === 'string' ? p.selector.trim().slice(0, 1000) : undefined,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          urlPattern: typeof p.urlPattern === 'string' ? p.urlPattern.trim().slice(0, 2048) : undefined,
+          pageNumber: typeof p.pageNumber === 'number' ? Math.max(0, Math.floor(p.pageNumber)) : 1,
+          visitedUrls,
+          stopOnRepeatedUrl: p.stopOnRepeatedUrl !== false,
+          failIfMissing: p.failIfMissing !== false,
+        },
+      };
+    }
+
+    case 'EXECUTE_WAIT_FOR_PAGE_CHANGE': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'EXECUTE_WAIT_FOR_PAGE_CHANGE requires a payload object' };
+      }
+      const p = payload as Record<string, unknown>;
+      const validConditions = new Set([
+        'url_changed',
+        'title_changed',
+        'element_appeared',
+        'element_disappeared',
+        'element_text_changed',
+        'dom_content_changed',
+        'selector_available',
+      ]);
+      const condition =
+        typeof p.condition === 'string' && validConditions.has(p.condition)
+          ? p.condition
+          : 'dom_content_changed';
+      const needsSelector = new Set([
+        'element_appeared',
+        'element_disappeared',
+        'element_text_changed',
+        'selector_available',
+      ]).has(condition);
+      if (needsSelector) {
+        const selCheck = validateSelectorField(p.selector, 'EXECUTE_WAIT_FOR_PAGE_CHANGE');
+        if (!selCheck.valid) return selCheck;
+      }
+      return {
+        valid: true,
+        data: {
+          condition,
+          selector: typeof p.selector === 'string' ? p.selector.trim().slice(0, 1000) : undefined,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          previousValue: typeof p.previousValue === 'string' ? p.previousValue.slice(0, 2000) : undefined,
+          baselineUrl: typeof p.baselineUrl === 'string' ? p.baselineUrl.slice(0, 2048) : undefined,
+          baselineTitle: typeof p.baselineTitle === 'string' ? p.baselineTitle.slice(0, 500) : undefined,
+          baselineDomFingerprint:
+            typeof p.baselineDomFingerprint === 'string'
+              ? p.baselineDomFingerprint.slice(0, 500)
+              : undefined,
+          baselineElementText:
+            typeof p.baselineElementText === 'string' ? p.baselineElementText.slice(0, 1000) : undefined,
+          timeoutMs:
+            typeof p.timeoutMs === 'number' ? Math.min(Math.max(p.timeoutMs, 100), 60000) : 10000,
+          pollIntervalMs:
+            typeof p.pollIntervalMs === 'number'
+              ? Math.min(Math.max(p.pollIntervalMs, 25), 2000)
+              : 150,
+        },
+      };
+    }
+
+    case 'EXECUTE_INFINITE_SCROLL_STEP': {
+      const p = (payload && typeof payload === 'object' && !Array.isArray(payload)
+        ? payload
+        : {}) as Record<string, unknown>;
+      const scrollMode =
+        p.scrollMode === 'distance' || p.scrollMode === 'container' ? p.scrollMode : 'bottom';
+      if (scrollMode === 'container') {
+        const selCheck = validateSelectorField(
+          p.scrollContainerSelector,
+          'EXECUTE_INFINITE_SCROLL_STEP'
+        );
+        if (!selCheck.valid) return selCheck;
+      }
+      return {
+        valid: true,
+        data: {
+          scrollMode,
+          scrollDistancePx:
+            typeof p.scrollDistancePx === 'number'
+              ? Math.min(Math.max(Math.floor(p.scrollDistancePx), 50), 25000)
+              : 1200,
+          scrollContainerSelector:
+            typeof p.scrollContainerSelector === 'string'
+              ? p.scrollContainerSelector.trim().slice(0, 1000)
+              : undefined,
+          selectorType: p.selectorType === 'xpath' ? 'xpath' : 'css',
+          itemsSelector:
+            typeof p.itemsSelector === 'string' ? p.itemsSelector.trim().slice(0, 1000) : undefined,
+          stopSelector:
+            typeof p.stopSelector === 'string' ? p.stopSelector.trim().slice(0, 1000) : undefined,
+          waitAfterScrollMs:
+            typeof p.waitAfterScrollMs === 'number'
+              ? Math.min(Math.max(p.waitAfterScrollMs, 0), 30000)
+              : 500,
         },
       };
     }

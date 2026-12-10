@@ -2,6 +2,7 @@ import { IBrowserStorageArea } from '../browser/types';
 import {
   ConditionRule,
   LoopConfig,
+  PaginationLoopConfig,
   Workflow,
   WorkflowEdge,
   WorkflowNode,
@@ -11,6 +12,10 @@ import { ExecutionActionError } from './ContentScriptBridge';
 import { DebugController } from './DebugController';
 import { ExecutionLogger, sanitizeStructuredRecord } from './ExecutionLogger';
 import { ExecutionSnapshotManager } from './ExecutionSnapshotManager';
+import {
+  clonePaginationState,
+  resolveUrlPatternTemplate,
+} from './executors/paginationExecutors';
 import { NodeExecutorRegistry } from './NodeExecutorRegistry';
 import { resolveSafeNodeInputs } from './NodeInputResolver';
 import { assessNodeRetrySafety, isAmbiguousActionNode } from './RetrySafetyManager';
@@ -32,6 +37,8 @@ import {
   LoopFrame,
   NodeExecutionRecord,
   NodeExecutionState,
+  PaginationState,
+  PaginationStopReason,
   SNAPSHOT_SCHEMA_VERSION,
   TimelineEvent,
   TimelineEventType,
@@ -77,6 +84,7 @@ export interface WorkflowRunnerOptions {
   initialTabId?: number | null;
   initialCreatedTabIds?: number[];
   initialStepIndex?: number;
+  initialPaginationState?: PaginationState;
   singleNodeOnly?: boolean;
   skipBreakpointsOnce?: boolean;
   retryAttemptCount?: number;
@@ -119,6 +127,9 @@ export function toExecutionSnapshot(
     recentlyChangedVariables: [...context.recentlyChangedVariables],
     timelineEvents: [...context.timelineEvents],
     debugState: context.debugState ? { ...context.debugState } : undefined,
+    paginationState: context.paginationState
+      ? clonePaginationState(context.paginationState)
+      : undefined,
     currentStepIndex: context.currentStepIndex,
     totalExecutableNodes: context.totalExecutableNodes,
     lastUpdatedAt: Date.now(),
@@ -135,6 +146,8 @@ export class WorkflowRunner {
   private readonly debugController?: DebugController;
   private readonly breakpointManager?: BreakpointManager;
   private readonly snapshotManager?: ExecutionSnapshotManager;
+  private readonly paginationStartTimes = new Map<string, number>();
+  private readonly paginationPreviousSignatures = new Map<string, string>();
 
   constructor(private readonly options: WorkflowRunnerOptions) {
     const { executionId, workflow, orderedNodes } = options;
@@ -215,6 +228,9 @@ export class WorkflowRunner {
       recentlyChangedVariables: [],
       timelineEvents: [],
       debugState: this.debugController?.getState(),
+      paginationState: options.initialPaginationState
+        ? clonePaginationState(options.initialPaginationState)
+        : undefined,
       currentStepIndex: options.initialStepIndex ?? 0,
       totalExecutableNodes: options.singleNodeOnly ? 1 : orderedNodes.length,
     };
@@ -450,6 +466,9 @@ export class WorkflowRunner {
         skippedEdgeIds: [...this.context.skippedEdgeIds],
         nodeStates: { ...this.context.nodeStates },
         nodeRecords: { ...this.context.nodeRecords },
+        paginationState: this.context.paginationState
+          ? clonePaginationState(this.context.paginationState)
+          : undefined,
         pendingAmbiguousAction,
         pendingActionReason,
       };
@@ -576,8 +595,514 @@ export class WorkflowRunner {
       });
     }
 
+    if (frame.pageVariableName && isValidVariableName(frame.pageVariableName)) {
+      this.variableManager.setVariable(frame.pageVariableName, iterationNumber, {
+        type: 'number',
+        sourceNodeId: frame.loopNodeId,
+      });
+    }
+
     this.recordVariableChanges(before, frame.loopNodeId, frame.loopLabel);
     this.syncVariablesToContext();
+  }
+
+  private async handlePaginationLoopNode(
+    loopNode: WorkflowNode,
+    stepCounter: number
+  ): Promise<string | null> {
+    const cfg = (loopNode.data?.config || {}) as Partial<PaginationLoopConfig>;
+    const info = resolveLoopGraphInfo(this.options.workflow.edges, loopNode.id);
+    const loopLabel = loopNode.data?.label || 'Pagination Loop';
+    const actions = this.options.registry.actions;
+    const method = cfg.paginationMethod || 'next_button';
+    const startPage = Math.max(1, Math.floor(cfg.startPage ?? 1));
+    const maxPages = Math.min(
+      Math.max(Math.floor(cfg.maxPages ?? 5), 1),
+      1000,
+      this.limits.maxLoopIterations
+    );
+    const delayMs = Math.min(Math.max(cfg.delayBetweenPagesMs ?? 500, 0), 30000);
+    const maxDurationMs = Math.max(cfg.maxDurationMs ?? 120000, 1000);
+    const maxRetries = Math.min(Math.max(Math.floor(cfg.maxRetries ?? 1), 0), 3);
+    const stopOnNoNewContent = cfg.stopOnNoNewContent !== false;
+    const stopOnRepeatedUrl = cfg.stopOnRepeatedUrl !== false;
+
+    const resolveDynamic = (raw: unknown): string => {
+      const str = typeof raw === 'string' ? raw : '';
+      if (!str || !hasDynamicReferences(str)) return str;
+      return resolveDynamicString(str, this.variableManager);
+    };
+
+    const pageVar = (cfg.pageVariableName || 'currentPage').trim() || 'currentPage';
+    const indexVar = (cfg.indexVariableName || 'index').trim() || 'index';
+    const outVar = (cfg.outputVariableName || 'paginationState').trim() || 'paginationState';
+
+    const syncPagState = (state: PaginationState): void => {
+      const copy = clonePaginationState(state);
+      this.context.paginationState = copy;
+      if (isValidVariableName('paginationState')) {
+        this.variableManager.setVariable('paginationState', copy, {
+          type: 'object',
+          sourceNodeId: loopNode.id,
+        });
+      }
+      if (isValidVariableName(outVar) && outVar !== 'paginationState') {
+        this.variableManager.setVariable(outVar, copy, {
+          type: 'object',
+          sourceNodeId: loopNode.id,
+        });
+      }
+      if (isValidVariableName(pageVar)) {
+        this.variableManager.setVariable(pageVar, copy.currentPage, {
+          type: 'number',
+          sourceNodeId: loopNode.id,
+        });
+      }
+      if (isValidVariableName('currentPage') && pageVar !== 'currentPage') {
+        this.variableManager.setVariable('currentPage', copy.currentPage, {
+          type: 'number',
+          sourceNodeId: loopNode.id,
+        });
+      }
+      if (isValidVariableName('totalPagesProcessed')) {
+        this.variableManager.setVariable('totalPagesProcessed', copy.processedPages, {
+          type: 'number',
+          sourceNodeId: loopNode.id,
+        });
+      }
+      this.syncVariablesToContext();
+    };
+
+    const topFrame = this.context.loopStack[this.context.loopStack.length - 1];
+    const isReEntering = Boolean(topFrame && topFrame.loopNodeId === loopNode.id);
+
+    const tabId = await actions.resolveExecutionTabId(
+      this.context.currentTabId,
+      this.options.signal
+    );
+    this.context.currentTabId = tabId;
+
+    if (!isReEntering) {
+      if (this.context.loopStack.length + 1 > this.limits.maxLoopDepth) {
+        throw new ExecutionActionError(
+          'EXECUTION_LIMIT_EXCEEDED',
+          `Pagination Loop "${loopLabel}" exceeded maximum nesting depth (${this.limits.maxLoopDepth}).`
+        );
+      }
+
+      const initialTabMeta = await actions.contentBridge.getTabMeta(tabId);
+      const initialUrl = initialTabMeta.url || '';
+      const resumingCompleted = this.context.paginationState?.completedPages || [];
+      const resumingVisited = this.context.paginationState?.visitedUrls || [];
+
+      const effectiveStartPage =
+        resumingCompleted.length > 0
+          ? Math.max(...resumingCompleted) + 1
+          : startPage;
+
+      // Navigate if url_pattern starts on a different URL
+      const rawPattern = resolveUrlPatternTemplate(cfg.urlPattern, this.variableManager).trim();
+      let activeUrl = initialUrl;
+      if (method === 'url_pattern' && rawPattern) {
+        const resolvedStart = await actions.contentBridge.resolveNextPageUrl(
+          tabId,
+          {
+            sourceMode: 'url_pattern',
+            urlPattern: rawPattern,
+            pageNumber: effectiveStartPage,
+            visitedUrls: [],
+            stopOnRepeatedUrl: false,
+            failIfMissing: true,
+          },
+          this.options.signal
+        );
+        if (resolvedStart.nextUrl && resolvedStart.nextUrl !== initialUrl) {
+          await actions.navigateTab(
+            tabId,
+            resolvedStart.nextUrl,
+            true,
+            cfg.waitForChangeTimeoutMs ?? 15000,
+            this.options.signal
+          );
+          activeUrl = resolvedStart.nextUrl;
+        }
+      }
+
+      const visited = Array.from(new Set([...resumingVisited, ...(activeUrl ? [activeUrl] : [])]));
+      const state: PaginationState = {
+        loopNodeId: loopNode.id,
+        currentPage: effectiveStartPage,
+        processedPages: resumingCompleted.length,
+        extractedRecords: this.context.paginationState?.extractedRecords ?? 0,
+        navigationAttempts: this.context.paginationState?.navigationAttempts ?? 0,
+        visitedUrls: visited,
+        completedPages: [...resumingCompleted],
+        lastCheckpointPhase: 'page_completed',
+        lastCompletedPageUrl: activeUrl,
+        stopReason: 'active',
+        isRunning: true,
+        method,
+        duplicatesRemoved: this.context.paginationState?.duplicatesRemoved ?? 0,
+      };
+      this.paginationStartTimes.set(loopNode.id, Date.now());
+
+      const itemsSelector = resolveDynamic(cfg.itemsSelector).trim();
+      if (itemsSelector) {
+        try {
+          const domSnap = await actions.contentBridge.executeGetElementsData(
+            tabId,
+            { selector: itemsSelector, maxItems: 50 },
+            this.options.signal
+          );
+          this.paginationPreviousSignatures.set(
+            loopNode.id,
+            JSON.stringify((domSnap.items || []).map((i) => i.text))
+          );
+        } catch {
+          // Ignore optional snapshot miss
+        }
+      }
+
+      const frame: LoopFrame = {
+        loopNodeId: loopNode.id,
+        loopLabel,
+        loopType: 'pagination',
+        currentIteration: resumingCompleted.length + 1,
+        maxIterations: maxPages,
+        indexVariableName: indexVar,
+        pageVariableName: pageVar,
+        bodyStartNodeId: info.bodyEdge?.target ?? null,
+        completeTargetNodeId: info.completeEdge?.target ?? null,
+        bodyNodeIds: Array.from(info.bodyNodeIds),
+      };
+
+      this.context.loopStack.push(frame);
+      if (isValidVariableName(indexVar)) {
+        this.variableManager.setVariable(indexVar, frame.currentIteration - 1, {
+          type: 'number',
+          sourceNodeId: loopNode.id,
+        });
+      }
+      syncPagState(state);
+
+      this.logger.info(
+        `Pagination Loop "${loopLabel}" started (${method}, page ${state.currentPage}, max ${maxPages} pages).`,
+        {
+          nodeId: loopNode.id,
+          nodeName: loopLabel,
+          nodeType: 'pagination_loop',
+          category: 'pagination',
+          metadata: { method, page: state.currentPage, maxPages },
+        }
+      );
+      this.addTimelineEvent({
+        type: 'loop_iteration',
+        nodeId: loopNode.id,
+        nodeName: loopLabel,
+        nodeType: 'pagination_loop',
+        stepIndex: stepCounter,
+        summary: `Pagination page ${state.currentPage} (iteration ${frame.currentIteration}/${maxPages})`,
+      });
+      this.recordExecutedEdge(info.bodyEdge);
+      return info.bodyEdge?.target ?? info.completeEdge?.target ?? null;
+    }
+
+    // Re-entering Pagination Loop after completing a body page iteration
+    const state: PaginationState = this.context.paginationState
+      ? clonePaginationState(this.context.paginationState)
+      : {
+          currentPage: startPage + topFrame.currentIteration - 1,
+          processedPages: 0,
+          extractedRecords: 0,
+          navigationAttempts: 0,
+          visitedUrls: [],
+          completedPages: [],
+          lastCheckpointPhase: 'page_completed',
+          stopReason: 'active',
+          isRunning: true,
+          method,
+        };
+
+    const currentTabMeta = await actions.contentBridge.getTabMeta(tabId);
+    const currentUrl = currentTabMeta.url || '';
+    if (!state.completedPages.includes(state.currentPage)) {
+      state.completedPages.push(state.currentPage);
+    }
+    state.processedPages = state.completedPages.length;
+    if (currentUrl && !state.visitedUrls.includes(currentUrl)) {
+      state.visitedUrls.push(currentUrl);
+    }
+    state.lastCheckpointPhase = 'page_completed';
+    state.lastCompletedPageUrl = currentUrl;
+    syncPagState(state);
+    await this.saveCheckpoint(loopNode.id, loopNode.id, false);
+
+    const finishPaginationLoop = async (stopReason: PaginationStopReason): Promise<string | null> => {
+      state.isRunning = false;
+      state.stopReason = stopReason;
+      state.lastCheckpointPhase = 'page_completed';
+      syncPagState(state);
+
+      const completedPages = state.processedPages;
+      this.context.loopStack.pop();
+      this.context.nodeStates[loopNode.id] = 'completed';
+      this.context.nodeResults[loopNode.id] = {
+        ok: true,
+        summary: `Completed ${completedPages} page(s) (${stopReason})`,
+        data: {
+          processedPages: completedPages,
+          stopReason,
+          method,
+        },
+      };
+      this.recordNodeCompleted(loopNode, stepCounter, {
+        processedPages: completedPages,
+        stopReason,
+      });
+      this.logger.success(
+        `Pagination Loop "${loopLabel}" finished after ${completedPages} page(s) (${stopReason}).`,
+        {
+          nodeId: loopNode.id,
+          nodeName: loopLabel,
+          nodeType: 'pagination_loop',
+          category: 'pagination',
+          metadata: { processedPages: completedPages, stopReason },
+        }
+      );
+      this.recordExecutedEdge(info.completeEdge);
+      await this.saveCheckpoint(loopNode.id, info.completeEdge?.target ?? null, false);
+      return info.completeEdge?.target ?? null;
+    };
+
+    // Evaluate exit conditions before advancing to next page
+    if (topFrame.currentIteration >= topFrame.maxIterations) {
+      return await finishPaginationLoop('max_pages_reached');
+    }
+
+    const loopStartTs = this.paginationStartTimes.get(loopNode.id) ?? this.context.startedAt;
+    if (Date.now() - loopStartTs > maxDurationMs) {
+      return await finishPaginationLoop('max_duration_reached');
+    }
+
+    const stopSelector = resolveDynamic(cfg.stopOnSelector).trim();
+    if (stopSelector) {
+      try {
+        const stopCount = await actions.contentBridge.executeGetElementCount(
+          tabId,
+          { selector: stopSelector, selectorType: cfg.selectorType || 'css' },
+          this.options.signal
+        );
+        if ((stopCount.count ?? 0) > 0) {
+          return await finishPaginationLoop('stop_selector_matched');
+        }
+      } catch {
+        // Ignore check failure when stop selector absent
+      }
+    }
+
+    if (delayMs > 0) {
+      await actions.waitDelay(delayMs, this.options.signal);
+    }
+
+    // Mark ambiguous navigation phase before mutating browser page state
+    state.navigationAttempts += 1;
+    state.lastCheckpointPhase = 'navigating_next';
+    syncPagState(state);
+    await this.saveCheckpoint(
+      loopNode.id,
+      loopNode.id,
+      true,
+      `AMBIGUOUS_RECOVERY_STATE: Interrupted while advancing Pagination Loop "${loopLabel}" to next page.`
+    );
+
+    const advanceWithRetry = async (): Promise<{ advanced: boolean; stopReason?: PaginationStopReason }> => {
+      let lastErr: unknown;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          if (method === 'infinite_scroll') {
+            const scrollRes = await actions.contentBridge.infiniteScrollStep(
+              tabId,
+              {
+                scrollMode: cfg.scrollMode || 'bottom',
+                scrollDistancePx: cfg.scrollDistancePx ?? 1200,
+                scrollContainerSelector: resolveDynamic(cfg.scrollContainerSelector).trim() || undefined,
+                selectorType: cfg.selectorType || 'css',
+                itemsSelector: resolveDynamic(cfg.itemsSelector).trim() || undefined,
+                stopSelector: stopSelector || undefined,
+                waitAfterScrollMs: Math.max(delayMs, 300),
+              },
+              this.options.signal
+            );
+            if (scrollRes.stopSelectorMatched) {
+              return { advanced: false, stopReason: 'stop_selector_matched' };
+            }
+            if (!scrollRes.newContentDetected && stopOnNoNewContent) {
+              return { advanced: false, stopReason: 'no_new_content' };
+            }
+            return { advanced: true };
+          }
+
+          if (method === 'next_button') {
+            const nextBtnSel =
+              resolveDynamic(cfg.nextButtonSelector).trim() || 'a[rel="next"], button.next';
+            const waitSel = resolveDynamic(cfg.waitForChangeSelector).trim() || undefined;
+            const clickRes = await actions.contentBridge.clickNextPage(
+              tabId,
+              {
+                selector: nextBtnSel,
+                selectorType: cfg.selectorType || 'css',
+                waitBeforeClickMs: 50,
+                waitForChange: cfg.waitForChangeCondition !== 'none',
+                waitCondition:
+                  cfg.waitForChangeCondition && cfg.waitForChangeCondition !== 'none'
+                    ? cfg.waitForChangeCondition
+                    : 'dom_content_changed',
+                waitSelector: waitSel,
+                timeoutMs: cfg.waitForChangeTimeoutMs ?? 10000,
+                failIfMissing: false,
+                failIfDisabled: false,
+                preventDuplicateClick: true,
+              },
+              this.options.signal
+            );
+
+            if (!clickRes.clicked) {
+              return {
+                advanced: false,
+                stopReason: clickRes.reason === 'disabled' ? 'next_disabled' : 'no_next_page',
+              };
+            }
+
+            if (clickRes.currentUrl && stopOnRepeatedUrl && clickRes.currentUrl !== currentUrl) {
+              if (state.visitedUrls.includes(clickRes.currentUrl)) {
+                return { advanced: false, stopReason: 'repeated_url' };
+              }
+              state.visitedUrls.push(clickRes.currentUrl);
+            }
+            return { advanced: true };
+          }
+
+          // next_url or url_pattern
+          const nextUrlSel = resolveDynamic(cfg.nextUrlSelector).trim() || undefined;
+          const urlPattern =
+            resolveUrlPatternTemplate(cfg.urlPattern, this.variableManager).trim() || undefined;
+          const nextPageNum = state.currentPage + 1;
+
+          const resolved = await actions.contentBridge.resolveNextPageUrl(
+            tabId,
+            {
+              sourceMode:
+                method === 'url_pattern'
+                  ? 'url_pattern'
+                  : nextUrlSel
+                  ? 'selector_href'
+                  : 'auto_detect',
+              selector: nextUrlSel,
+              selectorType: cfg.selectorType || 'css',
+              urlPattern,
+              pageNumber: nextPageNum,
+              visitedUrls: state.visitedUrls,
+              stopOnRepeatedUrl,
+              failIfMissing: false,
+            },
+            this.options.signal
+          );
+
+          if (resolved.repeated && stopOnRepeatedUrl) {
+            return { advanced: false, stopReason: 'repeated_url' };
+          }
+          if (!resolved.found || !resolved.nextUrl) {
+            return {
+              advanced: false,
+              stopReason: resolved.reason === 'disabled' ? 'next_disabled' : 'no_next_page',
+            };
+          }
+
+          const landed = await actions.navigateTab(
+            tabId,
+            resolved.nextUrl,
+            true,
+            cfg.waitForChangeTimeoutMs ?? 15000,
+            this.options.signal
+          );
+          const landedUrl = landed.url || resolved.nextUrl;
+          if (!state.visitedUrls.includes(landedUrl)) {
+            state.visitedUrls.push(landedUrl);
+          }
+          return { advanced: true };
+        } catch (err) {
+          lastErr = err;
+          if (err instanceof ExecutionActionError && err.code === 'EXECUTION_CANCELLED') {
+            throw err;
+          }
+          if (attempt < maxRetries) {
+            await actions.waitDelay(250, this.options.signal);
+          }
+        }
+      }
+      throw lastErr;
+    };
+
+    const advanceOutcome = await advanceWithRetry();
+    if (!advanceOutcome.advanced) {
+      return await finishPaginationLoop(advanceOutcome.stopReason || 'no_next_page');
+    }
+
+    // Optional no-new-content check for itemsSelector across next_button / next_url / url_pattern
+    const itemsSelector = resolveDynamic(cfg.itemsSelector).trim();
+    if (itemsSelector && stopOnNoNewContent && method !== 'infinite_scroll') {
+      try {
+        const domSnap = await actions.contentBridge.executeGetElementsData(
+          tabId,
+          { selector: itemsSelector, maxItems: 50 },
+          this.options.signal
+        );
+        const newSig = JSON.stringify((domSnap.items || []).map((i) => i.text));
+        const prevSig = this.paginationPreviousSignatures.get(loopNode.id);
+        if (prevSig !== undefined && (newSig === prevSig || (domSnap.items || []).length === 0)) {
+          return await finishPaginationLoop('no_new_content');
+        }
+        this.paginationPreviousSignatures.set(loopNode.id, newSig);
+      } catch {
+        // Ignore if optional check unavailable
+      }
+    }
+
+    topFrame.currentIteration += 1;
+    state.currentPage += 1;
+    state.lastCheckpointPhase = 'page_completed';
+    if (isValidVariableName(indexVar)) {
+      this.variableManager.setVariable(indexVar, topFrame.currentIteration - 1, {
+        type: 'number',
+        sourceNodeId: loopNode.id,
+      });
+    }
+    syncPagState(state);
+
+    for (const bodyId of topFrame.bodyNodeIds) {
+      this.context.nodeStates[bodyId] = 'pending';
+    }
+
+    this.logger.info(
+      `Pagination Loop "${loopLabel}" advancing to page ${state.currentPage} (iteration ${topFrame.currentIteration}/${maxPages}).`,
+      {
+        nodeId: loopNode.id,
+        nodeName: loopLabel,
+        nodeType: 'pagination_loop',
+        category: 'pagination',
+        metadata: { page: state.currentPage, iteration: topFrame.currentIteration, maxPages },
+      }
+    );
+    this.addTimelineEvent({
+      type: 'loop_iteration',
+      nodeId: loopNode.id,
+      nodeName: loopLabel,
+      nodeType: 'pagination_loop',
+      stepIndex: stepCounter,
+      summary: `Pagination page ${state.currentPage}`,
+    });
+    this.recordExecutedEdge(info.bodyEdge);
+    return topFrame.bodyStartNodeId;
   }
 
   private evaluateWhileCondition(cfg: Partial<LoopConfig>): boolean {
@@ -1157,8 +1682,11 @@ export class WorkflowRunner {
       try {
         this.checkLimits(node.id);
 
-        if (node.data.nodeType === 'loop') {
-          const nextNodeId = await this.handleLoopNode(node, stepCounter);
+        if (node.data.nodeType === 'loop' || node.data.nodeType === 'pagination_loop') {
+          const nextNodeId =
+            node.data.nodeType === 'pagination_loop'
+              ? await this.handlePaginationLoopNode(node, stepCounter)
+              : await this.handleLoopNode(node, stepCounter);
           lastCompletedNodeId = node.id;
           if (!this.completedNodeIds.includes(node.id)) {
             this.completedNodeIds.push(node.id);
@@ -1258,6 +1786,19 @@ export class WorkflowRunner {
               'BREAK_OUTSIDE_LOOP',
               'Break executed without an active loop.'
             );
+          }
+          if (activeFrame.loopType === 'pagination' && this.context.paginationState) {
+            this.context.paginationState.isRunning = false;
+            this.context.paginationState.stopReason = 'break_signal';
+            this.context.paginationState.lastCheckpointPhase = 'page_completed';
+            if (isValidVariableName('paginationState')) {
+              this.variableManager.setVariable(
+                'paginationState',
+                clonePaginationState(this.context.paginationState),
+                { type: 'object', sourceNodeId: activeFrame.loopNodeId }
+              );
+              this.syncVariablesToContext();
+            }
           }
           this.context.nodeStates[activeFrame.loopNodeId] = 'completed';
           this.context.nodeResults[activeFrame.loopNodeId] = {

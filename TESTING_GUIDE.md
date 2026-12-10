@@ -46,6 +46,7 @@ Expected outputs:
 - [ ] Settings -> Permissions requests and revokes optional `tabs`, `scripting`, `notifications`, and `https://*/*` permissions cleanly.
 - [ ] Creating, saving, reloading the extension, and reopening preserves workflows, folders, tags, and preferences.
 - [ ] Running a live workflow (New Tab -> Navigate -> Type Text -> Click -> Get Text -> Condition -> Loop) executes against a real webpage.
+- [ ] Running multi-page extraction (`extract_across_pages` / `pagination_loop`), infinite scroll, result combining, and duplicate removal completes within `maxPages`/`maxRecords` limits cleanly.
 - [ ] Clicking **Stop** mid-run cancels cleanly; breakpoints & Step Over pause and inspect live variables.
 - [ ] Terminating the Service Worker mid-run in `chrome://extensions` ("Inspect views: service worker" -> close/restart) marks the interrupted run as `failed` cleanly on restart without auto-replaying clicks.
 - [ ] Exporting a workflow containing a `sensitive: true` variable replaces its value with `""`; importing previews collisions and rejects malformed JSON.
@@ -55,7 +56,7 @@ Expected outputs:
 - [ ] `Open Full Editor` and global commands work cleanly.
 - [ ] Context menu entries appear and launch workflows/editor cleanly.
 - [ ] Optional permissions prompt appears when granting `tabs` / `scripting` / `notifications` / host permissions in Settings -> Permissions.
-- [ ] Live DOM automation (navigate, click, type, extract) completes on `https://` pages and reports clear errors on `about:*` restricted pages.
+- [ ] Live DOM automation, structured extraction, and multi-page pagination complete on `https://` pages and report clear errors on `about:*` restricted pages.
 - [ ] Desktop notifications display `icons/icon-48.png` properly when `notifications` permission is granted.
 - [ ] Exporting and importing `.json` files works via file picker and drag-and-drop.
 

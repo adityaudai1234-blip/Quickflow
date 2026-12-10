@@ -215,6 +215,71 @@ export function resolveSafeNodeInputs(
         fieldCount: Array.isArray(cfg.fields) ? cfg.fields.length : 0,
         targetVariable: cfg.variableName,
       };
+    case 'pagination_loop':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        paginationMethod: cfg.paginationMethod || 'next_button',
+        startPage: cfg.startPage ?? 1,
+        maxPages: cfg.maxPages ?? 5,
+        nextButtonSelector: cfg.nextButtonSelector
+          ? safeResolveString(cfg.nextButtonSelector)
+          : undefined,
+        urlPattern: cfg.urlPattern ? safeResolveString(cfg.urlPattern) : undefined,
+      };
+    case 'click_next_page':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        selector: safeResolveString(cfg.selector || ''),
+        waitCondition: cfg.waitCondition || 'dom_content_changed',
+        targetVariable: cfg.variableName,
+      };
+    case 'navigate_next_page':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        sourceMode: cfg.sourceMode || 'auto_detect',
+        selector: cfg.selector ? safeResolveString(cfg.selector) : undefined,
+        urlPattern: cfg.urlPattern ? safeResolveString(cfg.urlPattern) : undefined,
+        pageNumber: cfg.pageNumber ? safeResolveString(String(cfg.pageNumber)) : undefined,
+        targetVariable: cfg.variableName,
+      };
+    case 'wait_for_page_change':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        condition: cfg.condition || 'dom_content_changed',
+        selector: cfg.selector ? safeResolveString(cfg.selector) : undefined,
+        timeoutMs: cfg.timeoutMs ?? 10000,
+      };
+    case 'detect_pagination':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        nextSelectorHint: cfg.nextSelectorHint ? safeResolveString(cfg.nextSelectorHint) : undefined,
+        targetVariable: cfg.variableName,
+      };
+    case 'extract_across_pages':
+      return {
+        tabId: contextMeta?.currentTabId ?? 'active',
+        extractionTarget: cfg.extractionTarget || 'repeating_records',
+        paginationMethod: cfg.paginationMethod || 'next_button',
+        containerSelector: safeResolveString(cfg.containerSelector || ''),
+        maxPages: cfg.maxPages ?? 5,
+        maxRecords: cfg.maxRecords ?? 500,
+        outputMode: cfg.outputMode || 'combined',
+        targetVariable: cfg.variableName,
+      };
+    case 'combine_extracted_results':
+      return {
+        sourceVariables: cfg.sourceVariables,
+        combineMode: cfg.combineMode || 'append_arrays',
+        deduplicate: Boolean(cfg.deduplicate),
+        targetVariable: cfg.variableName,
+      };
+    case 'remove_duplicate_records':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        strategy: cfg.strategy || 'exact',
+        conflictResolution: cfg.conflictResolution || 'keep_first',
+        targetVariable: cfg.variableName,
+      };
     case 'set_variable': {
       const isSensitive = Boolean(cfg.sensitive);
       let previewValue: unknown = cfg.value;
@@ -302,10 +367,26 @@ export function getVariablesReferencedByNode(node: WorkflowNode | null): Set<str
     cfg.arrayVariableName,
     cfg.itemVariableName,
     cfg.indexVariableName,
+    cfg.pageVariableName,
+    cfg.outputVariableName,
+    cfg.pageResultsVariableName,
+    cfg.sourceVariable,
   ];
   for (const field of directFields) {
     if (typeof field === 'string' && field.trim()) {
       vars.add(field.trim());
+    }
+  }
+
+  if (Array.isArray(cfg.sourceVariables)) {
+    for (const s of cfg.sourceVariables) {
+      if (typeof s === 'string' && s.trim()) {
+        vars.add(s.trim().split('.')[0].split('[')[0]);
+      }
+    }
+  } else if (typeof cfg.sourceVariables === 'string') {
+    for (const s of cfg.sourceVariables.split(',')) {
+      if (s.trim()) vars.add(s.trim().split('.')[0].split('[')[0]);
     }
   }
 

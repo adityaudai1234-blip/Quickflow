@@ -14,6 +14,14 @@ import {
   ExtractMetaTagsConfig,
   ExtractRepeatingRecordsConfig,
   BuildStructuredObjectConfig,
+  PaginationLoopConfig,
+  ClickNextPageConfig,
+  NavigateNextPageConfig,
+  WaitForPageChangeConfig,
+  DetectPaginationConfig,
+  ExtractAcrossPagesConfig,
+  CombineExtractedResultsConfig,
+  RemoveDuplicateRecordsConfig,
   ExtractImageUrlConfig,
   ExtractLinkConfig,
   ExtractMultipleConfig,
@@ -1281,6 +1289,435 @@ export function validateWorkflow(
         break;
       }
 
+      case 'pagination_loop': {
+        const pl = config as PaginationLoopConfig;
+        if (pl.maxPages !== undefined && (pl.maxPages < 1 || pl.maxPages > 1000)) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${node.data.label || 'Pagination Loop'}": Max pages must be between 1 and 1000.`,
+            nodeId: node.id,
+            field: 'maxPages',
+            severity: 'error',
+          });
+        }
+        if (pl.delayBetweenPagesMs !== undefined && pl.delayBetweenPagesMs < 0) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${node.data.label || 'Pagination Loop'}": Delay between pages cannot be negative.`,
+            nodeId: node.id,
+            field: 'delayBetweenPagesMs',
+            severity: 'error',
+          });
+        }
+        if (pl.maxDurationMs !== undefined && pl.maxDurationMs < 1000) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${node.data.label || 'Pagination Loop'}": Max duration must be at least 1000 ms.`,
+            nodeId: node.id,
+            field: 'maxDurationMs',
+            severity: 'error',
+          });
+        }
+        if (pl.paginationMethod === 'next_button') {
+          if (!pl.nextButtonSelector || !pl.nextButtonSelector.trim()) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${node.data.label || 'Pagination Loop'}": Next button selector is required.`,
+              nodeId: node.id,
+              field: 'nextButtonSelector',
+              severity: 'error',
+            });
+          } else {
+            checkTemplateField(pl.nextButtonSelector, node, 'nextButtonSelector', errors);
+          }
+        }
+        if (pl.paginationMethod === 'url_pattern') {
+          if (!pl.urlPattern || !pl.urlPattern.trim()) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${node.data.label || 'Pagination Loop'}": URL pattern is required.`,
+              nodeId: node.id,
+              field: 'urlPattern',
+              severity: 'error',
+            });
+          } else {
+            checkTemplateField(pl.urlPattern, node, 'urlPattern', errors);
+            if (/^(javascript|data|vbscript|file):/i.test(pl.urlPattern.trim())) {
+              errors.push({
+                code: 'INVALID_URL_FORMAT',
+                message: `Node "${node.data.label || 'Pagination Loop'}": Unsafe URL scheme in URL pattern is not allowed.`,
+                nodeId: node.id,
+                field: 'urlPattern',
+                severity: 'error',
+              });
+            }
+          }
+        }
+        if (pl.pageVariableName && !isValidVariableName(pl.pageVariableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${node.data.label || 'Pagination Loop'}": Invalid page variable name "${pl.pageVariableName}".`,
+            nodeId: node.id,
+            field: 'pageVariableName',
+            severity: 'error',
+          });
+        }
+        if (pl.indexVariableName && !isValidVariableName(pl.indexVariableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${node.data.label || 'Pagination Loop'}": Invalid index variable name "${pl.indexVariableName}".`,
+            nodeId: node.id,
+            field: 'indexVariableName',
+            severity: 'error',
+          });
+        }
+        if (pl.outputVariableName && !isValidVariableName(pl.outputVariableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${node.data.label || 'Pagination Loop'}": Invalid output variable name "${pl.outputVariableName}".`,
+            nodeId: node.id,
+            field: 'outputVariableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'click_next_page': {
+        const cn = config as ClickNextPageConfig;
+        if (!cn.selector || !cn.selector.trim()) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${node.data.label || 'Click Next Page'}": Next button selector is required.`,
+            nodeId: node.id,
+            field: 'selector',
+            severity: 'error',
+          });
+        } else {
+          checkTemplateField(cn.selector, node, 'selector', errors);
+        }
+        if (cn.timeoutMs !== undefined && cn.timeoutMs <= 0) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${node.data.label || 'Click Next Page'}": Timeout must be greater than 0 ms.`,
+            nodeId: node.id,
+            field: 'timeoutMs',
+            severity: 'error',
+          });
+        }
+        if (cn.waitBeforeClickMs !== undefined && cn.waitBeforeClickMs < 0) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${node.data.label || 'Click Next Page'}": Wait before click cannot be negative.`,
+            nodeId: node.id,
+            field: 'waitBeforeClickMs',
+            severity: 'error',
+          });
+        }
+        if (cn.variableName && cn.variableName.trim() && !isValidVariableName(cn.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${node.data.label || 'Click Next Page'}": Invalid variable name "${cn.variableName}".`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'navigate_next_page': {
+        const np = config as NavigateNextPageConfig;
+        if (np.sourceMode === 'selector_href' && (!np.selector || !np.selector.trim())) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${node.data.label || 'Navigate Next Page'}": Next link selector is required in Selector Href mode.`,
+            nodeId: node.id,
+            field: 'selector',
+            severity: 'error',
+          });
+        }
+        if (np.sourceMode === 'url_pattern') {
+          if (!np.urlPattern || !np.urlPattern.trim()) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${node.data.label || 'Navigate Next Page'}": URL pattern is required.`,
+              nodeId: node.id,
+              field: 'urlPattern',
+              severity: 'error',
+            });
+          } else {
+            checkTemplateField(np.urlPattern, node, 'urlPattern', errors);
+            if (/^(javascript|data|vbscript|file):/i.test(np.urlPattern.trim())) {
+              errors.push({
+                code: 'INVALID_URL_FORMAT',
+                message: `Node "${node.data.label || 'Navigate Next Page'}": Unsafe URL scheme is not allowed.`,
+                nodeId: node.id,
+                field: 'urlPattern',
+                severity: 'error',
+              });
+            }
+          }
+        }
+        if (np.timeoutMs !== undefined && np.timeoutMs <= 0) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${node.data.label || 'Navigate Next Page'}": Timeout must be greater than 0 ms.`,
+            nodeId: node.id,
+            field: 'timeoutMs',
+            severity: 'error',
+          });
+        }
+        if (np.variableName && np.variableName.trim() && !isValidVariableName(np.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${node.data.label || 'Navigate Next Page'}": Invalid variable name "${np.variableName}".`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'wait_for_page_change': {
+        const wp = config as WaitForPageChangeConfig;
+        const selectorRequiredConditions = new Set([
+          'element_appeared',
+          'element_disappeared',
+          'element_text_changed',
+          'selector_available',
+        ]);
+        if (selectorRequiredConditions.has(wp.condition) && (!wp.selector || !wp.selector.trim())) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${node.data.label || 'Wait for Page Change'}": Selector is required for "${wp.condition}".`,
+            nodeId: node.id,
+            field: 'selector',
+            severity: 'error',
+          });
+        } else if (wp.selector) {
+          checkTemplateField(wp.selector, node, 'selector', errors);
+        }
+        if (wp.timeoutMs !== undefined && wp.timeoutMs <= 0) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${node.data.label || 'Wait for Page Change'}": Timeout must be greater than 0 ms.`,
+            nodeId: node.id,
+            field: 'timeoutMs',
+            severity: 'error',
+          });
+        }
+        if (wp.pollIntervalMs !== undefined && wp.pollIntervalMs < 25) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${node.data.label || 'Wait for Page Change'}": Poll interval must be at least 25 ms.`,
+            nodeId: node.id,
+            field: 'pollIntervalMs',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'detect_pagination': {
+        const dp = config as DetectPaginationConfig;
+        if (!dp.variableName || !isValidVariableName(dp.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${node.data.label || 'Detect Pagination'}": Valid variable name is required.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (dp.nextSelectorHint) {
+          checkTemplateField(dp.nextSelectorHint, node, 'nextSelectorHint', errors);
+        }
+        break;
+      }
+
+      case 'extract_across_pages': {
+        const ep = config as ExtractAcrossPagesConfig;
+        if (!ep.variableName || !isValidVariableName(ep.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${node.data.label || 'Extract Across Pages'}": Valid output variable name is required.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (
+          ep.pageResultsVariableName &&
+          ep.pageResultsVariableName.trim() &&
+          !isValidVariableName(ep.pageResultsVariableName)
+        ) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${node.data.label || 'Extract Across Pages'}": Invalid page results variable name "${ep.pageResultsVariableName}".`,
+            nodeId: node.id,
+            field: 'pageResultsVariableName',
+            severity: 'error',
+          });
+        }
+        if (
+          ep.extractionTarget !== 'json_ld' &&
+          ep.extractionTarget !== 'microdata' &&
+          (!ep.containerSelector || !ep.containerSelector.trim())
+        ) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${node.data.label || 'Extract Across Pages'}": Target selector is required.`,
+            nodeId: node.id,
+            field: 'containerSelector',
+            severity: 'error',
+          });
+        } else if (ep.containerSelector) {
+          checkTemplateField(ep.containerSelector, node, 'containerSelector', errors);
+        }
+        if (ep.extractionTarget === 'repeating_records') {
+          if (!Array.isArray(ep.fields) || ep.fields.length === 0) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${node.data.label || 'Extract Across Pages'}": Define at least one record field for repeating record extraction.`,
+              nodeId: node.id,
+              field: 'fields',
+              severity: 'error',
+            });
+          }
+        }
+        if (ep.paginationMethod === 'next_button' && (!ep.nextButtonSelector || !ep.nextButtonSelector.trim())) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${node.data.label || 'Extract Across Pages'}": Next button selector is required.`,
+            nodeId: node.id,
+            field: 'nextButtonSelector',
+            severity: 'error',
+          });
+        }
+        if (ep.paginationMethod === 'url_pattern') {
+          if (!ep.urlPattern || !ep.urlPattern.trim()) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${node.data.label || 'Extract Across Pages'}": URL pattern is required.`,
+              nodeId: node.id,
+              field: 'urlPattern',
+              severity: 'error',
+            });
+          } else if (/^(javascript|data|vbscript|file):/i.test(ep.urlPattern.trim())) {
+            errors.push({
+              code: 'INVALID_URL_FORMAT',
+              message: `Node "${node.data.label || 'Extract Across Pages'}": Unsafe URL scheme in URL pattern is not allowed.`,
+              nodeId: node.id,
+              field: 'urlPattern',
+              severity: 'error',
+            });
+          }
+        }
+        if (ep.maxPages !== undefined && (ep.maxPages < 1 || ep.maxPages > 1000)) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${node.data.label || 'Extract Across Pages'}": Max pages must be between 1 and 1000.`,
+            nodeId: node.id,
+            field: 'maxPages',
+            severity: 'error',
+          });
+        }
+        if (ep.maxRecords !== undefined && (ep.maxRecords < 1 || ep.maxRecords > 10000)) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${node.data.label || 'Extract Across Pages'}": Max records must be between 1 and 10000.`,
+            nodeId: node.id,
+            field: 'maxRecords',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'combine_extracted_results': {
+        const cr = config as CombineExtractedResultsConfig;
+        const srcList = Array.isArray(cr.sourceVariables)
+          ? cr.sourceVariables.filter((s) => typeof s === 'string' && s.trim())
+          : typeof cr.sourceVariables === 'string'
+          ? cr.sourceVariables
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
+        if (srcList.length === 0) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${node.data.label || 'Combine Extracted Results'}": Specify at least one source variable.`,
+            nodeId: node.id,
+            field: 'sourceVariables',
+            severity: 'error',
+          });
+        }
+        if (cr.combineMode === 'merge_objects_by_key' && (!cr.mergeKey || !cr.mergeKey.trim())) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${node.data.label || 'Combine Extracted Results'}": Merge key is required when combining objects by key.`,
+            nodeId: node.id,
+            field: 'mergeKey',
+            severity: 'error',
+          });
+        }
+        if (!cr.variableName || !isValidVariableName(cr.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${node.data.label || 'Combine Extracted Results'}": Valid target variable name is required.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'remove_duplicate_records': {
+        const rd = config as RemoveDuplicateRecordsConfig;
+        if (!rd.sourceVariable || !rd.sourceVariable.trim()) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${node.data.label || 'Remove Duplicate Records'}": Source variable name is required.`,
+            nodeId: node.id,
+            field: 'sourceVariable',
+            severity: 'error',
+          });
+        }
+        if (rd.strategy === 'selected_fields' || rd.strategy === 'composite_key') {
+          const fieldsList = Array.isArray(rd.keyFields)
+            ? rd.keyFields.filter((f) => typeof f === 'string' && f.trim())
+            : typeof rd.keyFields === 'string'
+            ? rd.keyFields
+                .split(',')
+                .map((f) => f.trim())
+                .filter(Boolean)
+            : [];
+          if (fieldsList.length === 0) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${node.data.label || 'Remove Duplicate Records'}": Provide at least one field name for ${rd.strategy} deduplication.`,
+              nodeId: node.id,
+              field: 'keyFields',
+              severity: 'error',
+            });
+          }
+        }
+        if (!rd.variableName || !isValidVariableName(rd.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${node.data.label || 'Remove Duplicate Records'}": Valid target variable name is required.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
       case 'end': {
         if (typeof config.completionMessage === 'string') {
           checkTemplateField(config.completionMessage, node, 'completionMessage', errors);
@@ -1373,7 +1810,10 @@ export function validateWorkflow(
       }
       conditionOutgoingHandles.get(edge.source)!.add(edge.sourceHandle);
     }
-    if (sourceNode?.data?.nodeType === 'loop' && edge.sourceHandle) {
+    if (
+      (sourceNode?.data?.nodeType === 'loop' || sourceNode?.data?.nodeType === 'pagination_loop') &&
+      edge.sourceHandle
+    ) {
       if (!loopOutgoingHandles.has(edge.source)) {
         loopOutgoingHandles.set(edge.source, new Set());
       }
@@ -1382,7 +1822,9 @@ export function validateWorkflow(
   }
 
   // Loop body scope computation & Break/Continue/Nesting validation
-  const loopNodes = nodes.filter((n) => n.data?.nodeType === 'loop');
+  const loopNodes = nodes.filter(
+    (n) => n.data?.nodeType === 'loop' || n.data?.nodeType === 'pagination_loop'
+  );
   const loopBodiesMap = new Map<string, Set<string>>();
   for (const loopNode of loopNodes) {
     loopBodiesMap.set(loopNode.id, computeLoopBodyNodeIds(loopNode.id, edges));
@@ -1403,7 +1845,7 @@ export function validateWorkflow(
       }
     }
 
-    if (type === 'loop') {
+    if (type === 'loop' || type === 'pagination_loop') {
       const handles = loopOutgoingHandles.get(node.id) ?? new Set();
       if (!handles.has('body') || !handles.has('complete')) {
         warnings.push({

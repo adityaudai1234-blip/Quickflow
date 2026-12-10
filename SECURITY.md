@@ -23,7 +23,11 @@ QuickFlow is designed as a **local-first, privacy-respecting browser extension**
   - **Passive DOM & JSON-LD Parsing**: `JSONLDExtractionService` strictly parses `<script type="application/ld+json">` text with `JSON.parse()` and deterministic path tokenization—never executing `<script>` tags or using `eval()` / `new Function()`.
   - **Prototype Pollution & Circularity Guards**: Structured table parsing, JSON-LD, Microdata, Open Graph, Meta Tags, Repeating Records, and `StructuredObjectBuilder` reject or strip reserved keys (`__proto__`, `constructor`, `prototype`), track object graphs with `WeakSet` cycle detection, clamp nesting depth (max 32 levels), and enforce serialized payload size caps (256 KB default, max 512 KB).
   - **URL & Sensitive Attribute Hardening**: Link, image, and Open Graph extractors validate URLs safely without navigating or triggering side effects, blocking `javascript:`, `data:`, and `vbscript:` schemes, while password inputs remain blocked from automated reading.
-  - **Controlled Non-Destructive Preview**: Live UI extraction previews dispatch read-only `PREVIEW_STRUCTURED_EXTRACTION` messages through background tab validation with bounded row/item counts and no DOM mutations.
+  - **Controlled Non-Destructive Preview**: Live UI extraction previews and pagination scans dispatch read-only `PREVIEW_STRUCTURED_EXTRACTION` and `PREVIEW_PAGINATION_DETECTION` messages through background tab validation with bounded counts and zero DOM clicks or mutations.
+- **Safe Pagination & Loop Bounds (Phase 13)**:
+  - **Bounded Iteration & Stop Controls**: `pagination_loop` and `extract_across_pages` clamp `maxPages` (max 1,000; default UI 200), `maxRecords` (max 10,000), scroll steps, and execution duration, stopping safely on repeated URLs, disabled/missing controls, stop selectors, or no new content.
+  - **URL Scheme & Prototype-Key Enforcement**: Next-page URL resolution (`auto_detect`, `selector_href`, `url_pattern`) permits only `http://` and `https://` targets and rejects `javascript:`, `data:`, `vbscript:`, and `file:` schemes; `DuplicateDetectionService` and `ResultCombinerService` ignore `__proto__`, `constructor`, and `prototype` keys cleanly without `eval()` or webpage script execution.
+  - **Ambiguous Transition Recovery Guard**: Pagination checkpoints saved during `navigating_next` mark `hasAmbiguousAction = true` (`AMBIGUOUS_RECOVERY_STATE`) so restarted MV3 workers never automatically replay mid-navigation clicks.
 
 ## Reporting Security Issues
 

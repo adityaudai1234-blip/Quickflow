@@ -25,6 +25,10 @@ const READ_ONLY_SAFE_TYPES = new Set<NodeType>([
   'extract_meta_tags',
   'extract_repeating_records',
   'build_structured_object',
+  'detect_pagination',
+  'wait_for_page_change',
+  'combine_extracted_results',
+  'remove_duplicate_records',
   'set_variable',
   'condition',
   'trigger',
@@ -108,16 +112,24 @@ export function assessNodeRetrySafety(
     };
   }
 
-  if (nodeType === 'navigate' || nodeType === 'new_tab' || nodeType === 'click_element') {
+  if (
+    nodeType === 'navigate' ||
+    nodeType === 'new_tab' ||
+    nodeType === 'click_element' ||
+    nodeType === 'click_next_page' ||
+    nodeType === 'navigate_next_page' ||
+    nodeType === 'pagination_loop' ||
+    nodeType === 'extract_across_pages'
+  ) {
     return {
       tier: 'conditional',
       canRetry: true,
       requiresConfirmation: true,
       reason:
-        nodeType === 'click_element'
-          ? 'Clicking an element may trigger UI transitions or state changes on the page.'
-          : 'Re-running navigation or tab creation may reload the target URL or open an additional tab.',
-      warning: 'Review the active tab state before confirming retry.',
+        nodeType === 'click_element' || nodeType === 'click_next_page'
+          ? 'Clicking an element or pagination control may trigger UI transitions or advance to the next page.'
+          : 'Re-running navigation or multi-page pagination may reload or re-advance pages.',
+      warning: 'Review the active tab page state before confirming retry.',
     };
   }
 
@@ -225,7 +237,43 @@ export function getErrorTroubleshootingSteps(code: ExecutionErrorCode): string[]
       ];
     case 'INVALID_STRUCTURE':
       return [
-        'Verify structured object field keys, JSON template syntax, and variable types in Build Structured Object.',
+        'Verify structured object field keys, JSON template syntax, and combine/deduplicate input variable types.',
+      ];
+    case 'NEXT_BUTTON_NOT_FOUND':
+      return [
+        'Verify the next-page CSS/XPath selector matches the pagination button on the active page.',
+        'Use the "Detect Pagination" preview in the Properties Panel to discover a reliable selector.',
+      ];
+    case 'NEXT_BUTTON_DISABLED':
+      return [
+        'The next-page button is disabled or marked aria-disabled="true", indicating the final page has been reached.',
+        'Enable "failIfDisabled = false" or use Pagination Loop / Extract Across Pages to stop gracefully.',
+      ];
+    case 'NEXT_URL_MISSING':
+      return [
+        'No valid rel="next", selector href, or next URL pattern could be resolved on the current page.',
+      ];
+    case 'REPEATED_URL_DETECTED':
+      return [
+        'Pagination resolved a URL that was already visited, preventing an infinite navigation loop.',
+      ];
+    case 'PAGE_CHANGE_TIMEOUT':
+      return [
+        'Timed out waiting for the page URL, title, or DOM content to change after advancing pagination.',
+        'Increase timeoutMs or adjust the wait condition (e.g., element_appeared vs dom_content_changed).',
+      ];
+    case 'NO_NEW_CONTENT':
+      return [
+        'Pagination or infinite scroll stopped because consecutive pages/scrolls produced no new records or DOM height increase.',
+      ];
+    case 'MAX_PAGES_REACHED':
+    case 'MAX_RECORDS_REACHED':
+      return [
+        'Configured safety cap (maxPages or maxRecords) was reached. Increase the limit if you intend to extract more items.',
+      ];
+    case 'AMBIGUOUS_RECOVERY_STATE':
+      return [
+        'Background execution stopped while navigating to the next page; restart or inspect partial records to avoid duplicate navigation.',
       ];
     default:
       return [

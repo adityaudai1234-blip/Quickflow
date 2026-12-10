@@ -64,7 +64,9 @@ export class RecoveryManager {
       }
     }
 
-    const hasAmbiguousAction = Boolean(snapshot.pendingAmbiguousAction);
+    const paginationAmbiguous =
+      snapshot.paginationState?.lastCheckpointPhase === 'navigating_next';
+    const hasAmbiguousAction = Boolean(snapshot.pendingAmbiguousAction || paginationAmbiguous);
 
     if (!workflowExists) {
       return {
@@ -87,7 +89,9 @@ export class RecoveryManager {
         canResumeSafely: false,
         reason:
           snapshot.pendingActionReason ||
-          'Execution stopped during a browser interaction whose completion is uncertain. To prevent duplicate clicks or form submissions, automatic resume is disabled.',
+          (paginationAmbiguous
+            ? 'AMBIGUOUS_RECOVERY_STATE: Pagination stopped while navigating to the next page before extraction completed. Restart or review collected pages manually to avoid duplicate navigation.'
+            : 'Execution stopped during a browser interaction whose completion is uncertain. To prevent duplicate clicks or form submissions, automatic resume is disabled.'),
         workflowExists: true,
         workflowModified,
         tabExists,

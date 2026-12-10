@@ -41,6 +41,15 @@ import {
   executeContinueNode,
   executeSetVariableNode,
 } from './executors/logicExecutors';
+import {
+  createClickNextPageExecutor,
+  createDetectPaginationExecutor,
+  createExtractAcrossPagesExecutor,
+  createNavigateNextPageExecutor,
+  createWaitForPageChangeExecutor,
+  executeCombineExtractedResultsNode,
+  executeRemoveDuplicateRecordsNode,
+} from './executors/paginationExecutors';
 import { NodeExecutorFn } from './types';
 
 export const PHASE5_SUPPORTED_NODE_TYPES = new Set<NodeType>([
@@ -90,6 +99,14 @@ export const SUPPORTED_EXECUTION_NODE_TYPES = new Set<NodeType>([
   'extract_meta_tags',
   'extract_repeating_records',
   'build_structured_object',
+  'pagination_loop',
+  'click_next_page',
+  'navigate_next_page',
+  'wait_for_page_change',
+  'detect_pagination',
+  'extract_across_pages',
+  'combine_extracted_results',
+  'remove_duplicate_records',
 ]);
 
 export class NodeExecutorRegistry {
@@ -126,10 +143,17 @@ export class NodeExecutorRegistry {
     this.executors.set('condition', executeConditionNode);
     this.executors.set('break', executeBreakNode);
     this.executors.set('continue', executeContinueNode);
+    this.executors.set('click_next_page', createClickNextPageExecutor(actions));
+    this.executors.set('navigate_next_page', createNavigateNextPageExecutor(actions));
+    this.executors.set('wait_for_page_change', createWaitForPageChangeExecutor(actions));
+    this.executors.set('detect_pagination', createDetectPaginationExecutor(actions));
+    this.executors.set('extract_across_pages', createExtractAcrossPagesExecutor(actions));
+    this.executors.set('combine_extracted_results', executeCombineExtractedResultsNode);
+    this.executors.set('remove_duplicate_records', executeRemoveDuplicateRecordsNode);
   }
 
   hasExecutor(nodeType: NodeType): boolean {
-    return this.executors.has(nodeType) || nodeType === 'loop';
+    return this.executors.has(nodeType) || nodeType === 'loop' || nodeType === 'pagination_loop';
   }
 
   getExecutor(nodeType: NodeType): NodeExecutorFn {

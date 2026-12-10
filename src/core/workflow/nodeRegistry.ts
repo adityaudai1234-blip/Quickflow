@@ -26,6 +26,14 @@ import {
   ExtractMetaTagsConfig,
   ExtractRepeatingRecordsConfig,
   BuildStructuredObjectConfig,
+  PaginationLoopConfig,
+  ClickNextPageConfig,
+  NavigateNextPageConfig,
+  WaitForPageChangeConfig,
+  DetectPaginationConfig,
+  ExtractAcrossPagesConfig,
+  CombineExtractedResultsConfig,
+  RemoveDuplicateRecordsConfig,
   SetVariableConfig,
   ConditionConfig,
   LoopConfig,
@@ -69,7 +77,7 @@ export interface NodeDefinition<TConfig = Record<string, unknown>> {
  */
 export function normalizeCategory(
   category: string
-): 'flow' | 'browser' | 'data' | 'data_extraction' | 'structured_data' | 'logic' {
+): 'flow' | 'browser' | 'data' | 'data_extraction' | 'structured_data' | 'pagination' | 'logic' {
   switch (category) {
     case 'flow':
     case 'trigger':
@@ -84,6 +92,8 @@ export function normalizeCategory(
       return 'data_extraction';
     case 'structured_data':
       return 'structured_data';
+    case 'pagination':
+      return 'pagination';
     case 'logic':
     case 'control':
       return 'logic';
@@ -93,7 +103,7 @@ export function normalizeCategory(
 }
 
 export const CATEGORY_METADATA: Record<
-  'flow' | 'browser' | 'data' | 'data_extraction' | 'structured_data' | 'logic',
+  'flow' | 'browser' | 'data' | 'data_extraction' | 'structured_data' | 'pagination' | 'logic',
   { label: string; description: string; color: string; badge: string }
 > = {
   flow: {
@@ -125,6 +135,12 @@ export const CATEGORY_METADATA: Record<
     description: 'HTML tables, JSON-LD, Microdata, Open Graph, meta tags, repeating records, and object assembly',
     color: 'indigo',
     badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300',
+  },
+  pagination: {
+    label: 'Pagination & Multi-Page Extraction',
+    description: 'Multi-page loops, next-page navigation, infinite scroll, page-change detection, result combining, and deduplication',
+    color: 'orange',
+    badge: 'bg-orange-100 text-orange-800 dark:bg-orange-950/70 dark:text-orange-300',
   },
   logic: {
     label: 'Logic',
@@ -1253,6 +1269,341 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
       outputs: [],
     },
     summaryFormatter: (cfg: ContinueConfig) => cfg.reason || 'Next loop iteration',
+  },
+
+  // Pagination & Multi-Page Extraction Category (Phase 13)
+  pagination_loop: {
+    type: 'pagination_loop',
+    label: 'Pagination Loop',
+    shortLabel: 'Page Loop',
+    description: 'Repeats body blocks sequentially across pages using next button, next URL, URL pattern, or infinite scroll.',
+    category: 'pagination',
+    icon: 'BookOpen',
+    color: {
+      bg: 'bg-orange-500/10 dark:bg-orange-500/20',
+      border: 'border-orange-500/30 dark:border-orange-500/40',
+      accent: 'text-orange-600 dark:text-orange-400',
+      text: 'text-orange-950 dark:text-orange-100',
+      badge: 'bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-300',
+    },
+    defaultConfig: {
+      paginationMethod: 'next_button',
+      nextButtonSelector: 'a[rel="next"], .pagination .next a',
+      selectorType: 'css',
+      nextUrlSelector: 'a[rel="next"]',
+      urlPattern: '',
+      startPage: 1,
+      maxPages: 5,
+      delayBetweenPagesMs: 600,
+      waitForChangeCondition: 'dom_content_changed',
+      waitForChangeSelector: '',
+      waitForChangeTimeoutMs: 10000,
+      maxDurationMs: 120000,
+      maxRetries: 1,
+      stopOnNoNewContent: true,
+      stopOnRepeatedUrl: true,
+      stopOnSelector: '',
+      scrollMode: 'bottom',
+      scrollDistancePx: 1200,
+      scrollContainerSelector: '',
+      itemsSelector: '',
+      pageVariableName: 'currentPage',
+      indexVariableName: 'index',
+      outputVariableName: 'paginationState',
+    } as PaginationLoopConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [
+        { id: 'body', type: 'source', position: 'right', label: 'Body' },
+        { id: 'complete', type: 'source', position: 'bottom', label: 'Exit' },
+      ],
+    },
+    summaryFormatter: (cfg: PaginationLoopConfig) => {
+      const methodLabel =
+        cfg.paginationMethod === 'infinite_scroll'
+          ? 'Scroll'
+          : cfg.paginationMethod === 'url_pattern'
+          ? 'URL Pattern'
+          : cfg.paginationMethod === 'next_url'
+          ? 'Next URL'
+          : 'Next Click';
+      return `${methodLabel} • Max ${cfg.maxPages || 5}p`;
+    },
+  },
+
+  click_next_page: {
+    type: 'click_next_page',
+    label: 'Click Next Page',
+    shortLabel: 'Next Page',
+    description: 'Clicks the pagination next button safely, checking visibility/disabled state and waiting for content or URL updates.',
+    category: 'pagination',
+    icon: 'ArrowRightCircle',
+    color: {
+      bg: 'bg-orange-500/10 dark:bg-orange-500/20',
+      border: 'border-orange-500/30 dark:border-orange-500/40',
+      accent: 'text-orange-600 dark:text-orange-400',
+      text: 'text-orange-950 dark:text-orange-100',
+      badge: 'bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-300',
+    },
+    defaultConfig: {
+      selector: 'a[rel="next"], button.next',
+      selectorType: 'css',
+      textMatch: '',
+      waitBeforeClickMs: 150,
+      waitForChange: true,
+      waitCondition: 'dom_content_changed',
+      waitSelector: '',
+      timeoutMs: 10000,
+      failIfMissing: true,
+      failIfDisabled: true,
+      preventDuplicateClick: true,
+      variableName: 'nextPageClickResult',
+    } as ClickNextPageConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ClickNextPageConfig) => {
+      const sel = cfg.selector || 'next button';
+      return `Click ${sel.length > 22 ? sel.slice(0, 19) + '...' : sel}`;
+    },
+  },
+
+  navigate_next_page: {
+    type: 'navigate_next_page',
+    label: 'Navigate to Next Page',
+    shortLabel: 'Nav Next',
+    description: 'Resolves the next page URL from rel="next", link href, or a {{pageNumber}} URL pattern and navigates safely.',
+    category: 'pagination',
+    icon: 'Compass',
+    color: {
+      bg: 'bg-orange-500/10 dark:bg-orange-500/20',
+      border: 'border-orange-500/30 dark:border-orange-500/40',
+      accent: 'text-orange-600 dark:text-orange-400',
+      text: 'text-orange-950 dark:text-orange-100',
+      badge: 'bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-300',
+    },
+    defaultConfig: {
+      sourceMode: 'auto_detect',
+      selector: 'a[rel="next"]',
+      selectorType: 'css',
+      urlPattern: '',
+      pageNumber: '{{currentPage}}',
+      waitForLoad: true,
+      timeoutMs: 15000,
+      stopOnRepeatedUrl: true,
+      failIfMissing: true,
+      variableName: 'nextPageNavigation',
+    } as NavigateNextPageConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: NavigateNextPageConfig) => {
+      if (cfg.sourceMode === 'url_pattern') {
+        const pattern = cfg.urlPattern || 'URL pattern';
+        return pattern.length > 24 ? pattern.slice(0, 21) + '...' : pattern;
+      }
+      if (cfg.sourceMode === 'selector_href') {
+        return `Href: ${cfg.selector || 'a[rel="next"]'}`;
+      }
+      return 'Auto-detect next URL';
+    },
+  },
+
+  wait_for_page_change: {
+    type: 'wait_for_page_change',
+    label: 'Wait for Page Change',
+    shortLabel: 'Page Wait',
+    description: 'Waits for URL changes, title changes, DOM mutations, or target selector appearance/disappearance using MutationObserver.',
+    category: 'pagination',
+    icon: 'Hourglass',
+    color: {
+      bg: 'bg-amber-500/10 dark:bg-amber-500/20',
+      border: 'border-amber-500/30 dark:border-amber-500/40',
+      accent: 'text-amber-600 dark:text-amber-400',
+      text: 'text-amber-950 dark:text-amber-100',
+      badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300',
+    },
+    defaultConfig: {
+      condition: 'dom_content_changed',
+      selector: '',
+      selectorType: 'css',
+      previousValue: '',
+      timeoutMs: 10000,
+      pollIntervalMs: 200,
+      variableName: 'pageChangeResult',
+    } as WaitForPageChangeConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: WaitForPageChangeConfig) =>
+      `Wait: ${(cfg.condition || 'dom_content_changed').replace(/_/g, ' ')}`,
+  },
+
+  detect_pagination: {
+    type: 'detect_pagination',
+    label: 'Detect Pagination',
+    shortLabel: 'Detect Pages',
+    description: 'Inspects the active page non-destructively for rel="next", next buttons, numbered links, and disabled pagination controls.',
+    category: 'pagination',
+    icon: 'SearchCheck',
+    color: {
+      bg: 'bg-orange-500/10 dark:bg-orange-500/20',
+      border: 'border-orange-500/30 dark:border-orange-500/40',
+      accent: 'text-orange-600 dark:text-orange-400',
+      text: 'text-orange-950 dark:text-orange-100',
+      badge: 'bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-300',
+    },
+    defaultConfig: {
+      nextSelectorHint: '',
+      containerSelectorHint: '',
+      variableName: 'paginationInfo',
+      required: false,
+    } as DetectPaginationConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: DetectPaginationConfig) =>
+      `Detect → $${cfg.variableName || 'paginationInfo'}`,
+  },
+
+  extract_across_pages: {
+    type: 'extract_across_pages',
+    label: 'Extract Across Pages',
+    shortLabel: 'Multi-Extract',
+    description: 'Extracts tables, repeating records, JSON-LD, Microdata, or elements across multiple pages or infinite scroll with built-in limits.',
+    category: 'pagination',
+    icon: 'Layers',
+    color: {
+      bg: 'bg-orange-500/10 dark:bg-orange-500/20',
+      border: 'border-orange-500/30 dark:border-orange-500/40',
+      accent: 'text-orange-600 dark:text-orange-400',
+      text: 'text-orange-950 dark:text-orange-100',
+      badge: 'bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-300',
+    },
+    defaultConfig: {
+      extractionTarget: 'repeating_records',
+      paginationMethod: 'next_button',
+      containerSelector: '.item-card, .product-card',
+      selectorType: 'css',
+      fields: [
+        {
+          id: 'field_title',
+          fieldName: 'title',
+          selector: 'h2, h3, .title',
+          selectorType: 'css',
+          extractionType: 'text',
+          trimWhitespace: true,
+          normalizeWhitespace: true,
+        },
+      ],
+      hasHeaders: true,
+      schemaType: '',
+      extractMode: 'innerText',
+      nextButtonSelector: 'a[rel="next"], .pagination .next a',
+      nextUrlSelector: 'a[rel="next"]',
+      urlPattern: '',
+      startPage: 1,
+      scrollMode: 'bottom',
+      scrollDistancePx: 1200,
+      scrollContainerSelector: '',
+      itemsSelector: '',
+      maxPages: 5,
+      maxRecords: 500,
+      maxDurationMs: 120000,
+      delayBetweenPagesMs: 600,
+      timeoutMs: 10000,
+      waitCondition: 'dom_content_changed',
+      waitSelector: '',
+      stopOnNoNewContent: true,
+      stopOnRepeatedUrl: true,
+      stopOnSelector: '',
+      includePageMetadata: true,
+      outputMode: 'combined',
+      deduplicate: false,
+      dedupeStrategy: 'exact',
+      dedupeFields: [],
+      conflictResolution: 'keep_first',
+      variableName: 'allRecords',
+      pageResultsVariableName: 'pageResults',
+    } as ExtractAcrossPagesConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ExtractAcrossPagesConfig) =>
+      `${cfg.extractionTarget || 'records'} (${cfg.maxPages || 5}p) → $${cfg.variableName || 'allRecords'}`,
+  },
+
+  combine_extracted_results: {
+    type: 'combine_extracted_results',
+    label: 'Combine Extracted Results',
+    shortLabel: 'Combine Data',
+    description: 'Merges or flattens multiple page arrays or extracted variable sets into a unified collection with optional deduplication.',
+    category: 'pagination',
+    icon: 'Combine',
+    color: {
+      bg: 'bg-teal-500/10 dark:bg-teal-500/20',
+      border: 'border-teal-500/30 dark:border-teal-500/40',
+      accent: 'text-teal-600 dark:text-teal-400',
+      text: 'text-teal-950 dark:text-teal-100',
+      badge: 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300',
+    },
+    defaultConfig: {
+      sourceVariables: ['pageResults'],
+      combineMode: 'flatten_grouped_pages',
+      mergeKey: 'id',
+      preservePageMetadata: true,
+      deduplicate: false,
+      dedupeStrategy: 'exact',
+      dedupeFields: [],
+      conflictResolution: 'keep_first',
+      variableName: 'combinedResults',
+    } as CombineExtractedResultsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: CombineExtractedResultsConfig) =>
+      `${cfg.combineMode || 'combine'} → $${cfg.variableName || 'combinedResults'}`,
+  },
+
+  remove_duplicate_records: {
+    type: 'remove_duplicate_records',
+    label: 'Remove Duplicate Records',
+    shortLabel: 'Deduplicate',
+    description: 'Filters duplicate objects or primitives using exact match, field keys, unique ID, normalized URL, or composite key.',
+    category: 'pagination',
+    icon: 'Filter',
+    color: {
+      bg: 'bg-amber-500/10 dark:bg-amber-500/20',
+      border: 'border-amber-500/30 dark:border-amber-500/40',
+      accent: 'text-amber-600 dark:text-amber-400',
+      text: 'text-amber-950 dark:text-amber-100',
+      badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'allRecords',
+      strategy: 'exact',
+      keyFields: [],
+      idField: 'id',
+      urlField: 'url',
+      caseSensitive: false,
+      trimWhitespace: true,
+      normalizeUrls: true,
+      ignoreEmptyKeys: false,
+      conflictResolution: 'keep_first',
+      variableName: 'uniqueRecords',
+    } as RemoveDuplicateRecordsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: RemoveDuplicateRecordsConfig) =>
+      `Dedupe $${cfg.sourceVariable || 'allRecords'} (${cfg.strategy || 'exact'}) → $${cfg.variableName || 'uniqueRecords'}`,
   },
 };
 

@@ -15,35 +15,36 @@ src/
 │   │   ├── permissionCatalog.ts
 │   │   └── types.ts       # IBrowserCompatibilityAdapter contracts
 │   ├── execution/         # Automation engine, interpreter, debug, recovery
-│   │   ├── executors/     # Tab/DOM, extraction, StructuredObjectBuilder, flow, and variable executors
+│   │   ├── executors/     # Tab/DOM, extraction, pagination, StructuredObjectBuilder, flow & variable executors
 │   │   └── variables/     # VariableManager, DynamicValueResolver, SafeExpressionEvaluator
-│   ├── workflow/          # Schema v1.0.0, 31-node registry, validation, sampleWorkflow
+│   ├── extraction/        # DuplicateDetectionService & ResultCombinerService (pure local aggregation)
+│   ├── workflow/          # Schema v1.0.0, 39-node registry, validation, sampleWorkflow
 │   ├── storage/           # Local-first persistence, folders, tags, export/import hardening
-│   ├── templates/         # Built-in templates & categories (including Phase 11 & 12 extractors)
+│   ├── templates/         # Built-in templates & categories (including Phases 11–13)
 │   ├── settings/          # Preferences storage & validation
 │   └── shortcuts/         # In-app customizable keyboard shortcut registry
 ├── extension/
 │   ├── background/        # MV3 background worker / script, context menus, command routing, preview relay
-│   ├── content/           # DOM actions, Table/JSON-LD/Microdata/Metadata/RepeatingRecord extraction & preview
+│   ├── content/           # DOM actions, Structured & Pagination detection/wait/scroll/click services
 │   └── popup/             # Extension action popup UI
-├── components/            # Shared React UI (Canvas, Toolbar, Panels, StructuredDataProperties, Modals)
+├── components/            # Shared React UI (Canvas, Toolbar, Panels, StructuredData/PaginationProperties, Modals)
 ├── features/              # Feature views (Dashboard, Templates, Logs, History)
-└── state/                 # Zustand stores (workflow, execution, debug, ui, preferences, toast)
+└── state/                 # Zustand stores (workflow, execution, debug, UI, preferences, toast)
 ```
 
 ## Cross-Browser Adapter Boundary
 
-- Shared UI (`src/components`, `src/features`, `src/state`) and `WorkflowEngine` depend exclusively on `IBrowserCompatibilityAdapter` (`src/core/browser/types.ts`). All UI selector tests and structured extraction previews communicate via validated runtime messages (`TEST_EXTRACTION_SELECTOR`, `PREVIEW_STRUCTURED_EXTRACTION`) rather than accessing browser APIs directly.
+- Shared UI (`src/components`, `src/features`, `src/state`) and `WorkflowEngine` depend exclusively on `IBrowserCompatibilityAdapter` (`src/core/browser/types.ts`). All UI selector tests, structured previews, and pagination scans dispatch validated runtime messages (`TEST_EXTRACTION_SELECTOR`, `PREVIEW_STRUCTURED_EXTRACTION`, `PREVIEW_PAGINATION_DETECTION`) rather than accessing browser APIs directly.
 - `browserDetector.ts` and `browserAdapter.ts` select `createChromeAdapter()`, `createFirefoxAdapter()`, or `createPreviewAdapter()` at runtime based on build target (`__QUICKFLOW_TARGET__`) and namespace capability checks.
 - **Chrome MV3** (`extension/chrome/manifest.json`) runs `background/background.js` as an ESM Service Worker (`type: "module"`).
 - **Firefox WebExtensions MV3** (`extension/firefox/manifest.json`) runs `background/background.js` as an IIFE entry under `background.scripts` with `browser_specific_settings.gecko`.
-- Both Chrome and Firefox share identical DOM, Table, JSON-LD, Microdata, Open Graph, Meta Tag, and Repeating Record extraction services inside `extension/content/`, subject to browser restrictions on internal pages (`chrome://`, `about:`, `moz-extension://`) and optional host permissions (`https://*/*`).
+- Both Chrome and Firefox share identical DOM, structured data, and pagination services inside `extension/content/`, subject to browser restrictions on internal pages (`chrome://`, `about:`, `moz-extension://`) and optional host permissions (`https://*/*`).
 
 ## Execution Engine & MV3 Lifecycle
 
-1. **Graph Validation & Interpretation**: `validateWorkflow()` and `WorkflowInterpreter` verify trigger presence, edge targets, loop depth limits, break/continue scope, URL safety, selector bounds, JSON-LD paths, repeating record fields, and expression syntax before running.
-2. **State & Checkpointing**: `WorkflowEngine` acquires a single active execution lock (`ExecutionController` + `ExecutionQueue`), creates a `WorkflowRunner`, and writes live snapshots and checkpoints to session/local extension storage.
-3. **Debug & Recovery**: `DebugController` supports `normal` and `debug` modes (`pause`, `stepOver`, `stepInto`, `stepOut`) and breakpoint checks via `BreakpointManager`. On MV3 worker startup/restart, `recoverInterruptedExecution()` detects active snapshots/checkpoints and marks interrupted runs as `failed` without automatically replaying unfinished side effects; `RecoveryManager` verifies whether a persisted `VersionedExecutionSnapshot` is safe for explicit manual resume.
+1. **Graph Validation & Interpretation**: `validateWorkflow()` and `WorkflowInterpreter` verify trigger presence, edge targets, loop/pagination-loop depth limits, break/continue scope, URL safety, selector bounds, JSON-LD paths, pagination bounds (`maxPages`, `maxRecords`, `maxDurationMs`), and expression syntax before running.
+2. **State & Checkpointing**: `WorkflowEngine` acquires a single active execution lock (`ExecutionController` + `ExecutionQueue`), creates a `WorkflowRunner`, and writes live snapshots (including `PaginationState` and `lastCheckpointPhase`) to session/local extension storage.
+3. **Debug & Recovery**: `DebugController` supports `normal` and `debug` modes (`pause`, `stepOver`, `stepInto`, `stepOut`) and breakpoint checks via `BreakpointManager`. On MV3 worker startup/restart, `recoverInterruptedExecution()` detects active snapshots/checkpoints and marks interrupted runs as `failed` without replaying unfinished clicks; `RecoveryManager` enforces `AMBIGUOUS_RECOVERY_STATE` when `paginationState.lastCheckpointPhase === 'navigating_next'`.
 
 ## Build Pipeline
 

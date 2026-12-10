@@ -573,6 +573,7 @@ export class WorkflowEngine {
       initialTabId: resumeSnap?.currentTabId ?? undefined,
       initialCreatedTabIds: resumeSnap?.createdTabIds,
       initialStepIndex: resumeSnap?.currentStepIndex,
+      initialPaginationState: resumeSnap?.paginationState,
       singleNodeOnly: options.singleNodeOnly,
       skipBreakpointsOnce: options.skipBreakpointsOnce,
       retryAttemptCount: options.retryAttemptCount,
@@ -841,6 +842,7 @@ export class WorkflowEngine {
         [nodeId]: 'pending',
       },
       nodeRecords: { ...(failedSnapshot.nodeRecords || {}) },
+      paginationState: failedSnapshot.paginationState,
       pendingAmbiguousAction: false,
     };
 

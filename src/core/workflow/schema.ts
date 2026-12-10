@@ -14,6 +14,7 @@ export type NodeCategory =
   | 'data'
   | 'data_extraction'
   | 'structured_data'
+  | 'pagination'
   | 'logic'
   | 'trigger'
   | 'actions'
@@ -46,6 +47,14 @@ export type NodeType =
   | 'extract_meta_tags'
   | 'extract_repeating_records'
   | 'build_structured_object'
+  | 'pagination_loop'
+  | 'click_next_page'
+  | 'navigate_next_page'
+  | 'wait_for_page_change'
+  | 'detect_pagination'
+  | 'extract_across_pages'
+  | 'combine_extracted_results'
+  | 'remove_duplicate_records'
   | 'set_variable'
   | 'condition'
   | 'loop'
@@ -366,6 +375,166 @@ export interface BuildStructuredObjectConfig {
   maxDepth?: number;
 }
 
+export type PaginationMethod = 'next_button' | 'next_url' | 'url_pattern' | 'infinite_scroll';
+
+export type PageChangeConditionType =
+  | 'url_changed'
+  | 'title_changed'
+  | 'element_appeared'
+  | 'element_disappeared'
+  | 'element_text_changed'
+  | 'dom_content_changed'
+  | 'selector_available';
+
+export type DeduplicationStrategy =
+  | 'exact'
+  | 'selected_fields'
+  | 'unique_id'
+  | 'url'
+  | 'composite_key';
+
+export type DuplicateConflictResolution = 'keep_first' | 'keep_last' | 'most_complete';
+
+export interface PaginationLoopConfig {
+  paginationMethod: PaginationMethod;
+  nextButtonSelector?: string;
+  selectorType?: 'css' | 'xpath';
+  nextUrlSelector?: string;
+  urlPattern?: string;
+  startPage: number;
+  maxPages: number;
+  delayBetweenPagesMs: number;
+  waitForChangeCondition?: PageChangeConditionType | 'none';
+  waitForChangeSelector?: string;
+  waitForChangeTimeoutMs?: number;
+  maxDurationMs?: number;
+  maxRetries?: number;
+  stopOnNoNewContent: boolean;
+  stopOnRepeatedUrl: boolean;
+  stopOnSelector?: string;
+  scrollMode?: 'bottom' | 'distance' | 'container';
+  scrollDistancePx?: number;
+  scrollContainerSelector?: string;
+  itemsSelector?: string;
+  pageVariableName?: string;
+  indexVariableName?: string;
+  outputVariableName?: string;
+}
+
+export interface ClickNextPageConfig {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  textMatch?: string;
+  waitBeforeClickMs: number;
+  waitForChange: boolean;
+  waitCondition: PageChangeConditionType;
+  waitSelector?: string;
+  timeoutMs: number;
+  failIfMissing: boolean;
+  failIfDisabled: boolean;
+  preventDuplicateClick: boolean;
+  variableName?: string;
+}
+
+export interface NavigateNextPageConfig {
+  sourceMode: 'auto_detect' | 'selector_href' | 'url_pattern';
+  selector?: string;
+  selectorType?: 'css' | 'xpath';
+  urlPattern?: string;
+  pageNumber?: number | string;
+  waitForLoad: boolean;
+  timeoutMs: number;
+  stopOnRepeatedUrl: boolean;
+  failIfMissing: boolean;
+  variableName?: string;
+}
+
+export interface WaitForPageChangeConfig {
+  condition: PageChangeConditionType;
+  selector?: string;
+  selectorType?: 'css' | 'xpath';
+  previousValue?: string;
+  timeoutMs: number;
+  pollIntervalMs: number;
+  variableName?: string;
+}
+
+export interface DetectPaginationConfig {
+  nextSelectorHint?: string;
+  containerSelectorHint?: string;
+  variableName: string;
+  required: boolean;
+}
+
+export interface ExtractAcrossPagesConfig {
+  extractionTarget:
+    | 'repeating_records'
+    | 'html_table'
+    | 'json_ld'
+    | 'microdata'
+    | 'multiple_elements'
+    | 'text';
+  paginationMethod: PaginationMethod;
+  containerSelector: string;
+  selectorType?: 'css' | 'xpath';
+  fields?: RepeatingRecordFieldConfig[];
+  hasHeaders?: boolean;
+  schemaType?: string;
+  extractMode?: 'textContent' | 'innerText';
+  nextButtonSelector?: string;
+  nextUrlSelector?: string;
+  urlPattern?: string;
+  startPage?: number;
+  scrollMode?: 'bottom' | 'distance' | 'container';
+  scrollDistancePx?: number;
+  scrollContainerSelector?: string;
+  itemsSelector?: string;
+  maxPages: number;
+  maxRecords: number;
+  maxDurationMs: number;
+  delayBetweenPagesMs: number;
+  timeoutMs: number;
+  waitCondition?: PageChangeConditionType | 'none';
+  waitSelector?: string;
+  stopOnNoNewContent: boolean;
+  stopOnRepeatedUrl: boolean;
+  stopOnSelector?: string;
+  includePageMetadata: boolean;
+  outputMode: 'combined' | 'grouped_by_page';
+  deduplicate: boolean;
+  dedupeStrategy?: DeduplicationStrategy;
+  dedupeFields?: string[] | string;
+  conflictResolution?: DuplicateConflictResolution;
+  variableName: string;
+  pageResultsVariableName?: string;
+}
+
+export interface CombineExtractedResultsConfig {
+  sourceVariables: string[] | string;
+  combineMode: 'append_arrays' | 'merge_arrays' | 'flatten_grouped_pages' | 'merge_objects_by_key';
+  mergeKey?: string;
+  preservePageMetadata: boolean;
+  deduplicate: boolean;
+  dedupeStrategy?: DeduplicationStrategy;
+  dedupeFields?: string[] | string;
+  conflictResolution?: DuplicateConflictResolution;
+  variableName: string;
+}
+
+export interface RemoveDuplicateRecordsConfig {
+  sourceVariable: string;
+  strategy: DeduplicationStrategy;
+  keyFields?: string[] | string;
+  idField?: string;
+  urlField?: string;
+  caseSensitive: boolean;
+  trimWhitespace: boolean;
+  normalizeUrls: boolean;
+  ignoreEmptyKeys: boolean;
+  conflictResolution: DuplicateConflictResolution;
+  variableName: string;
+}
+
 export interface SetVariableConfig {
   variableName: string;
   variableType: VariableType;
@@ -481,6 +650,14 @@ export type NodeConfiguration =
   | { type: 'extract_meta_tags'; data: ExtractMetaTagsConfig }
   | { type: 'extract_repeating_records'; data: ExtractRepeatingRecordsConfig }
   | { type: 'build_structured_object'; data: BuildStructuredObjectConfig }
+  | { type: 'pagination_loop'; data: PaginationLoopConfig }
+  | { type: 'click_next_page'; data: ClickNextPageConfig }
+  | { type: 'navigate_next_page'; data: NavigateNextPageConfig }
+  | { type: 'wait_for_page_change'; data: WaitForPageChangeConfig }
+  | { type: 'detect_pagination'; data: DetectPaginationConfig }
+  | { type: 'extract_across_pages'; data: ExtractAcrossPagesConfig }
+  | { type: 'combine_extracted_results'; data: CombineExtractedResultsConfig }
+  | { type: 'remove_duplicate_records'; data: RemoveDuplicateRecordsConfig }
   | { type: 'set_variable'; data: SetVariableConfig }
   | { type: 'condition'; data: ConditionConfig }
   | { type: 'loop'; data: LoopConfig }

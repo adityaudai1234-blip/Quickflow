@@ -43,6 +43,10 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
   const activeLoopFrame = isSameWorkflowSnapshot
     ? snapshot?.loopStack?.find((f) => f.loopNodeId === id)
     : undefined;
+  const activePagination =
+    isSameWorkflowSnapshot && snapshot?.paginationState?.loopNodeId === id
+      ? snapshot.paginationState
+      : undefined;
   const branchDecision = isSameWorkflowSnapshot
     ? snapshot?.branchDecisions?.[id]
     : undefined;
@@ -72,6 +76,8 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
       ? 'bg-teal-500'
       : category === 'structured_data'
       ? 'bg-indigo-500'
+      : category === 'pagination'
+      ? 'bg-orange-500'
       : 'bg-purple-500';
 
   const executionBorderClass =
@@ -183,7 +189,12 @@ export const QuickFlowNode = memo(({ id, data, selected }: NodeProps) => {
                     {'{{x}}'}
                   </span>
                 )}
-                {activeLoopFrame && (
+                {activePagination && (
+                  <span className="text-[9px] px-1.5 py-0.2 rounded font-mono font-bold text-orange-700 dark:text-orange-300 bg-orange-100 dark:bg-orange-950">
+                    Page {activePagination.currentPage} ({activePagination.extractedRecords} rec)
+                  </span>
+                )}
+                {activeLoopFrame && !activePagination && (
                   <span className="text-[9px] px-1.5 py-0.2 rounded font-mono font-bold text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-950">
                     Iter {activeLoopFrame.currentIteration}
                     {activeLoopFrame.totalItems !== undefined ? `/${activeLoopFrame.totalItems}` : ''}

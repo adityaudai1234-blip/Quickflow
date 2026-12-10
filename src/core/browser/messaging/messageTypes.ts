@@ -74,7 +74,14 @@ export type QuickFlowMessageType =
   | 'EXECUTE_EXTRACT_OPEN_GRAPH'
   | 'EXECUTE_EXTRACT_META_TAGS'
   | 'EXECUTE_EXTRACT_REPEATING_RECORDS'
-  | 'PREVIEW_STRUCTURED_EXTRACTION';
+  | 'PREVIEW_STRUCTURED_EXTRACTION'
+  // Phase 13 Pagination & Multi-Page Extraction Messages
+  | 'EXECUTE_DETECT_PAGINATION'
+  | 'PREVIEW_PAGINATION_DETECTION'
+  | 'EXECUTE_CLICK_NEXT_PAGE'
+  | 'EXECUTE_RESOLVE_NEXT_PAGE_URL'
+  | 'EXECUTE_WAIT_FOR_PAGE_CHANGE'
+  | 'EXECUTE_INFINITE_SCROLL_STEP';
 
 export interface ExecuteClickPayload {
   selector: string;
@@ -352,6 +359,128 @@ export interface PreviewStructuredExtractionResult {
   url?: string;
 }
 
+export interface ExecuteDetectPaginationPayload {
+  nextSelectorHint?: string;
+  containerSelectorHint?: string;
+}
+
+export interface PreviewPaginationDetectionPayload {
+  nextSelectorHint?: string;
+  containerSelectorHint?: string;
+  tabId?: number;
+}
+
+export interface PaginationDetectionResultData {
+  hasPagination: boolean;
+  hasNextPage: boolean;
+  currentPage: number | null;
+  nextPageUrl: string | null;
+  nextButtonSelector: string | null;
+  nextButtonText: string | null;
+  paginationType:
+    | 'next_button'
+    | 'numbered_links'
+    | 'load_more'
+    | 'url_rel_next'
+    | 'none'
+    | 'unknown';
+  confidence: 'high' | 'medium' | 'low';
+  isNextDisabled: boolean;
+  warnings: string[];
+  url: string;
+  totalDetectedPageLinks: number;
+}
+
+export interface ExecuteClickNextPagePayload {
+  selector: string;
+  selectorType?: 'css' | 'xpath';
+  textMatch?: string;
+  waitBeforeClickMs?: number;
+  waitForChange?: boolean;
+  waitCondition?: import('../../workflow/schema').PageChangeConditionType;
+  waitSelector?: string;
+  timeoutMs?: number;
+  failIfMissing?: boolean;
+  failIfDisabled?: boolean;
+  preventDuplicateClick?: boolean;
+}
+
+export interface ClickNextPageResultData {
+  action: 'click_next_page';
+  clicked: boolean;
+  reason?: 'missing' | 'disabled' | 'duplicate_guard';
+  selector: string;
+  previousUrl: string;
+  currentUrl: string;
+  changed: boolean;
+  durationMs: number;
+}
+
+export interface ExecuteResolveNextPageUrlPayload {
+  sourceMode: 'auto_detect' | 'selector_href' | 'url_pattern';
+  selector?: string;
+  selectorType?: 'css' | 'xpath';
+  urlPattern?: string;
+  pageNumber?: number;
+  visitedUrls?: string[];
+  stopOnRepeatedUrl?: boolean;
+  failIfMissing?: boolean;
+}
+
+export interface ResolveNextPageUrlResultData {
+  action: 'resolve_next_page_url';
+  found: boolean;
+  nextUrl: string | null;
+  currentUrl: string;
+  repeated: boolean;
+  reason?: string;
+}
+
+export interface ExecuteWaitForPageChangePayload {
+  condition: import('../../workflow/schema').PageChangeConditionType;
+  selector?: string;
+  selectorType?: 'css' | 'xpath';
+  previousValue?: string;
+  baselineUrl?: string;
+  baselineTitle?: string;
+  baselineDomFingerprint?: string;
+  baselineElementText?: string;
+  timeoutMs?: number;
+  pollIntervalMs?: number;
+}
+
+export interface WaitForPageChangeResultData {
+  action: 'wait_for_page_change';
+  condition: import('../../workflow/schema').PageChangeConditionType;
+  changed: boolean;
+  elapsedMs: number;
+  url: string;
+  title: string;
+  details: string;
+}
+
+export interface ExecuteInfiniteScrollStepPayload {
+  scrollMode?: 'bottom' | 'distance' | 'container';
+  scrollDistancePx?: number;
+  scrollContainerSelector?: string;
+  selectorType?: 'css' | 'xpath';
+  itemsSelector?: string;
+  stopSelector?: string;
+  waitAfterScrollMs?: number;
+}
+
+export interface InfiniteScrollStepResultData {
+  action: 'infinite_scroll_step';
+  scrolled: boolean;
+  previousCount: number;
+  newCount: number;
+  addedCount: number;
+  previousHeight: number;
+  newHeight: number;
+  newContentDetected: boolean;
+  stopSelectorMatched: boolean;
+}
+
 export interface MessagePayloadMap {
   GET_EXTENSION_STATUS: undefined;
   GET_BROWSER_INFO: undefined;
@@ -434,6 +563,12 @@ export interface MessagePayloadMap {
   EXECUTE_EXTRACT_META_TAGS: ExecuteExtractMetaTagsPayload;
   EXECUTE_EXTRACT_REPEATING_RECORDS: ExecuteExtractRepeatingRecordsPayload;
   PREVIEW_STRUCTURED_EXTRACTION: PreviewStructuredExtractionPayload;
+  EXECUTE_DETECT_PAGINATION: ExecuteDetectPaginationPayload;
+  PREVIEW_PAGINATION_DETECTION: PreviewPaginationDetectionPayload;
+  EXECUTE_CLICK_NEXT_PAGE: ExecuteClickNextPagePayload;
+  EXECUTE_RESOLVE_NEXT_PAGE_URL: ExecuteResolveNextPageUrlPayload;
+  EXECUTE_WAIT_FOR_PAGE_CHANGE: ExecuteWaitForPageChangePayload;
+  EXECUTE_INFINITE_SCROLL_STEP: ExecuteInfiniteScrollStepPayload;
 }
 
 export interface WorkflowSummaryItem {
@@ -638,6 +773,12 @@ export interface MessageResponseMap {
   EXECUTE_EXTRACT_META_TAGS: AutomationDomResultData;
   EXECUTE_EXTRACT_REPEATING_RECORDS: AutomationDomResultData;
   PREVIEW_STRUCTURED_EXTRACTION: PreviewStructuredExtractionResult;
+  EXECUTE_DETECT_PAGINATION: PaginationDetectionResultData;
+  PREVIEW_PAGINATION_DETECTION: PaginationDetectionResultData;
+  EXECUTE_CLICK_NEXT_PAGE: ClickNextPageResultData;
+  EXECUTE_RESOLVE_NEXT_PAGE_URL: ResolveNextPageUrlResultData;
+  EXECUTE_WAIT_FOR_PAGE_CHANGE: WaitForPageChangeResultData;
+  EXECUTE_INFINITE_SCROLL_STEP: InfiniteScrollStepResultData;
 }
 
 export interface QuickFlowMessageEnvelope<K extends QuickFlowMessageType = QuickFlowMessageType> {

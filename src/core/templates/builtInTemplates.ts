@@ -1024,6 +1024,42 @@ function classifyLegacyTemplate(id: string): {
         expectedBehavior:
           'Extracts Schema.org JSON-LD blocks and Open Graph metadata from the webpage and assembles them into a structured summary object.',
       };
+    case 'tmpl_phase13_product_listing_pagination':
+      return {
+        category: 'Data Extraction',
+        icon: 'BookOpen',
+        featured: true,
+        popularityScore: 99,
+        expectedBehavior:
+          'Navigates paginated catalog pages via next button, collects repeating product cards with metadata, and deduplicates records.',
+      };
+    case 'tmpl_phase13_multipage_table_extraction':
+      return {
+        category: 'Data Extraction',
+        icon: 'Table',
+        featured: true,
+        popularityScore: 97,
+        expectedBehavior:
+          'Extracts HTML tables across multiple pages, groups rows per page, and combines them into a single deduplicated table dataset.',
+      };
+    case 'tmpl_phase13_url_based_pagination':
+      return {
+        category: 'Data Extraction',
+        icon: 'Compass',
+        featured: true,
+        popularityScore: 95,
+        expectedBehavior:
+          'Steps through generated URLs with {{pageNumber}} inside a Pagination Loop and appends each page’s extracted records cleanly.',
+      };
+    case 'tmpl_phase13_infinite_scroll_extraction':
+      return {
+        category: 'Data Extraction',
+        icon: 'Layers',
+        featured: true,
+        popularityScore: 96,
+        expectedBehavior:
+          'Scrolls an infinite-scroll feed safely with bounds, detects when no new content loads, and outputs deduplicated feed records.',
+      };
     default:
       return {
         category: 'Productivity',

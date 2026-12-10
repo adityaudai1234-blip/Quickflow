@@ -691,6 +691,25 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
           return successResponse(result, reqId);
         }
 
+        case 'PREVIEW_PAGINATION_DETECTION': {
+          const payload = (msg.payload || {}) as import('../../core/browser/messaging/messageTypes').PreviewPaginationDetectionPayload;
+          const targetTabId = await resolveAccessiblePreviewTabId(adapter, payload.tabId);
+          if (targetTabId === null) {
+            return errorResponse(
+              'RESTRICTED_PAGE',
+              'No accessible webpage tab is active. Open or focus a normal http:// or https:// tab to inspect pagination controls.',
+              reqId
+            );
+          }
+
+          const bridge = new ContentScriptBridge(adapter);
+          const result = await bridge.detectPagination(targetTabId, {
+            nextSelectorHint: payload.nextSelectorHint,
+            containerSelectorHint: payload.containerSelectorHint,
+          });
+          return successResponse(result, reqId);
+        }
+
         default:
           return errorResponse('INVALID_MESSAGE', `Unsupported message type: ${msg.type}`, reqId);
       }

@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Version-1.0.0-4F46E5?style=for-the-badge" alt="Version 1.0.0" />
   <img src="https://img.shields.io/badge/Chrome-MV3%20(116%2B)-0EA5E9?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
   <img src="https://img.shields.io/badge/Firefox-MV3%20%2B%20.xpi%20(128%2B)-EA580C?style=for-the-badge&logo=firefox&logoColor=white" alt="Firefox MV3" />
-  <img src="https://img.shields.io/badge/Tests-142%20Passing-10B981?style=for-the-badge" alt="142 Vitest Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-157%20Passing-10B981?style=for-the-badge" alt="157 Vitest Tests Passing" />
 </p>
 <p>
   <img src="https://img.shields.io/badge/React-19-06B6D4?style=flat-square&logo=react&logoColor=white" alt="React 19" />
@@ -31,7 +31,7 @@
 
 - [Overview](#overview)
 - [Core Capabilities](#core-capabilities)
-- [Supported Automation Nodes (31 Blocks)](#supported-automation-nodes-31-blocks)
+- [Supported Automation Nodes (39 Blocks)](#supported-automation-nodes-39-blocks)
 - [Prerequisites](#prerequisites)
 - [Local Development Setup](#local-development-setup)
 - [Build Commands & Artifacts](#build-commands--artifacts)
@@ -75,7 +75,7 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 
 ---
 
-## Supported Automation Nodes (31 Blocks)
+## Supported Automation Nodes (39 Blocks)
 
 | Category | Node Type | Key | Summary |
 | :--- | :--- | :--- | :--- |
@@ -106,9 +106,17 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 | **Structured Data** | **Extract Meta Tags** | `extract_meta_tags` | Reads `<meta>` tags by `name`, `property`, or `http-equiv` with filter options. |
 | **Structured Data** | **Extract Repeating Records** | `extract_repeating_records` | Extracts structured records from repeating containers via scoped relative field mappings. |
 | **Structured Data** | **Build Structured Object** | `build_structured_object` | Composes nested JSON payloads from workflow variables using field paths or safe JSON templates. |
+| **Pagination** | **Pagination Loop** | `pagination_loop` | Iterates `Body` -> `Exit` across pages via next buttons, next URLs, URL patterns, or infinite scroll. |
+| **Pagination** | **Click Next Page** | `click_next_page` | Clicks a next-page or load-more button with disabled/missing guards and duplicate-click protection. |
+| **Pagination** | **Navigate Next Page** | `navigate_next_page` | Navigates directly to an auto-detected, selector-extracted, or `{{pageNumber}}` pattern URL. |
+| **Pagination** | **Wait for Page Change** | `wait_for_page_change` | Waits via `MutationObserver` + polling for URL, title, DOM, text, or selector transitions. |
+| **Pagination** | **Detect Pagination** | `detect_pagination` | Non-destructively inspects `rel="next"`, next buttons, numbered links, or load-more controls. |
+| **Pagination** | **Extract Across Pages** | `extract_across_pages` | Runs bounded multi-page extraction across repeating records, tables, JSON-LD, microdata, or scroll feeds. |
+| **Pagination** | **Combine Extracted Results** | `combine_extracted_results` | Merges multi-page arrays, flattens grouped page results, or joins records by key. |
+| **Pagination** | **Remove Duplicate Records** | `remove_duplicate_records` | Deduplicates arrays by exact match, unique ID, normalized URL, selected fields, or composite keys. |
 | **Logic** | **Condition** | `condition` | Branches execution into `True` or `False` handles using single rules, `AND`/`OR` rule groups, or safe expressions. |
 | **Logic** | **Loop** | `loop` | Iterates `Body` -> `Exit` across fixed `count`, `while` rules, `for_each` arrays, or live DOM element collections. |
-| **Logic** | **Break Loop** | `break` | Immediately exits the nearest enclosing `Loop` block and continues from its `Exit` handle. |
+| **Logic** | **Break Loop** | `break` | Immediately exits the nearest enclosing `Loop` or `Pagination Loop` block and continues from its `Exit` handle. |
 | **Logic** | **Continue Loop** | `continue` | Skips the remainder of the current loop iteration and advances to the next iteration. |
 
 ---
@@ -390,13 +398,13 @@ To test permanent `.xpi` installation:
 
 ## Automated Test Suite & Code Quality
 
-QuickFlow ships with **23 Vitest test suites (142 tests)** covering the workflow engine, variable resolver, expression/condition evaluator, loops (`count`/`while`/`for_each`/`elements`/`break`/`continue`), Phase 11 DOM extraction, Phase 12 structured data & table extraction, debugger breakpoints & snapshots, template cloning, storage persistence, browser adapters, manifest invariants, import security limits, and error recovery:
+QuickFlow ships with **24 Vitest test suites (157 tests)** covering the workflow engine, variable resolver, expression/condition evaluator, loops (`count`/`while`/`for_each`/`elements`/`pagination_loop`/`break`/`continue`), Phase 11 DOM extraction, Phase 12 structured data & table extraction, Phase 13 multi-page pagination, infinite scroll & deduplication, debugger breakpoints & snapshots, template cloning, storage persistence, browser adapters, manifest invariants, import security limits, and error recovery:
 
 ```bash
 # Run TypeScript strict typecheck
 npm run typecheck
 
-# Run all 23 Vitest suites (142 tests)
+# Run all 24 Vitest suites (157 tests)
 npm test
 
 # Clean build + verify both Chrome & Firefox packages
@@ -466,14 +474,14 @@ quickflow/
 │   │   ├── shortcuts/             # Shortcut definitions & handlers
 │   │   ├── storage/               # Local-first storage repository & import/export safety
 │   │   ├── templates/             # Reusable workflow templates & categories
-│   │   └── workflow/              # Schema, validation, 31-node registry
+│   │   └── workflow/              # Schema, validation, 39-node registry
 │   ├── extension/
 │   │   ├── background/            # MV3 background service worker / event script
-│   │   ├── content/               # DOM action & structured data extraction content script
+│   │   ├── content/               # DOM, structured data & pagination content script services
 │   │   └── popup/                 # Compact popup UI
 │   ├── features/                  # Dashboard, Canvas Editor, Debugger, Logs, Templates
 │   ├── state/                     # Zustand stores (workflow, execution, debug, UI)
-│   └── test/                      # 23 Vitest test suites (142 unit/integration tests)
+│   └── test/                      # 24 Vitest test suites (157 unit/integration tests)
 ├── .github/workflows/ci.yml       # CI pipeline building Chrome .zip + Firefox .zip/.xpi
 ├── ARCHITECTURE.md
 ├── USER_GUIDE.md

@@ -1,6 +1,8 @@
 import { browserAdapter } from '../../core/browser/adapter';
 import {
+  ExecuteClickNextPagePayload,
   ExecuteClickPayload,
+  ExecuteDetectPaginationPayload,
   ExecuteExtractAttributePayload,
   ExecuteExtractElementInfoPayload,
   ExecuteExtractImageUrlPayload,
@@ -20,7 +22,10 @@ import {
   ExecuteGetElementsDataPayload,
   ExecuteGetInputValuePayload,
   ExecuteGetTextPayload,
+  ExecuteInfiniteScrollStepPayload,
+  ExecuteResolveNextPageUrlPayload,
   ExecuteTypePayload,
+  ExecuteWaitForPageChangePayload,
   PreviewStructuredExtractionPayload,
   TestExtractionSelectorPayload,
   WaitForElementPayload,
@@ -48,6 +53,13 @@ import { MicrodataExtractionService } from './MicrodataExtractionService';
 import { runStructuredPreview } from './StructuredPreviewService';
 import { StructuredRecordExtractionService } from './StructuredRecordExtractionService';
 import { TableExtractionService } from './TableExtractionService';
+import { detectPagination } from './PaginationDetectionService';
+import { waitForPageChange } from './PageChangeWaitService';
+import {
+  performClickNextPage,
+  performInfiniteScrollStep,
+  performResolveNextPageUrl,
+} from './PaginationActionService';
 
 const INIT_FLAG = '__quickflowContentScriptInitialized';
 
@@ -348,6 +360,48 @@ function initQuickFlowContentScript(): void {
           const data = await runStructuredPreview(
             document,
             msg.payload as PreviewStructuredExtractionPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_DETECT_PAGINATION':
+        case 'PREVIEW_PAGINATION_DETECTION': {
+          const p = (msg.payload || {}) as ExecuteDetectPaginationPayload;
+          const data = detectPagination(document, {
+            nextSelectorHint: p.nextSelectorHint,
+            containerSelectorHint: p.containerSelectorHint,
+          });
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_CLICK_NEXT_PAGE': {
+          const data = await performClickNextPage(
+            document,
+            msg.payload as ExecuteClickNextPagePayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_RESOLVE_NEXT_PAGE_URL': {
+          const data = performResolveNextPageUrl(
+            document,
+            msg.payload as ExecuteResolveNextPageUrlPayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_WAIT_FOR_PAGE_CHANGE': {
+          const data = await waitForPageChange(
+            document,
+            msg.payload as ExecuteWaitForPageChangePayload
+          );
+          return { ok: true, requestId: msg.requestId, data };
+        }
+
+        case 'EXECUTE_INFINITE_SCROLL_STEP': {
+          const data = await performInfiniteScrollStep(
+            document,
+            msg.payload as ExecuteInfiniteScrollStepPayload
           );
           return { ok: true, requestId: msg.requestId, data };
         }

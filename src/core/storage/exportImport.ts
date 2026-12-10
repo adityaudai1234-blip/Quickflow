@@ -67,20 +67,42 @@ export function inferRequiredPermissionsFromNodes(nodes: WorkflowNode[]): string
     'extract_open_graph',
     'extract_meta_tags',
     'extract_repeating_records',
+    'click_next_page',
+    'wait_for_page_change',
+    'detect_pagination',
+    'extract_across_pages',
+    'pagination_loop',
   ]);
 
   for (const node of nodes) {
     const nodeType = node.data?.nodeType;
     const cfg = (node.data?.config || {}) as Record<string, unknown>;
 
-    if (nodeType === 'new_tab' || nodeType === 'navigate') {
+    if (nodeType === 'new_tab' || nodeType === 'navigate' || nodeType === 'navigate_next_page') {
       perms.add('tabs');
-      const rawUrl = String(cfg.url || '').trim().toLowerCase();
+      if (nodeType === 'navigate_next_page') {
+        perms.add('activeTab');
+        perms.add('scripting');
+      }
+      const rawUrl = String(cfg.url || cfg.urlPattern || '').trim().toLowerCase();
       if (rawUrl.startsWith('https://')) {
         perms.add('https://*/*');
       } else if (rawUrl.startsWith('http://')) {
         perms.add('http://*/*');
       } else if (rawUrl.includes('{{')) {
+        perms.add('https://*/*');
+      }
+    }
+
+    if (
+      (nodeType === 'pagination_loop' || nodeType === 'extract_across_pages') &&
+      (cfg.paginationMethod === 'next_url' || cfg.paginationMethod === 'url_pattern')
+    ) {
+      perms.add('tabs');
+      const pattern = String(cfg.urlPattern || '').trim().toLowerCase();
+      if (pattern.startsWith('http://')) {
+        perms.add('http://*/*');
+      } else {
         perms.add('https://*/*');
       }
     }

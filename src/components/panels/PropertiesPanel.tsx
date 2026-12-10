@@ -26,6 +26,10 @@ import {
   StructuredDataProperties,
   isStructuredDataNodeType,
 } from './StructuredDataProperties';
+import {
+  PaginationProperties,
+  isPaginationNodeType,
+} from './PaginationProperties';
 
 export const PropertiesPanel: React.FC = () => {
   const {
@@ -991,6 +995,15 @@ export const PropertiesPanel: React.FC = () => {
           {/* Phase 12 Structured Data Nodes */}
           {isStructuredDataNodeType(selectedNode.data.nodeType) && (
             <StructuredDataProperties
+              selectedNode={selectedNode}
+              workflow={workflow}
+              updateNodeConfig={updateNodeConfig}
+            />
+          )}
+
+          {/* Phase 13 Pagination & Multi-Page Extraction Nodes */}
+          {isPaginationNodeType(selectedNode.data.nodeType) && (
+            <PaginationProperties
               selectedNode={selectedNode}
               workflow={workflow}
               updateNodeConfig={updateNodeConfig}

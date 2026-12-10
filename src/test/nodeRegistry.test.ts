@@ -34,6 +34,14 @@ describe('Node Registry', () => {
     'extract_meta_tags',
     'extract_repeating_records',
     'build_structured_object',
+    'pagination_loop',
+    'click_next_page',
+    'navigate_next_page',
+    'wait_for_page_change',
+    'detect_pagination',
+    'extract_across_pages',
+    'combine_extracted_results',
+    'remove_duplicate_records',
     'set_variable',
     'condition',
     'loop',
@@ -42,9 +50,9 @@ describe('Node Registry', () => {
     'end',
   ];
 
-  it('contains all 31 node types registered through Phase 12', () => {
+  it('contains all 39 node types registered through Phase 13', () => {
     const registeredTypes = Object.keys(NODE_REGISTRY);
-    expect(registeredTypes).toHaveLength(31);
+    expect(registeredTypes).toHaveLength(39);
     expectedTypes.forEach((type) => {
       expect(registeredTypes).toContain(type);
       expect(isValidNodeType(type)).toBe(true);
@@ -80,9 +88,14 @@ describe('Node Registry', () => {
     const loopDef = getNodeDefinition('loop');
     expect(loopDef.handles.outputs.length).toBe(2); // Body and Complete outputs
     expect(loopDef.handles.outputs.map((h) => h.id)).toEqual(['body', 'complete']);
+
+    const paginationLoopDef = getNodeDefinition('pagination_loop');
+    expect(paginationLoopDef.handles.inputs.length).toBeGreaterThan(0);
+    expect(paginationLoopDef.handles.outputs.length).toBe(2);
+    expect(paginationLoopDef.handles.outputs.map((h) => h.id)).toEqual(['body', 'complete']);
   });
 
-  it('has functional summary formatters for all 31 node types', () => {
+  it('has functional summary formatters for all 39 node types', () => {
     getAllNodeDefinitions().forEach((def) => {
       expect(typeof def.summaryFormatter).toBe('function');
       const summary = def.summaryFormatter(def.defaultConfig);
@@ -91,7 +104,7 @@ describe('Node Registry', () => {
     });
   });
 
-  it('organizes nodes into workflow categories including data_extraction and structured_data', () => {
+  it('organizes nodes into workflow categories including data_extraction, structured_data, and pagination', () => {
     expect(getNodeDefinition('trigger').category).toBe('flow');
     expect(getNodeDefinition('wait').category).toBe('flow');
     expect(getNodeDefinition('end').category).toBe('flow');
@@ -123,6 +136,15 @@ describe('Node Registry', () => {
     expect(getNodeDefinition('extract_meta_tags').category).toBe('structured_data');
     expect(getNodeDefinition('extract_repeating_records').category).toBe('structured_data');
     expect(getNodeDefinition('build_structured_object').category).toBe('structured_data');
+
+    expect(getNodeDefinition('pagination_loop').category).toBe('pagination');
+    expect(getNodeDefinition('click_next_page').category).toBe('pagination');
+    expect(getNodeDefinition('navigate_next_page').category).toBe('pagination');
+    expect(getNodeDefinition('wait_for_page_change').category).toBe('pagination');
+    expect(getNodeDefinition('detect_pagination').category).toBe('pagination');
+    expect(getNodeDefinition('extract_across_pages').category).toBe('pagination');
+    expect(getNodeDefinition('combine_extracted_results').category).toBe('pagination');
+    expect(getNodeDefinition('remove_duplicate_records').category).toBe('pagination');
 
     expect(getNodeDefinition('condition').category).toBe('logic');
     expect(getNodeDefinition('loop').category).toBe('logic');

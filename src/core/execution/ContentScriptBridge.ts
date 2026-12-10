@@ -4,7 +4,10 @@ import {
 } from '../browser/messaging/messageClient';
 import {
   AutomationDomResultData,
+  ClickNextPageResultData,
+  ExecuteClickNextPagePayload,
   ExecuteClickPayload,
+  ExecuteDetectPaginationPayload,
   ExecuteExtractAttributePayload,
   ExecuteExtractElementInfoPayload,
   ExecuteExtractHtmlTablePayload,
@@ -24,13 +27,20 @@ import {
   ExecuteGetElementsDataPayload,
   ExecuteGetInputValuePayload,
   ExecuteGetTextPayload,
+  ExecuteInfiniteScrollStepPayload,
+  ExecuteResolveNextPageUrlPayload,
   ExecuteTypePayload,
+  ExecuteWaitForPageChangePayload,
+  InfiniteScrollStepResultData,
+  PaginationDetectionResultData,
   PreviewStructuredExtractionPayload,
   PreviewStructuredExtractionResult,
   QuickFlowMessageType,
+  ResolveNextPageUrlResultData,
   TestExtractionSelectorPayload,
   TestExtractionSelectorResult,
   WaitForElementPayload,
+  WaitForPageChangeResultData,
 } from '../browser/messaging/messageTypes';
 import { isRestrictedBrowserUrl } from '../browser/messaging/messageValidation';
 import { BrowserAdapterError, IBrowserCompatibilityAdapter } from '../browser/types';
@@ -424,6 +434,83 @@ export class ContentScriptBridge {
     return this.sendAutomationCommand<PreviewStructuredExtractionResult>(
       tabId,
       'PREVIEW_STRUCTURED_EXTRACTION',
+      payload,
+      signal
+    );
+  }
+
+  async detectPagination(
+    tabId: number,
+    payload: ExecuteDetectPaginationPayload = {},
+    signal?: AbortSignal
+  ): Promise<PaginationDetectionResultData> {
+    return this.sendAutomationCommand<PaginationDetectionResultData>(
+      tabId,
+      'EXECUTE_DETECT_PAGINATION',
+      payload,
+      signal
+    );
+  }
+
+  async clickNextPage(
+    tabId: number,
+    payload: ExecuteClickNextPagePayload,
+    signal?: AbortSignal
+  ): Promise<ClickNextPageResultData> {
+    return this.sendAutomationCommand<ClickNextPageResultData>(
+      tabId,
+      'EXECUTE_CLICK_NEXT_PAGE',
+      payload,
+      signal
+    );
+  }
+
+  async resolveNextPageUrl(
+    tabId: number,
+    payload: ExecuteResolveNextPageUrlPayload,
+    signal?: AbortSignal
+  ): Promise<ResolveNextPageUrlResultData> {
+    return this.sendAutomationCommand<ResolveNextPageUrlResultData>(
+      tabId,
+      'EXECUTE_RESOLVE_NEXT_PAGE_URL',
+      payload,
+      signal
+    );
+  }
+
+  async waitForPageChange(
+    tabId: number,
+    payload: ExecuteWaitForPageChangePayload,
+    signal?: AbortSignal
+  ): Promise<WaitForPageChangeResultData> {
+    return this.sendAutomationCommand<WaitForPageChangeResultData>(
+      tabId,
+      'EXECUTE_WAIT_FOR_PAGE_CHANGE',
+      payload,
+      signal
+    );
+  }
+
+  async getTabMeta(tabId: number): Promise<{ url: string; title: string }> {
+    try {
+      const tabInfo = await this.adapter.tabs.getTabInfo(tabId);
+      return {
+        url: tabInfo.url || '',
+        title: tabInfo.title || '',
+      };
+    } catch {
+      return { url: '', title: '' };
+    }
+  }
+
+  async infiniteScrollStep(
+    tabId: number,
+    payload: ExecuteInfiniteScrollStepPayload,
+    signal?: AbortSignal
+  ): Promise<InfiniteScrollStepResultData> {
+    return this.sendAutomationCommand<InfiniteScrollStepResultData>(
+      tabId,
+      'EXECUTE_INFINITE_SCROLL_STEP',
       payload,
       signal
     );

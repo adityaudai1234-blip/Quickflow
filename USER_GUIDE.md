@@ -17,25 +17,27 @@ Open QuickFlow from the browser toolbar popup (`Open Full Editor`) or via keyboa
    - **Navigate**: Load a URL in the active tab or a new tab and optionally wait for page load completion.
    - **Click Element / Type Text**: Target page elements with CSS or XPath selectors.
    - **Wait**: Pause for a fixed duration (`ms` or `s`) or wait until a selector becomes visible.
-3. **Data Extraction (Phase 11 & Phase 12)**:
+3. **Data Extraction & Multi-Page Pagination (Phases 11–13)**:
    - **Element & Page Extraction**: **Get Text**, **Get Attribute**, **Get Input Value**, **Get Element Count**, **Extract Text**, **Extract Multiple Elements**, **Extract Link**, **Extract Image URL**, **Extract Attribute**, and **Extract Element Information** store single values, arrays, or element metadata objects into workflow variables.
    - **HTML Tables (`extract_html_table`, `extract_table_rows`, `extract_table_columns`)**: Extracts structured headers, row objects/arrays, or specific columns (by header name or 0-based index), automatically expanding `colspan`/`rowspan`, normalizing duplicate headers (`Price`, `Price_2`), and isolating nested tables.
    - **Structured Metadata (`extract_json_ld`, `extract_microdata`, `extract_open_graph`, `extract_meta_tags`)**: Safely parses `application/ld+json` (`@graph` + `@type` filtering + dot/bracket `jsonPath`), `itemscope`/`itemprop` hierarchies, `og:*` metadata with URL resolution, and `<meta>` tags.
    - **Repeating Records & Object Composition (`extract_repeating_records`, `build_structured_object`)**: Extracts multi-field item objects from repeating cards/containers in DOM order and combines workflow variables into clean nested JSON objects using field mappings or a safe JSON template.
-   - **Controlled Extraction Preview**: Click **Preview Extraction** inside any Structured Data node's inspector panel to run a read-only preview table or expandable JSON tree against the active browser tab before running the full workflow.
+   - **Pagination & Infinite Scroll (`pagination_loop`, `extract_across_pages`, `click_next_page`, `navigate_next_page`, `wait_for_page_change`, `detect_pagination`)**: Automates multi-page listings and HTML tables via next-button clicks, `<link rel="next">` / selector URLs, `{{pageNumber}}` URL patterns, or bounded bottom/distance/container infinite scroll with configurable page, record, and duration limits plus stop-selector and repeated-URL protection.
+   - **Combining & Deduplicating Results (`combine_extracted_results`, `remove_duplicate_records`)**: Flattens grouped page outputs (preserving `pageNumber` and `sourceUrl`), merges multi-source arrays or objects by key, and removes duplicate records by exact match, ID, normalized URL, or composite key (`keep_first`, `keep_last`, `most_complete`).
+   - **Non-Destructive Previews**: Click **Preview Extraction** on Structured Data blocks or **Detect Pagination** on Pagination blocks to inspect active-tab structure read-only before running.
 
 ## 3. Variables, Conditions & Loops
 
 - **Variables**: Define initial workflow variables (including marking secrets as **Sensitive**) or update them dynamically with **Set Variable**.
 - **Dynamic Values**: Reference variables inside URLs, selectors, typed text, or messages using `{{variableName}}` (supports nested property paths like `{{item.title}}`).
 - **Conditions**: Connect `true` and `false` output handles using simple comparisons, nested AND/OR rule groups, or safe arithmetic/boolean expressions.
-- **Loops**: Repeat actions via **Count**, **For Each** (over arrays), **While**, or **DOM Elements** loops. Use **Break** and **Continue** inside loop bodies to control iteration flow.
+- **Loops**: Repeat actions via **Count**, **For Each** (over arrays), **While**, **DOM Elements**, or **Pagination Loop** (`body` -> `complete`). Use **Break** and **Continue** inside loop bodies to control iteration flow.
 
 ## 4. Debugging & Safe Recovery
 
 - Click **Step / Debug** or toggle breakpoints on individual blocks to inspect runtime variables, step over/into/out of loops, or edit variable values while paused.
 - If a run fails on a safe read-only or deterministic block, you can use single-node retry from the logs/inspector view.
-- If the browser closes or the MV3 background worker suspends mid-run, QuickFlow marks the interrupted run cleanly instead of blindly re-clicking buttons or resubmitting forms.
+- If the browser closes or the MV3 background worker suspends mid-run, QuickFlow marks the interrupted run cleanly (blocking automatic resume during ambiguous `navigating_next` pagination transitions so next-page clicks are never blindly replayed).
 
 ## 5. Exporting, Importing & Permissions
 

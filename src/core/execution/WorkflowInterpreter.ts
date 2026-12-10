@@ -230,7 +230,7 @@ export function validateWorkflowForExecution(
     const loopInfoMap = new Map<string, LoopGraphInfo>();
 
     for (const n of workflow.nodes) {
-      if (n.data?.nodeType === 'loop') {
+      if (n.data?.nodeType === 'loop' || n.data?.nodeType === 'pagination_loop') {
         loopInfoMap.set(n.id, resolveLoopGraphInfo(workflow.edges, n.id));
       }
     }
@@ -334,7 +334,7 @@ export function validateWorkflowForExecution(
           if (trueEdge) traverse(trueEdge.target, activeLoopStack);
           if (falseEdge) traverse(falseEdge.target, activeLoopStack);
         }
-      } else if (nodeType === 'loop') {
+      } else if (nodeType === 'loop' || nodeType === 'pagination_loop') {
         const info = loopInfoMap.get(nodeId)!;
         if (!info.bodyEdge) {
           errors.push(
