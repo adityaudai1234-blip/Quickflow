@@ -280,6 +280,175 @@ export function resolveSafeNodeInputs(
         conflictResolution: cfg.conflictResolution || 'keep_first',
         targetVariable: cfg.variableName,
       };
+    case 'clean_text':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        targetFields: cfg.targetFields || undefined,
+        caseTransform: cfg.caseTransform || 'none',
+        stripMode: cfg.stripMode || 'none',
+        targetVariable: cfg.variableName,
+      };
+    case 'remove_empty_values':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        targetFields: cfg.targetFields || undefined,
+        recursive: cfg.recursive !== false,
+        preserveZero: cfg.preserveZero !== false,
+        preserveFalse: cfg.preserveFalse !== false,
+        targetVariable: cfg.variableName,
+      };
+    case 'remove_empty_records':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        checkMode: cfg.checkMode || 'all_fields_empty',
+        requiredFields: cfg.requiredFields || undefined,
+        targetVariable: cfg.variableName,
+      };
+    case 'normalize_data':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        normalizeNumbers: Boolean(cfg.normalizeNumbers),
+        normalizeDates: Boolean(cfg.normalizeDates),
+        normalizeBooleans: Boolean(cfg.normalizeBooleans),
+        normalizeUrls: Boolean(cfg.normalizeUrls),
+        unicodeForm: cfg.unicodeForm || 'NFC',
+        targetVariable: cfg.variableName,
+      };
+    case 'filter_records':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        logicOperator: cfg.logicOperator || 'AND',
+        ruleCount: Array.isArray(cfg.rules) ? cfg.rules.length : 0,
+        targetVariable: cfg.variableName,
+      };
+    case 'sort_records':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        ruleCount: Array.isArray(cfg.sortRules) ? cfg.sortRules.length : 0,
+        targetVariable: cfg.variableName,
+      };
+    case 'select_fields':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        fieldCount: Array.isArray(cfg.fields) ? cfg.fields.length : 0,
+        preserveNestedStructure: Boolean(cfg.preserveNestedStructure),
+        targetVariable: cfg.variableName,
+      };
+    case 'rename_fields':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        mappingCount: Array.isArray(cfg.mappings) ? cfg.mappings.length : 0,
+        conflictPolicy: cfg.conflictPolicy || 'overwrite',
+        targetVariable: cfg.variableName,
+      };
+    case 'merge_objects':
+      return {
+        sourceVariables: cfg.sourceVariables,
+        mergeMode: cfg.mergeMode || 'deep_object',
+        conflictStrategy: cfg.conflictStrategy || 'keep_last',
+        matchKey: cfg.matchKey || undefined,
+        targetVariable: cfg.variableName,
+      };
+    case 'split_data':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        splitMode: cfg.splitMode || 'fixed_size',
+        chunkSize: cfg.chunkSize,
+        groupCount: cfg.groupCount,
+        splitField: cfg.splitField,
+        targetVariable: cfg.variableName,
+      };
+    case 'group_records':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        groupByFields: cfg.groupByFields,
+        nestedGrouping: Boolean(cfg.nestedGrouping),
+        includeCounts: Boolean(cfg.includeCounts),
+        targetVariable: cfg.variableName,
+      };
+    case 'aggregate_data':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        groupByField: cfg.groupByField || undefined,
+        metricCount: Array.isArray(cfg.metrics) ? cfg.metrics.length : 0,
+        targetVariable: cfg.variableName,
+      };
+    case 'format_numbers':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        targetFields: cfg.targetFields || undefined,
+        style: cfg.style || 'decimal',
+        decimals: cfg.decimals ?? 2,
+        locale: cfg.locale || 'en-US',
+        targetVariable: cfg.variableName,
+      };
+    case 'format_dates':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        targetFields: cfg.targetFields || undefined,
+        inputFormat: cfg.inputFormat || 'iso',
+        outputFormat: cfg.outputFormat || 'date_only',
+        timezone: cfg.timezone || 'UTC',
+        targetVariable: cfg.variableName,
+      };
+    case 'replace_text':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        matchMode: cfg.matchMode || 'exact',
+        searchPattern: cfg.searchPattern,
+        replaceAll: cfg.replaceAll !== false,
+        targetVariable: cfg.variableName,
+      };
+    case 'extract_text_patterns':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        preset: cfg.preset || 'custom',
+        outputMode: cfg.outputMode || 'matches',
+        extractAll: cfg.extractAll !== false,
+        targetVariable: cfg.variableName,
+      };
+    case 'convert_data_types':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        ruleCount: Array.isArray(cfg.rules) ? cfg.rules.length : 0,
+        emptyValuePolicy: cfg.emptyValuePolicy || 'keep_null',
+        targetVariable: cfg.variableName,
+      };
+    case 'map_columns':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        columnCount: Array.isArray(cfg.mappings) ? cfg.mappings.length : 0,
+        includeUnmappedFields: Boolean(cfg.includeUnmappedFields),
+        targetVariable: cfg.variableName,
+      };
+    case 'generate_csv':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        filename: safeResolveString(cfg.filename || 'export.csv'),
+        delimiter: cfg.delimiter || ',',
+        includeHeaders: cfg.includeHeaders !== false,
+        includeBom: Boolean(cfg.includeBom),
+        targetVariable: cfg.variableName,
+        fileVariableName: cfg.fileVariableName || 'generatedFile',
+      };
+    case 'generate_json':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        filename: safeResolveString(cfg.filename || 'export.json'),
+        prettyPrint: cfg.prettyPrint !== false,
+        rootMode: cfg.rootMode || 'preserve',
+        targetVariable: cfg.variableName,
+        fileVariableName: cfg.fileVariableName || 'generatedFile',
+      };
+    case 'generate_text_file':
+      return {
+        sourceVariable: cfg.sourceVariable || undefined,
+        filename: safeResolveString(cfg.filename || 'export.txt'),
+        contentMode: cfg.contentMode || 'records',
+        lineEnding: cfg.lineEnding || '\n',
+        targetVariable: cfg.variableName,
+        fileVariableName: cfg.fileVariableName || 'generatedFile',
+      };
     case 'set_variable': {
       const isSensitive = Boolean(cfg.sensitive);
       let previewValue: unknown = cfg.value;
@@ -371,6 +540,8 @@ export function getVariablesReferencedByNode(node: WorkflowNode | null): Set<str
     cfg.outputVariableName,
     cfg.pageResultsVariableName,
     cfg.sourceVariable,
+    cfg.statsVariableName,
+    cfg.fileVariableName,
   ];
   for (const field of directFields) {
     if (typeof field === 'string' && field.trim()) {

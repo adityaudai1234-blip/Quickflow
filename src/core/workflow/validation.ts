@@ -22,6 +22,27 @@ import {
   ExtractAcrossPagesConfig,
   CombineExtractedResultsConfig,
   RemoveDuplicateRecordsConfig,
+  CleanTextConfig,
+  RemoveEmptyValuesConfig,
+  RemoveEmptyRecordsConfig,
+  NormalizeDataConfig,
+  FilterRecordsConfig,
+  SortRecordsConfig,
+  SelectFieldsConfig,
+  RenameFieldsConfig,
+  MergeObjectsConfig,
+  SplitDataConfig,
+  GroupRecordsConfig,
+  AggregateDataConfig,
+  FormatNumbersConfig,
+  FormatDatesConfig,
+  ReplaceTextConfig,
+  ExtractTextPatternsConfig,
+  ConvertDataTypesConfig,
+  MapColumnsConfig,
+  GenerateCsvConfig,
+  GenerateJsonConfig,
+  GenerateTextFileConfig,
   ExtractImageUrlConfig,
   ExtractLinkConfig,
   ExtractMultipleConfig,
@@ -48,6 +69,11 @@ import { validateExpressionSyntax } from '../execution/variables/SafeExpressionE
 import { hasDynamicReferences, validateTemplateSyntax } from '../execution/variables/DynamicValueResolver';
 import { isValidVariableName } from '../execution/variables/VariableManager';
 import { DEFAULT_EXECUTION_LIMITS } from '../execution/types';
+import {
+  validateFieldPathSyntax,
+  validateSafeFilename,
+  validateSafeRegex,
+} from '../transformation/SafePathAndRegex';
 
 function checkTemplateField(
   value: unknown,
@@ -1714,6 +1740,611 @@ export function validateWorkflow(
             field: 'variableName',
             severity: 'error',
           });
+        }
+        break;
+      }
+
+      case 'clean_text':
+      case 'remove_empty_values':
+      case 'remove_empty_records':
+      case 'normalize_data':
+      case 'filter_records':
+      case 'sort_records':
+      case 'select_fields':
+      case 'rename_fields':
+      case 'merge_objects':
+      case 'split_data':
+      case 'group_records':
+      case 'aggregate_data':
+      case 'format_numbers':
+      case 'format_dates':
+      case 'replace_text':
+      case 'extract_text_patterns':
+      case 'convert_data_types':
+      case 'map_columns':
+      case 'generate_csv':
+      case 'generate_json':
+      case 'generate_text_file': {
+        const label = node.data.label || nodeType;
+        const tCfg = config as Record<string, any>;
+
+        // Target output variable validation (applies to all 21 nodes)
+        if (!tCfg.variableName || !isValidVariableName(tCfg.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Valid target variable name is required.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+
+        // Source variable validation (required unless merge_objects or static/template generate_text_file)
+        if (nodeType === 'merge_objects') {
+          const mCfg = config as MergeObjectsConfig;
+          const srcs = Array.isArray(mCfg.sourceVariables)
+            ? mCfg.sourceVariables.filter((s) => typeof s === 'string' && s.trim())
+            : typeof mCfg.sourceVariables === 'string'
+            ? mCfg.sourceVariables.split(',').map((s) => s.trim()).filter(Boolean)
+            : [];
+          if (srcs.length < 2) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Provide at least two source variables to merge.`,
+              nodeId: node.id,
+              field: 'sourceVariables',
+              severity: 'error',
+            });
+          }
+          if (mCfg.mergeMode === 'records_by_key' && (!mCfg.matchKey || !mCfg.matchKey.trim())) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Match key field is required when merging records by key.`,
+              nodeId: node.id,
+              field: 'matchKey',
+              severity: 'error',
+            });
+          }
+        } else if (nodeType === 'generate_text_file') {
+          const gtCfg = config as GenerateTextFileConfig;
+          if (
+            (gtCfg.contentMode === 'variable' || gtCfg.contentMode === 'records') &&
+            (!gtCfg.sourceVariable || !gtCfg.sourceVariable.trim())
+          ) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Source variable is required in ${gtCfg.contentMode} mode.`,
+              nodeId: node.id,
+              field: 'sourceVariable',
+              severity: 'error',
+            });
+          }
+          if (gtCfg.contentMode === 'template' && gtCfg.templateContent) {
+            checkTemplateField(gtCfg.templateContent, node, 'templateContent', errors);
+          }
+          if (gtCfg.headerText) checkTemplateField(gtCfg.headerText, node, 'headerText', errors);
+          if (gtCfg.footerText) checkTemplateField(gtCfg.footerText, node, 'footerText', errors);
+        } else if (!tCfg.sourceVariable || !String(tCfg.sourceVariable).trim()) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Source variable is required.`,
+            nodeId: node.id,
+            field: 'sourceVariable',
+            severity: 'error',
+          });
+        }
+
+        // Regex checks
+        if (nodeType === 'clean_text') {
+          const cCfg = config as CleanTextConfig;
+          if (cCfg.stripMode === 'regex') {
+            if (!cCfg.stripPattern) {
+              errors.push({
+                code: 'MISSING_REQUIRED_FIELD',
+                message: `Node "${label}": Regex strip pattern is required.`,
+                nodeId: node.id,
+                field: 'stripPattern',
+                severity: 'error',
+              });
+            } else {
+              const rx = validateSafeRegex(cCfg.stripPattern, 'g');
+              if (!rx.valid) {
+                errors.push({
+                  code: 'INVALID_REGEX',
+                  message: `Node "${label}": ${rx.error}`,
+                  nodeId: node.id,
+                  field: 'stripPattern',
+                  severity: 'error',
+                });
+              }
+            }
+          }
+        }
+
+        if (nodeType === 'filter_records') {
+          const fCfg = config as FilterRecordsConfig;
+          const allRules = [
+            ...(Array.isArray(fCfg.rules) ? fCfg.rules : []),
+            ...(Array.isArray(fCfg.groups) ? fCfg.groups.flatMap((g) => g.rules || []) : []),
+          ];
+          if (allRules.length === 0) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Add at least one filter rule.`,
+              nodeId: node.id,
+              field: 'rules',
+              severity: 'error',
+            });
+          }
+          for (const [idx, r] of allRules.entries()) {
+            if (!r.field || !r.field.trim()) {
+              errors.push({
+                code: 'MISSING_REQUIRED_FIELD',
+                message: `Node "${label}": Filter rule #${idx + 1} requires a field path.`,
+                nodeId: node.id,
+                field: 'rules',
+                severity: 'error',
+              });
+            } else {
+              const pathCheck = validateFieldPathSyntax(r.field);
+              if (!pathCheck.valid) {
+                errors.push({
+                  code: 'INVALID_FIELD_MAPPING',
+                  message: `Node "${label}": ${pathCheck.error}`,
+                  nodeId: node.id,
+                  field: 'rules',
+                  severity: 'error',
+                });
+              }
+            }
+            if (r.operator === 'matches_regex') {
+              const rx = validateSafeRegex(String(r.value || ''), r.caseSensitive ? '' : 'i');
+              if (!rx.valid) {
+                errors.push({
+                  code: 'INVALID_REGEX',
+                  message: `Node "${label}": Filter rule #${idx + 1} regex invalid — ${rx.error}`,
+                  nodeId: node.id,
+                  field: 'rules',
+                  severity: 'error',
+                });
+              }
+            }
+          }
+        }
+
+        if (nodeType === 'sort_records') {
+          const sCfg = config as SortRecordsConfig;
+          if (!Array.isArray(sCfg.sortRules) || sCfg.sortRules.length === 0) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Add at least one sort field rule.`,
+              nodeId: node.id,
+              field: 'sortRules',
+              severity: 'error',
+            });
+          } else {
+            sCfg.sortRules.forEach((rule, idx) => {
+              if (!rule.field || !rule.field.trim()) {
+                errors.push({
+                  code: 'MISSING_REQUIRED_FIELD',
+                  message: `Node "${label}": Sort rule #${idx + 1} requires a field path.`,
+                  nodeId: node.id,
+                  field: 'sortRules',
+                  severity: 'error',
+                });
+              } else {
+                const pathCheck = validateFieldPathSyntax(rule.field);
+                if (!pathCheck.valid) {
+                  errors.push({
+                    code: 'INVALID_FIELD_MAPPING',
+                    message: `Node "${label}": ${pathCheck.error}`,
+                    nodeId: node.id,
+                    field: 'sortRules',
+                    severity: 'error',
+                  });
+                }
+              }
+            });
+          }
+        }
+
+        if (nodeType === 'select_fields') {
+          const sfCfg = config as SelectFieldsConfig;
+          if (!Array.isArray(sfCfg.fields) || sfCfg.fields.length === 0) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Select at least one field.`,
+              nodeId: node.id,
+              field: 'fields',
+              severity: 'error',
+            });
+          } else {
+            const outSeen = new Set<string>();
+            for (const f of sfCfg.fields) {
+              if (!f.sourceField || !f.sourceField.trim()) {
+                errors.push({
+                  code: 'MISSING_REQUIRED_FIELD',
+                  message: `Node "${label}": Source field path is required.`,
+                  nodeId: node.id,
+                  field: 'fields',
+                  severity: 'error',
+                });
+                continue;
+              }
+              const pathCheck = validateFieldPathSyntax(f.sourceField);
+              if (!pathCheck.valid) {
+                errors.push({
+                  code: 'INVALID_FIELD_MAPPING',
+                  message: `Node "${label}": ${pathCheck.error}`,
+                  nodeId: node.id,
+                  field: 'fields',
+                  severity: 'error',
+                });
+              }
+              const outKey = (f.alias?.trim() || (sfCfg.preserveNestedStructure ? f.sourceField.trim() : f.sourceField.trim().split('.').pop() || f.sourceField.trim()));
+              if (outSeen.has(outKey)) {
+                errors.push({
+                  code: 'DUPLICATE_OUTPUT_FIELD',
+                  message: `Node "${label}": Duplicate selected output field "${outKey}".`,
+                  nodeId: node.id,
+                  field: 'fields',
+                  severity: 'error',
+                });
+              }
+              outSeen.add(outKey);
+            }
+          }
+        }
+
+        if (nodeType === 'rename_fields') {
+          const rfCfg = config as RenameFieldsConfig;
+          if (!Array.isArray(rfCfg.mappings) || rfCfg.mappings.length === 0) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Add at least one field rename mapping.`,
+              nodeId: node.id,
+              field: 'mappings',
+              severity: 'error',
+            });
+          } else {
+            const seenTargets = new Set<string>();
+            for (const m of rfCfg.mappings) {
+              if (!m.from?.trim() || !m.to?.trim()) {
+                errors.push({
+                  code: 'MISSING_REQUIRED_FIELD',
+                  message: `Node "${label}": Both source and target field paths are required.`,
+                  nodeId: node.id,
+                  field: 'mappings',
+                  severity: 'error',
+                });
+                continue;
+              }
+              const p1 = validateFieldPathSyntax(m.from);
+              const p2 = validateFieldPathSyntax(m.to);
+              if (!p1.valid || !p2.valid) {
+                errors.push({
+                  code: 'INVALID_FIELD_MAPPING',
+                  message: `Node "${label}": ${p1.error || p2.error}`,
+                  nodeId: node.id,
+                  field: 'mappings',
+                  severity: 'error',
+                });
+              }
+              const toNorm = m.to.trim();
+              if (seenTargets.has(toNorm)) {
+                errors.push({
+                  code: 'DUPLICATE_OUTPUT_FIELD',
+                  message: `Node "${label}": Duplicate target field name "${toNorm}".`,
+                  nodeId: node.id,
+                  field: 'mappings',
+                  severity: 'error',
+                });
+              }
+              seenTargets.add(toNorm);
+            }
+          }
+        }
+
+        if (nodeType === 'split_data') {
+          const sdCfg = config as SplitDataConfig;
+          if (sdCfg.splitMode === 'fixed_size' && (!sdCfg.chunkSize || sdCfg.chunkSize < 1)) {
+            errors.push({
+              code: 'OUT_OF_RANGE_VALUE',
+              message: `Node "${label}": Chunk size must be at least 1.`,
+              nodeId: node.id,
+              field: 'chunkSize',
+              severity: 'error',
+            });
+          } else if (sdCfg.splitMode === 'group_count' && (!sdCfg.groupCount || sdCfg.groupCount < 1)) {
+            errors.push({
+              code: 'OUT_OF_RANGE_VALUE',
+              message: `Node "${label}": Group count must be at least 1.`,
+              nodeId: node.id,
+              field: 'groupCount',
+              severity: 'error',
+            });
+          } else if (sdCfg.splitMode === 'by_field' && (!sdCfg.splitField || !sdCfg.splitField.trim())) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Split field is required in by-field mode.`,
+              nodeId: node.id,
+              field: 'splitField',
+              severity: 'error',
+            });
+          }
+        }
+
+        if (nodeType === 'group_records') {
+          const grCfg = config as GroupRecordsConfig;
+          const fields = Array.isArray(grCfg.groupByFields)
+            ? grCfg.groupByFields.filter((s) => typeof s === 'string' && s.trim())
+            : typeof grCfg.groupByFields === 'string'
+            ? grCfg.groupByFields.split(',').map((s) => s.trim()).filter(Boolean)
+            : [];
+          if (fields.length === 0) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": At least one grouping field is required.`,
+              nodeId: node.id,
+              field: 'groupByFields',
+              severity: 'error',
+            });
+          }
+        }
+
+        if (nodeType === 'aggregate_data') {
+          const agCfg = config as AggregateDataConfig;
+          if (!Array.isArray(agCfg.metrics) || agCfg.metrics.length === 0) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Add at least one aggregation metric.`,
+              nodeId: node.id,
+              field: 'metrics',
+              severity: 'error',
+            });
+          } else {
+            const seenOut = new Set<string>();
+            for (const m of agCfg.metrics) {
+              if (!m.outputField || !m.outputField.trim()) {
+                errors.push({
+                  code: 'MISSING_REQUIRED_FIELD',
+                  message: `Node "${label}": Output property name is required for every metric.`,
+                  nodeId: node.id,
+                  field: 'metrics',
+                  severity: 'error',
+                });
+              } else if (seenOut.has(m.outputField.trim())) {
+                errors.push({
+                  code: 'DUPLICATE_OUTPUT_FIELD',
+                  message: `Node "${label}": Duplicate aggregation output property "${m.outputField}".`,
+                  nodeId: node.id,
+                  field: 'metrics',
+                  severity: 'error',
+                });
+              } else {
+                seenOut.add(m.outputField.trim());
+              }
+              if (m.operation !== 'count' && (!m.field || !m.field.trim())) {
+                errors.push({
+                  code: 'MISSING_REQUIRED_FIELD',
+                  message: `Node "${label}": Metric "${m.operation}" requires a source field.`,
+                  nodeId: node.id,
+                  field: 'metrics',
+                  severity: 'error',
+                });
+              }
+            }
+          }
+        }
+
+        if (nodeType === 'format_numbers') {
+          const fnCfg = config as FormatNumbersConfig;
+          if (fnCfg.decimals !== undefined && (fnCfg.decimals < 0 || fnCfg.decimals > 10)) {
+            errors.push({
+              code: 'OUT_OF_RANGE_VALUE',
+              message: `Node "${label}": Decimal places must be between 0 and 10.`,
+              nodeId: node.id,
+              field: 'decimals',
+              severity: 'error',
+            });
+          }
+          if (fnCfg.style === 'currency' && (!fnCfg.currencyCode || !/^[A-Za-z]{3}$/.test(fnCfg.currencyCode.trim()))) {
+            errors.push({
+              code: 'INVALID_NODE_CONFIG',
+              message: `Node "${label}": Valid 3-letter ISO currency code (e.g. USD, EUR) is required.`,
+              nodeId: node.id,
+              field: 'currencyCode',
+              severity: 'error',
+            });
+          }
+        }
+
+        if (nodeType === 'format_dates') {
+          const fdCfg = config as FormatDatesConfig;
+          if (fdCfg.timezone && fdCfg.timezone.trim()) {
+            try {
+              new Intl.DateTimeFormat(fdCfg.locale || 'en-US', { timeZone: fdCfg.timezone.trim() });
+            } catch {
+              errors.push({
+                code: 'INVALID_NODE_CONFIG',
+                message: `Node "${label}": Invalid timezone identifier "${fdCfg.timezone}".`,
+                nodeId: node.id,
+                field: 'timezone',
+                severity: 'error',
+              });
+            }
+          }
+        }
+
+        if (nodeType === 'replace_text') {
+          const rtCfg = config as ReplaceTextConfig;
+          if (!rtCfg.searchPattern) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Search text or pattern cannot be empty.`,
+              nodeId: node.id,
+              field: 'searchPattern',
+              severity: 'error',
+            });
+          } else if (rtCfg.matchMode === 'regex') {
+            const flags = `${rtCfg.replaceAll ? 'g' : ''}${rtCfg.caseSensitive ? '' : 'i'}${rtCfg.regexFlags || ''}`;
+            const rx = validateSafeRegex(rtCfg.searchPattern, flags);
+            if (!rx.valid) {
+              errors.push({
+                code: 'INVALID_REGEX',
+                message: `Node "${label}": ${rx.error}`,
+                nodeId: node.id,
+                field: 'searchPattern',
+                severity: 'error',
+              });
+            }
+          }
+        }
+
+        if (nodeType === 'extract_text_patterns') {
+          const etCfg = config as ExtractTextPatternsConfig;
+          if (etCfg.preset === 'custom') {
+            if (!etCfg.pattern) {
+              errors.push({
+                code: 'MISSING_REQUIRED_FIELD',
+                message: `Node "${label}": Custom regex pattern cannot be empty.`,
+                nodeId: node.id,
+                field: 'pattern',
+                severity: 'error',
+              });
+            } else {
+              const rx = validateSafeRegex(etCfg.pattern, etCfg.flags || 'g');
+              if (!rx.valid) {
+                errors.push({
+                  code: 'INVALID_REGEX',
+                  message: `Node "${label}": ${rx.error}`,
+                  nodeId: node.id,
+                  field: 'pattern',
+                  severity: 'error',
+                });
+              }
+            }
+          }
+        }
+
+        if (nodeType === 'convert_data_types') {
+          const ctCfg = config as ConvertDataTypesConfig;
+          if (!Array.isArray(ctCfg.rules) || ctCfg.rules.length === 0) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Add at least one type conversion rule.`,
+              nodeId: node.id,
+              field: 'rules',
+              severity: 'error',
+            });
+          }
+        }
+
+        if (nodeType === 'map_columns') {
+          const mcCfg = config as MapColumnsConfig;
+          if (!Array.isArray(mcCfg.mappings) || mcCfg.mappings.length === 0) {
+            errors.push({
+              code: 'MISSING_REQUIRED_FIELD',
+              message: `Node "${label}": Add at least one column mapping.`,
+              nodeId: node.id,
+              field: 'mappings',
+              severity: 'error',
+            });
+          } else {
+            const seenOutputs = new Set<string>();
+            for (const [idx, m] of mcCfg.mappings.entries()) {
+              if (!m.outputField || !m.outputField.trim()) {
+                errors.push({
+                  code: 'MISSING_REQUIRED_FIELD',
+                  message: `Node "${label}": Mapping #${idx + 1} requires an output field name.`,
+                  nodeId: node.id,
+                  field: 'mappings',
+                  severity: 'error',
+                });
+              } else {
+                const outCheck = validateFieldPathSyntax(m.outputField);
+                if (!outCheck.valid) {
+                  errors.push({
+                    code: 'INVALID_FIELD_MAPPING',
+                    message: `Node "${label}": ${outCheck.error}`,
+                    nodeId: node.id,
+                    field: 'mappings',
+                    severity: 'error',
+                  });
+                }
+                const normOut = m.outputField.trim();
+                if (seenOutputs.has(normOut)) {
+                  errors.push({
+                    code: 'DUPLICATE_OUTPUT_FIELD',
+                    message: `Node "${label}": Duplicate output field "${normOut}" in column mapping.`,
+                    nodeId: node.id,
+                    field: 'mappings',
+                    severity: 'error',
+                  });
+                }
+                seenOutputs.add(normOut);
+              }
+              if (m.sourceField && m.sourceField.trim()) {
+                const srcCheck = validateFieldPathSyntax(m.sourceField);
+                if (!srcCheck.valid) {
+                  errors.push({
+                    code: 'INVALID_FIELD_MAPPING',
+                    message: `Node "${label}": ${srcCheck.error}`,
+                    nodeId: node.id,
+                    field: 'mappings',
+                    severity: 'error',
+                  });
+                }
+              }
+            }
+          }
+        }
+
+        if (nodeType === 'generate_csv' || nodeType === 'generate_json' || nodeType === 'generate_text_file') {
+          const fnVal = String(tCfg.filename || '');
+          const fnCheck = validateSafeFilename(fnVal);
+          if (!fnCheck.valid) {
+            errors.push({
+              code: 'INVALID_FILENAME',
+              message: `Node "${label}": ${fnCheck.error}`,
+              nodeId: node.id,
+              field: 'filename',
+              severity: 'error',
+            });
+          }
+          if (nodeType === 'generate_csv') {
+            const csvCfg = config as GenerateCsvConfig;
+            if (!csvCfg.delimiter || csvCfg.delimiter.length > 3) {
+              errors.push({
+                code: 'INVALID_NODE_CONFIG',
+                message: `Node "${label}": CSV delimiter must be 1 to 3 characters.`,
+                nodeId: node.id,
+                field: 'delimiter',
+                severity: 'error',
+              });
+            }
+          }
+          if (nodeType === 'generate_json') {
+            const jCfg = config as GenerateJsonConfig;
+            if (jCfg.indentSpaces !== undefined && (jCfg.indentSpaces < 0 || jCfg.indentSpaces > 8)) {
+              errors.push({
+                code: 'OUT_OF_RANGE_VALUE',
+                message: `Node "${label}": JSON indent spaces must be between 0 and 8.`,
+                nodeId: node.id,
+                field: 'indentSpaces',
+                severity: 'error',
+              });
+            }
+            if (jCfg.rootMode === 'object' && (!jCfg.rootKey || !jCfg.rootKey.trim())) {
+              errors.push({
+                code: 'MISSING_REQUIRED_FIELD',
+                message: `Node "${label}": Root key name is required when root mode is Object.`,
+                nodeId: node.id,
+                field: 'rootKey',
+                severity: 'error',
+              });
+            }
+          }
         }
         break;
       }

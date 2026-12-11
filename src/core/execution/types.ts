@@ -23,6 +23,8 @@ export type ExecutionLogCategory =
   | 'browser'
   | 'navigation'
   | 'pagination'
+  | 'transformation'
+  | 'export'
   | 'variable'
   | 'condition'
   | 'loop'
@@ -191,7 +193,20 @@ export type ExecutionErrorCode =
   | 'NO_NEW_CONTENT'
   | 'MAX_PAGES_REACHED'
   | 'MAX_RECORDS_REACHED'
-  | 'AMBIGUOUS_RECOVERY_STATE';
+  | 'AMBIGUOUS_RECOVERY_STATE'
+  // Phase 14 Data Transformation & Export error codes
+  | 'INVALID_INPUT_TYPE'
+  | 'INVALID_REGEX'
+  | 'INVALID_DATE'
+  | 'INVALID_NUMBER'
+  | 'UNSUPPORTED_CONVERSION'
+  | 'DUPLICATE_OUTPUT_FIELD'
+  | 'INVALID_FIELD_MAPPING'
+  | 'CSV_GENERATION_ERROR'
+  | 'JSON_SERIALIZATION_ERROR'
+  | 'CIRCULAR_REFERENCE'
+  | 'INVALID_FILENAME'
+  | 'DATA_CONFLICT';
 
 export interface ExecutionLimits {
   maxExecutionSteps: number;
@@ -256,6 +271,15 @@ export interface PaginationState {
   isRunning: boolean;
   method?: 'next_button' | 'next_url' | 'url_pattern' | 'infinite_scroll';
   duplicatesRemoved?: number;
+}
+
+export interface GeneratedFileData {
+  filename: string;
+  mimeType: string;
+  content: string;
+  encoding: string;
+  size: number;
+  format: 'csv' | 'json' | 'txt';
 }
 
 export interface LoopFrame {
@@ -348,6 +372,7 @@ export interface ExecutionContext {
   timelineEvents: TimelineEvent[];
   debugState?: DebugExecutionState;
   paginationState?: PaginationState;
+  generatedFiles?: Record<string, GeneratedFileData>;
   currentStepIndex: number;
   totalExecutableNodes: number;
 }
@@ -379,6 +404,7 @@ export interface ExecutionSnapshot {
   timelineEvents?: TimelineEvent[];
   debugState?: DebugExecutionState;
   paginationState?: PaginationState;
+  generatedFiles?: Record<string, GeneratedFileData>;
   currentStepIndex: number;
   totalExecutableNodes: number;
   lastUpdatedAt: number;

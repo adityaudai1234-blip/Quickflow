@@ -45,6 +45,8 @@ const LOG_CATEGORIES: Array<'all' | ExecutionLogCategory> = [
   'browser',
   'navigation',
   'pagination',
+  'transformation',
+  'export',
   'variable',
   'condition',
   'loop',

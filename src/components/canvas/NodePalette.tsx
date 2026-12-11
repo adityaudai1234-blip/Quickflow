@@ -25,6 +25,7 @@ type PaletteFilter =
   | 'extraction'
   | 'structured_data'
   | 'pagination'
+  | 'data_transformation'
   | 'variables'
   | 'logic'
   | 'loops'
@@ -79,6 +80,34 @@ const PALETTE_FILTERS: Array<{ id: PaletteFilter; label: string; types?: NodeTyp
       'extract_across_pages',
       'combine_extracted_results',
       'remove_duplicate_records',
+    ],
+  },
+  {
+    id: 'data_transformation',
+    label: 'Data Transformation',
+    types: [
+      'clean_text',
+      'remove_empty_values',
+      'remove_empty_records',
+      'normalize_data',
+      'remove_duplicate_records',
+      'filter_records',
+      'sort_records',
+      'select_fields',
+      'rename_fields',
+      'merge_objects',
+      'split_data',
+      'group_records',
+      'aggregate_data',
+      'format_numbers',
+      'format_dates',
+      'replace_text',
+      'extract_text_patterns',
+      'convert_data_types',
+      'map_columns',
+      'generate_csv',
+      'generate_json',
+      'generate_text_file',
     ],
   },
   { id: 'variables', label: 'Variables', types: ['set_variable'] },

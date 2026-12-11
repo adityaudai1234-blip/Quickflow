@@ -29,6 +29,27 @@ const READ_ONLY_SAFE_TYPES = new Set<NodeType>([
   'wait_for_page_change',
   'combine_extracted_results',
   'remove_duplicate_records',
+  'clean_text',
+  'remove_empty_values',
+  'remove_empty_records',
+  'normalize_data',
+  'filter_records',
+  'sort_records',
+  'select_fields',
+  'rename_fields',
+  'merge_objects',
+  'split_data',
+  'group_records',
+  'aggregate_data',
+  'format_numbers',
+  'format_dates',
+  'replace_text',
+  'extract_text_patterns',
+  'convert_data_types',
+  'map_columns',
+  'generate_csv',
+  'generate_json',
+  'generate_text_file',
   'set_variable',
   'condition',
   'trigger',
@@ -274,6 +295,54 @@ export function getErrorTroubleshootingSteps(code: ExecutionErrorCode): string[]
     case 'AMBIGUOUS_RECOVERY_STATE':
       return [
         'Background execution stopped while navigating to the next page; restart or inspect partial records to avoid duplicate navigation.',
+      ];
+    case 'INVALID_INPUT_TYPE':
+      return [
+        'Verify the selected sourceVariable holds an array, object, or string matching the transformation block requirement.',
+      ];
+    case 'INVALID_REGEX':
+      return [
+        'Check regular expression syntax and remove nested or ambiguous quantifiers that trigger ReDoS safety rejection.',
+      ];
+    case 'INVALID_DATE':
+      return [
+        'Verify date strings match the configured explicit inputFormat (e.g., DD/MM/YYYY vs MM/DD/YYYY vs YYYY-MM-DD) and represent valid calendar dates.',
+      ];
+    case 'INVALID_NUMBER':
+      return [
+        'Ensure numeric fields contain parseable numbers without unexpected letters, or switch invalid policy to keep_original / ignore.',
+      ];
+    case 'UNSUPPORTED_CONVERSION':
+      return [
+        'Check conversion rules and ensure string values can be strictly converted to the target type (e.g., valid JSON for array/object targets).',
+      ];
+    case 'DUPLICATE_OUTPUT_FIELD':
+      return [
+        'Ensure every column mapping or renamed field produces a unique output field name.',
+      ];
+    case 'INVALID_FIELD_MAPPING':
+      return [
+        'Verify field paths use safe dot/bracket notation and avoid reserved keys like __proto__, constructor, or prototype.',
+      ];
+    case 'CSV_GENERATION_ERROR':
+      return [
+        'Check CSV column configuration, delimiter, and ensure total exported content fits within the 10 MB safety limit.',
+      ];
+    case 'JSON_SERIALIZATION_ERROR':
+      return [
+        'Verify include/exclude field settings, rootKey name, and payload size fit within safe JSON serialization bounds.',
+      ];
+    case 'CIRCULAR_REFERENCE':
+      return [
+        'The input object contains circular self-references that cannot be cloned or serialized. Extract clean flat records before exporting.',
+      ];
+    case 'INVALID_FILENAME':
+      return [
+        'Provide a plain filename without /, .., or control characters (e.g., products.csv, report.json, summary.txt).',
+      ];
+    case 'DATA_CONFLICT':
+      return [
+        'Conflicting field values were encountered while conflict strategy is set to "error". Choose keep_first, keep_last, or prefer_non_empty.',
       ];
     default:
       return [

@@ -130,6 +130,7 @@ export function toExecutionSnapshot(
     paginationState: context.paginationState
       ? clonePaginationState(context.paginationState)
       : undefined,
+    generatedFiles: context.generatedFiles ? { ...context.generatedFiles } : undefined,
     currentStepIndex: context.currentStepIndex,
     totalExecutableNodes: context.totalExecutableNodes,
     lastUpdatedAt: Date.now(),
@@ -231,6 +232,7 @@ export class WorkflowRunner {
       paginationState: options.initialPaginationState
         ? clonePaginationState(options.initialPaginationState)
         : undefined,
+      generatedFiles: {},
       currentStepIndex: options.initialStepIndex ?? 0,
       totalExecutableNodes: options.singleNodeOnly ? 1 : orderedNodes.length,
     };

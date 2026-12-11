@@ -47,6 +47,7 @@ Expected outputs:
 - [ ] Creating, saving, reloading the extension, and reopening preserves workflows, folders, tags, and preferences.
 - [ ] Running a live workflow (New Tab -> Navigate -> Type Text -> Click -> Get Text -> Condition -> Loop) executes against a real webpage.
 - [ ] Running multi-page extraction (`extract_across_pages` / `pagination_loop`), infinite scroll, result combining, and duplicate removal completes within `maxPages`/`maxRecords` limits cleanly.
+- [ ] Running a Phase 14 template (**Product Data Cleaner**, **Product Data Mapping**, **Filter and Sort Products**, **Generate CSV Export**, or **Generate JSON Report**) cleans/transforms records without mutating raw extracted variables and produces valid `GeneratedFileData` payloads (`csvContent`, `jsonContent`, `generatedFile`) cleanly in local memory.
 - [ ] Clicking **Stop** mid-run cancels cleanly; breakpoints & Step Over pause and inspect live variables.
 - [ ] Terminating the Service Worker mid-run in `chrome://extensions` ("Inspect views: service worker" -> close/restart) marks the interrupted run as `failed` cleanly on restart without auto-replaying clicks.
 - [ ] Exporting a workflow containing a `sensitive: true` variable replaces its value with `""`; importing previews collisions and rejects malformed JSON.

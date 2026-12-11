@@ -214,6 +214,79 @@ export function collectWorkflowVariableOptions(workflow: Workflow): AvailableVar
         type: 'object',
         sourceLabel: node.data.label || type,
       });
+    } else if (
+      type === 'clean_text' ||
+      type === 'remove_empty_values' ||
+      type === 'remove_empty_records' ||
+      type === 'normalize_data' ||
+      type === 'filter_records' ||
+      type === 'sort_records' ||
+      type === 'select_fields' ||
+      type === 'rename_fields' ||
+      type === 'merge_objects' ||
+      type === 'split_data' ||
+      type === 'group_records' ||
+      type === 'aggregate_data' ||
+      type === 'format_numbers' ||
+      type === 'format_dates' ||
+      type === 'replace_text' ||
+      type === 'extract_text_patterns' ||
+      type === 'convert_data_types' ||
+      type === 'map_columns'
+    ) {
+      const inferred: VariableType =
+        type === 'group_records' || type === 'aggregate_data'
+          ? 'object'
+          : type === 'filter_records' ||
+            type === 'sort_records' ||
+            type === 'remove_empty_records' ||
+            type === 'map_columns'
+          ? 'array'
+          : type === 'split_data'
+          ? cfg.splitMode === 'by_field'
+            ? 'object'
+            : 'array'
+          : type === 'merge_objects'
+          ? cfg.mergeMode === 'append_arrays' || cfg.mergeMode === 'records_by_key'
+            ? 'array'
+            : 'object'
+          : 'array';
+
+      if (typeof cfg.variableName === 'string' && cfg.variableName.trim()) {
+        map.set(cfg.variableName.trim(), {
+          name: cfg.variableName.trim(),
+          type: inferred,
+          sourceLabel: node.data.label || type,
+        });
+      }
+      if (typeof cfg.statsVariableName === 'string' && cfg.statsVariableName.trim()) {
+        map.set(cfg.statsVariableName.trim(), {
+          name: cfg.statsVariableName.trim(),
+          type: 'object',
+          sourceLabel: `${node.data.label || type} stats`,
+        });
+      }
+    } else if (
+      type === 'generate_csv' ||
+      type === 'generate_json' ||
+      type === 'generate_text_file'
+    ) {
+      if (typeof cfg.variableName === 'string' && cfg.variableName.trim()) {
+        map.set(cfg.variableName.trim(), {
+          name: cfg.variableName.trim(),
+          type: 'string',
+          sourceLabel: `${node.data.label || type} content`,
+        });
+      }
+      const fileVar =
+        typeof cfg.fileVariableName === 'string' && cfg.fileVariableName.trim()
+          ? cfg.fileVariableName.trim()
+          : 'generatedFile';
+      map.set(fileVar, {
+        name: fileVar,
+        type: 'object',
+        sourceLabel: `${node.data.label || type} file data`,
+      });
     }
   }
 

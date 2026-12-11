@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Version-1.0.0-4F46E5?style=for-the-badge" alt="Version 1.0.0" />
   <img src="https://img.shields.io/badge/Chrome-MV3%20(116%2B)-0EA5E9?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
   <img src="https://img.shields.io/badge/Firefox-MV3%20%2B%20.xpi%20(128%2B)-EA580C?style=for-the-badge&logo=firefox&logoColor=white" alt="Firefox MV3" />
-  <img src="https://img.shields.io/badge/Tests-157%20Passing-10B981?style=for-the-badge" alt="157 Vitest Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-174%20Passing-10B981?style=for-the-badge" alt="174 Vitest Tests Passing" />
 </p>
 <p>
   <img src="https://img.shields.io/badge/React-19-06B6D4?style=flat-square&logo=react&logoColor=white" alt="React 19" />
@@ -31,7 +31,7 @@
 
 - [Overview](#overview)
 - [Core Capabilities](#core-capabilities)
-- [Supported Automation Nodes (39 Blocks)](#supported-automation-nodes-39-blocks)
+- [Supported Automation Nodes (60 Blocks)](#supported-automation-nodes-60-blocks)
 - [Prerequisites](#prerequisites)
 - [Local Development Setup](#local-development-setup)
 - [Build Commands & Artifacts](#build-commands--artifacts)
@@ -68,6 +68,7 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 
 - **Visual Node-Graph Editor**: Drag-and-drop block palette, multi-handle branching edges (`True`/`False`, `Body`/`Exit`), snap-to-grid canvas, minimap, undo/redo history, real-time structural validation, and accessible keyboard controls.
 - **Real Browser Automation Engine**: Executes workflows inside live tabs and content scripts — opening tabs, navigating URLs, clicking elements (CSS/XPath), typing text, waiting for timers or DOM visibility, and extracting text, attributes, input values, and element counts.
+- **Data Transformation & Local Export Generation (Phase 14)**: Clean text & normalize whitespace/HTML, remove empty values/records cleanly, filter/sort/reshape/split/group/aggregate records, format numbers & explicit dates, run ReDoS-safe regex replacements & pattern extraction, map/reorder columns visually, and generate local CSV, JSON, and TXT `GeneratedFileData` payloads with bounded live previews.
 - **Dynamic Variables & Control Flow**: Typed workflow variables, `{{variable}}` template interpolation across URLs/selectors/text, expression & multi-rule `AND`/`OR` conditions, `count` / `while` / `for_each` / `elements` loops, plus `Break Loop` and `Continue Loop` signals.
 - **Step-by-Step Debugger & Recovery**: Breakpoints on individual nodes, step-over execution, pause/resume/stop controls, single-node testing, live variable & node I/O inspection, execution history timeline, and checkpoint snapshot recovery if a Service Worker restarts mid-run.
 - **Templates, Productivity & Organization**: Pre-built reusable template library with category filtering & search, folders/tags/favorites, workflow duplication, versioned schema JSON import/export with integrity checks, and configurable user settings.
@@ -75,7 +76,7 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 
 ---
 
-## Supported Automation Nodes (39 Blocks)
+## Supported Automation Nodes (60 Blocks)
 
 | Category | Node Type | Key | Summary |
 | :--- | :--- | :--- | :--- |
@@ -114,6 +115,27 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 | **Pagination** | **Extract Across Pages** | `extract_across_pages` | Runs bounded multi-page extraction across repeating records, tables, JSON-LD, microdata, or scroll feeds. |
 | **Pagination** | **Combine Extracted Results** | `combine_extracted_results` | Merges multi-page arrays, flattens grouped page results, or joins records by key. |
 | **Pagination** | **Remove Duplicate Records** | `remove_duplicate_records` | Deduplicates arrays by exact match, unique ID, normalized URL, selected fields, or composite keys. |
+| **Data Transformation** | **Clean Text** | `clean_text` | Trims whitespace, collapses spaces, removes line breaks, strips HTML tags/entities, normalizes Unicode, and converts case. |
+| **Data Transformation** | **Remove Empty Values** | `remove_empty_values` | Strips `null`, `undefined`, and blank strings recursively while preserving `0` and `false`. |
+| **Data Transformation** | **Remove Empty Records** | `remove_empty_records` | Filters out all-empty records or records missing required fields cleanly. |
+| **Data Transformation** | **Normalize Data** | `normalize_data` | Normalizes whitespace, Unicode NFC/NFKC, trimmed field names, booleans, numbers, explicit dates, and URLs. |
+| **Data Transformation** | **Filter Records** | `filter_records` | Filters arrays with `AND`/`OR` rule groups across 15 text, numeric, empty, boolean, and safe regex operators. |
+| **Data Transformation** | **Sort Records** | `sort_records` | Non-mutating stable multi-field ascending/descending sort (`text`, `number`, `date`, `auto`) with missing-value placement. |
+| **Data Transformation** | **Select Fields** | `select_fields` | Projects selected fields or nested dot paths with aliases and missing-field policies. |
+| **Data Transformation** | **Rename Fields** | `rename_fields` | Renames object/record keys safely with `error`, `skip`, or `overwrite` conflict handling. |
+| **Data Transformation** | **Merge Objects** | `merge_objects` | Merges multiple variables via `deep_object`, `shallow_object`, `append_arrays`, or `records_by_key`. |
+| **Data Transformation** | **Split Data** | `split_data` | Splits arrays into fixed-size chunks, fixed batch counts, or field-keyed partitions. |
+| **Data Transformation** | **Group Records** | `group_records` | Groups records by one or multiple fields into flat keyed buckets or nested trees. |
+| **Data Transformation** | **Aggregate Data** | `aggregate_data` | Computes `count`, `unique_count`, `sum`, `average`, `minimum`, `maximum`, and `median` globally or per group. |
+| **Data Transformation** | **Format Numbers** | `format_numbers` | Formats numbers with explicit precision, locale grouping, currency symbols, percentage, and prefix/suffix. |
+| **Data Transformation** | **Format Dates** | `format_dates` | Validates explicit calendar input formats and formats to ISO, date-only, datetime, long date, or timestamps in target timezone. |
+| **Data Transformation** | **Replace Text** | `replace_text` | Replaces exact substrings or ReDoS-checked regex patterns across strings, arrays, or fields. |
+| **Data Transformation** | **Extract Text Patterns** | `extract_text_patterns` | Extracts emails, URLs, numbers, custom regex matches, or named capture groups. |
+| **Data Transformation** | **Convert Data Types** | `convert_data_types` | Converts fields explicitly to string, number, integer, boolean, null, array, or object with strict checks. |
+| **Data Transformation** | **Map Columns** | `map_columns` | Visually reorders, renames, defaults, and inline-transforms columns (`resolve_url`, `to_number`, `keep_text`, etc.). |
+| **Data Transformation** | **Generate CSV** | `generate_csv` | Generates RFC-4180 CSV content + `GeneratedFileData` metadata with custom delimiter, quoting, BOM, and flattening. |
+| **Data Transformation** | **Generate JSON** | `generate_json` | Serializes filtered/flattened JSON payloads (pretty or compact) + `GeneratedFileData` metadata locally. |
+| **Data Transformation** | **Generate Text File** | `generate_text_file` | Generates UTF-8 text reports from static text, variables, templates, or `{{field}}` record layouts. |
 | **Logic** | **Condition** | `condition` | Branches execution into `True` or `False` handles using single rules, `AND`/`OR` rule groups, or safe expressions. |
 | **Logic** | **Loop** | `loop` | Iterates `Body` -> `Exit` across fixed `count`, `while` rules, `for_each` arrays, or live DOM element collections. |
 | **Logic** | **Break Loop** | `break` | Immediately exits the nearest enclosing `Loop` or `Pagination Loop` block and continues from its `Exit` handle. |
@@ -398,13 +420,13 @@ To test permanent `.xpi` installation:
 
 ## Automated Test Suite & Code Quality
 
-QuickFlow ships with **24 Vitest test suites (157 tests)** covering the workflow engine, variable resolver, expression/condition evaluator, loops (`count`/`while`/`for_each`/`elements`/`pagination_loop`/`break`/`continue`), Phase 11 DOM extraction, Phase 12 structured data & table extraction, Phase 13 multi-page pagination, infinite scroll & deduplication, debugger breakpoints & snapshots, template cloning, storage persistence, browser adapters, manifest invariants, import security limits, and error recovery:
+QuickFlow ships with **25 Vitest test suites (174 tests)** covering the workflow engine, variable resolver, expression/condition evaluator, loops (`count`/`while`/`for_each`/`elements`/`pagination_loop`/`break`/`continue`), Phase 11 DOM extraction, Phase 12 structured data & table extraction, Phase 13 multi-page pagination, infinite scroll & deduplication, Phase 14 data transformation, formatting & local export generation, debugger breakpoints & snapshots, template cloning, storage persistence, browser adapters, manifest invariants, import security limits, and error recovery:
 
 ```bash
 # Run TypeScript strict typecheck
 npm run typecheck
 
-# Run all 24 Vitest suites (157 tests)
+# Run all 25 Vitest suites (174 tests)
 npm test
 
 # Clean build + verify both Chrome & Firefox packages
@@ -474,14 +496,15 @@ quickflow/
 │   │   ├── shortcuts/             # Shortcut definitions & handlers
 │   │   ├── storage/               # Local-first storage repository & import/export safety
 │   │   ├── templates/             # Reusable workflow templates & categories
-│   │   └── workflow/              # Schema, validation, 39-node registry
+│   │   ├── transformation/        # Local data cleaning, manipulation, formatting & export generators
+│   │   └── workflow/              # Schema, validation, 60-node registry
 │   ├── extension/
 │   │   ├── background/            # MV3 background service worker / event script
 │   │   ├── content/               # DOM, structured data & pagination content script services
 │   │   └── popup/                 # Compact popup UI
 │   ├── features/                  # Dashboard, Canvas Editor, Debugger, Logs, Templates
 │   ├── state/                     # Zustand stores (workflow, execution, debug, UI)
-│   └── test/                      # 24 Vitest test suites (157 unit/integration tests)
+│   └── test/                      # Vitest test suites covering core modules through Phase 14
 ├── .github/workflows/ci.yml       # CI pipeline building Chrome .zip + Firefox .zip/.xpi
 ├── ARCHITECTURE.md
 ├── USER_GUIDE.md

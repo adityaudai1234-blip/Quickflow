@@ -15,6 +15,7 @@ export type NodeCategory =
   | 'data_extraction'
   | 'structured_data'
   | 'pagination'
+  | 'data_transformation'
   | 'logic'
   | 'trigger'
   | 'actions'
@@ -55,6 +56,27 @@ export type NodeType =
   | 'extract_across_pages'
   | 'combine_extracted_results'
   | 'remove_duplicate_records'
+  | 'clean_text'
+  | 'remove_empty_values'
+  | 'remove_empty_records'
+  | 'normalize_data'
+  | 'filter_records'
+  | 'sort_records'
+  | 'select_fields'
+  | 'rename_fields'
+  | 'merge_objects'
+  | 'split_data'
+  | 'group_records'
+  | 'aggregate_data'
+  | 'format_numbers'
+  | 'format_dates'
+  | 'replace_text'
+  | 'extract_text_patterns'
+  | 'convert_data_types'
+  | 'map_columns'
+  | 'generate_csv'
+  | 'generate_json'
+  | 'generate_text_file'
   | 'set_variable'
   | 'condition'
   | 'loop'
@@ -535,6 +557,402 @@ export interface RemoveDuplicateRecordsConfig {
   variableName: string;
 }
 
+export type FilterRecordOperator =
+  | 'equals'
+  | 'not_equals'
+  | 'contains'
+  | 'not_contains'
+  | 'starts_with'
+  | 'ends_with'
+  | 'greater_than'
+  | 'greater_than_or_equal'
+  | 'less_than'
+  | 'less_than_or_equal'
+  | 'is_empty'
+  | 'is_not_empty'
+  | 'is_true'
+  | 'is_false'
+  | 'matches_regex';
+
+export type InlineColumnTransform =
+  | 'none'
+  | 'trim'
+  | 'collapse_whitespace'
+  | 'lowercase'
+  | 'uppercase'
+  | 'titlecase'
+  | 'keep_text'
+  | 'resolve_url'
+  | 'to_number'
+  | 'to_integer'
+  | 'to_boolean'
+  | 'to_string';
+
+export type FilterOperator = FilterRecordOperator;
+
+export interface CleanTextConfig {
+  sourceVariable: string;
+  variableName: string;
+  targetFields?: string[] | string;
+  trimWhitespace: boolean;
+  collapseSpaces: boolean;
+  removeLineBreaks: boolean;
+  stripHtmlTags: boolean;
+  decodeHtmlEntities: boolean;
+  unicodeNormalize?: 'none' | 'NFC' | 'NFKC';
+  caseTransform: 'none' | 'lowercase' | 'uppercase' | 'titlecase';
+  stripMode?: 'none' | 'regex' | 'characters';
+  stripPattern?: string;
+  stripCharacters?: string;
+  statsVariableName?: string;
+}
+
+export interface RemoveEmptyValuesConfig {
+  sourceVariable: string;
+  variableName: string;
+  targetFields?: string[] | string;
+  removeNull: boolean;
+  removeUndefined: boolean;
+  removeEmptyStrings: boolean;
+  removeWhitespaceStrings: boolean;
+  removeEmptyArrays: boolean;
+  removeEmptyObjects: boolean;
+  preserveZero: boolean;
+  preserveFalse: boolean;
+  recursive: boolean;
+  statsVariableName?: string;
+}
+
+export interface RemoveEmptyRecordsConfig {
+  sourceVariable: string;
+  variableName: string;
+  checkMode: 'all_fields_empty' | 'any_required_empty';
+  requiredFields?: string[] | string;
+  preserveZero: boolean;
+  preserveFalse: boolean;
+  statsVariableName?: string;
+}
+
+export interface NormalizeDataConfig {
+  sourceVariable: string;
+  variableName: string;
+  targetFields?: string[] | string;
+  normalizeStrings: boolean;
+  unicodeForm: 'NFC' | 'NFKC' | 'none';
+  normalizeNumbers: boolean;
+  normalizeDates: boolean;
+  dateInputFormat?: string;
+  dateOutputFormat?: 'iso' | 'date_only' | 'timestamp_ms';
+  dateTimezone?: string;
+  normalizeBooleans: boolean;
+  normalizeUrls: boolean;
+  baseUrl?: string;
+  trimFieldNames: boolean;
+  statsVariableName?: string;
+}
+
+export interface FilterRecordRule {
+  id: string;
+  field: string;
+  operator: FilterRecordOperator;
+  value?: string;
+  caseSensitive?: boolean;
+}
+
+export interface FilterRecordGroup {
+  id: string;
+  logicOperator: 'AND' | 'OR';
+  rules: FilterRecordRule[];
+}
+
+export interface FilterRecordsConfig {
+  sourceVariable: string;
+  variableName: string;
+  logicOperator: 'AND' | 'OR';
+  rules: FilterRecordRule[];
+  groups?: FilterRecordGroup[];
+  groupLogicOperator?: 'AND' | 'OR';
+  caseSensitive?: boolean;
+  statsVariableName?: string;
+}
+
+export interface SortRuleConfig {
+  id: string;
+  field: string;
+  direction: 'asc' | 'desc';
+  dataType: 'auto' | 'text' | 'number' | 'date';
+  caseInsensitive?: boolean;
+  missingPosition?: 'first' | 'last';
+}
+
+export type SortRule = SortRuleConfig;
+
+export interface SortRecordsConfig {
+  sourceVariable: string;
+  variableName: string;
+  sortRules: SortRuleConfig[];
+  statsVariableName?: string;
+}
+
+export interface FieldSelectionRule {
+  id: string;
+  sourceField: string;
+  alias?: string;
+}
+
+export type SelectFieldRule = FieldSelectionRule;
+
+export interface SelectFieldsConfig {
+  sourceVariable: string;
+  variableName: string;
+  fields: FieldSelectionRule[];
+  missingFieldBehavior: 'omit' | 'null' | 'empty_string' | 'error';
+  preserveNestedStructure: boolean;
+  statsVariableName?: string;
+}
+
+export interface FieldRenameMapping {
+  id: string;
+  from: string;
+  to: string;
+}
+
+export type RenameFieldRule = FieldRenameMapping;
+
+export interface RenameFieldsConfig {
+  sourceVariable: string;
+  variableName: string;
+  mappings: FieldRenameMapping[];
+  conflictPolicy: 'error' | 'skip' | 'overwrite';
+  statsVariableName?: string;
+}
+
+export interface MergeObjectsConfig {
+  sourceVariables: string[] | string;
+  variableName: string;
+  mergeMode: 'deep_object' | 'shallow_object' | 'records_by_key' | 'append_arrays';
+  matchKey?: string;
+  selectedFields?: string[] | string;
+  arrayMergePolicy: 'replace' | 'concat' | 'unique';
+  conflictStrategy: 'keep_first' | 'keep_last' | 'prefer_non_empty' | 'error';
+  statsVariableName?: string;
+}
+
+export interface SplitDataConfig {
+  sourceVariable: string;
+  variableName: string;
+  splitMode: 'fixed_size' | 'group_count' | 'by_field';
+  chunkSize?: number;
+  groupCount?: number;
+  splitField?: string;
+  emptyFieldGroupName?: string;
+  statsVariableName?: string;
+}
+
+export interface GroupRecordsConfig {
+  sourceVariable: string;
+  variableName: string;
+  groupByFields: string[] | string;
+  nestedGrouping: boolean;
+  missingValueLabel: string;
+  includeCounts?: boolean;
+  statsVariableName?: string;
+}
+
+export type AggregationOperation =
+  | 'count'
+  | 'sum'
+  | 'average'
+  | 'minimum'
+  | 'maximum'
+  | 'median'
+  | 'unique_count';
+
+export interface AggregationMetricConfig {
+  id: string;
+  operation: AggregationOperation;
+  field: string;
+  outputField: string;
+}
+
+export type AggregationMetricRule = AggregationMetricConfig;
+
+export interface AggregateDataConfig {
+  sourceVariable: string;
+  variableName: string;
+  metrics: AggregationMetricConfig[];
+  groupByField?: string;
+  invalidNumericPolicy: 'ignore' | 'fail';
+  statsVariableName?: string;
+}
+
+export interface FormatNumbersConfig {
+  sourceVariable: string;
+  variableName: string;
+  targetFields?: string[] | string;
+  locale: string;
+  style: 'decimal' | 'currency' | 'percent';
+  currencyCode?: string;
+  decimals: number;
+  useGrouping: boolean;
+  prefix?: string;
+  suffix?: string;
+  keepOriginalField?: boolean;
+  originalSuffix?: string;
+  invalidValueBehavior: 'keep' | 'null' | 'fail';
+  statsVariableName?: string;
+}
+
+export interface FormatDatesConfig {
+  sourceVariable: string;
+  variableName: string;
+  targetFields?: string[] | string;
+  inputFormat:
+    | 'iso'
+    | 'yyyy-mm-dd'
+    | 'dd/mm/yyyy'
+    | 'mm/dd/yyyy'
+    | 'yyyy-mm-dd_hh_mm_ss'
+    | 'timestamp_ms'
+    | 'timestamp_s';
+  outputFormat:
+    | 'iso'
+    | 'date_only'
+    | 'time_only'
+    | 'datetime'
+    | 'long_date'
+    | 'timestamp_ms';
+  timezone: string;
+  locale: string;
+  invalidDateBehavior: 'keep' | 'null' | 'fail';
+  statsVariableName?: string;
+}
+
+export interface ReplaceTextConfig {
+  sourceVariable: string;
+  variableName: string;
+  targetFields?: string[] | string;
+  searchPattern: string;
+  replaceWith: string;
+  matchMode: 'exact' | 'regex';
+  replaceAll: boolean;
+  caseSensitive: boolean;
+  regexFlags?: string;
+  statsVariableName?: string;
+}
+
+export interface ExtractTextPatternsConfig {
+  sourceVariable: string;
+  variableName: string;
+  sourceField?: string;
+  preset: 'custom' | 'emails' | 'urls' | 'numbers';
+  pattern: string;
+  flags?: string;
+  extractAll: boolean;
+  captureGroup?: number | string;
+  includeNamedGroups: boolean;
+  outputMode: 'matches' | 'attach_to_records';
+  outputFieldName?: string;
+  statsVariableName?: string;
+}
+
+export type DataConversionTargetType =
+  | 'string'
+  | 'number'
+  | 'integer'
+  | 'boolean'
+  | 'null'
+  | 'array'
+  | 'object';
+
+export interface TypeConversionRule {
+  id: string;
+  field: string;
+  targetType: DataConversionTargetType;
+  preserveOriginal?: boolean;
+  originalFieldName?: string;
+}
+
+export interface ConvertDataTypesConfig {
+  sourceVariable: string;
+  variableName: string;
+  rules: TypeConversionRule[];
+  emptyValuePolicy: 'keep_null' | 'use_default' | 'fail';
+  strictValidation: boolean;
+  statsVariableName?: string;
+}
+
+export interface ColumnMappingRule {
+  id: string;
+  sourceField: string;
+  outputField: string;
+  defaultValue?: string;
+  transform: InlineColumnTransform;
+  baseUrl?: string;
+  required?: boolean;
+}
+
+export interface MapColumnsConfig {
+  sourceVariable: string;
+  variableName: string;
+  mappings: ColumnMappingRule[];
+  includeUnmappedFields?: boolean;
+  overwriteExisting?: boolean;
+  statsVariableName?: string;
+}
+
+export interface CsvColumnConfig {
+  id: string;
+  sourceField: string;
+  headerName: string;
+  enabled?: boolean;
+}
+
+export interface GenerateCsvConfig {
+  sourceVariable: string;
+  variableName: string;
+  fileVariableName?: string;
+  filename: string;
+  includeHeaders: boolean;
+  columns: CsvColumnConfig[];
+  delimiter: ',' | ';' | '\t' | '|' | string;
+  quoteChar: '"' | "'";
+  lineEnding: '\n' | '\r\n';
+  includeBom: boolean;
+  emptyValueBehavior: 'empty_string' | 'null_text' | 'na_text';
+  flattenNestedObjects: boolean;
+  arrayPolicy?: 'json' | 'join';
+}
+
+export interface GenerateJsonConfig {
+  sourceVariable: string;
+  variableName: string;
+  fileVariableName?: string;
+  filename: string;
+  prettyPrint: boolean;
+  indentSpaces: number;
+  includeFields?: string[] | string;
+  excludeFields?: string[] | string;
+  flattenNestedObjects: boolean;
+  rootMode: 'array' | 'object' | 'preserve';
+  rootKey?: string;
+}
+
+export interface GenerateTextFileConfig {
+  sourceVariable?: string;
+  variableName: string;
+  fileVariableName?: string;
+  filename: string;
+  contentMode: 'static' | 'variable' | 'template' | 'records';
+  staticContent?: string;
+  templateContent?: string;
+  recordTemplate?: string;
+  recordSeparator: '\n' | '\r\n' | '\n---\n' | string;
+  headerText?: string;
+  footerText?: string;
+  lineEnding: '\n' | '\r\n';
+}
+
 export interface SetVariableConfig {
   variableName: string;
   variableType: VariableType;
@@ -658,6 +1076,27 @@ export type NodeConfiguration =
   | { type: 'extract_across_pages'; data: ExtractAcrossPagesConfig }
   | { type: 'combine_extracted_results'; data: CombineExtractedResultsConfig }
   | { type: 'remove_duplicate_records'; data: RemoveDuplicateRecordsConfig }
+  | { type: 'clean_text'; data: CleanTextConfig }
+  | { type: 'remove_empty_values'; data: RemoveEmptyValuesConfig }
+  | { type: 'remove_empty_records'; data: RemoveEmptyRecordsConfig }
+  | { type: 'normalize_data'; data: NormalizeDataConfig }
+  | { type: 'filter_records'; data: FilterRecordsConfig }
+  | { type: 'sort_records'; data: SortRecordsConfig }
+  | { type: 'select_fields'; data: SelectFieldsConfig }
+  | { type: 'rename_fields'; data: RenameFieldsConfig }
+  | { type: 'merge_objects'; data: MergeObjectsConfig }
+  | { type: 'split_data'; data: SplitDataConfig }
+  | { type: 'group_records'; data: GroupRecordsConfig }
+  | { type: 'aggregate_data'; data: AggregateDataConfig }
+  | { type: 'format_numbers'; data: FormatNumbersConfig }
+  | { type: 'format_dates'; data: FormatDatesConfig }
+  | { type: 'replace_text'; data: ReplaceTextConfig }
+  | { type: 'extract_text_patterns'; data: ExtractTextPatternsConfig }
+  | { type: 'convert_data_types'; data: ConvertDataTypesConfig }
+  | { type: 'map_columns'; data: MapColumnsConfig }
+  | { type: 'generate_csv'; data: GenerateCsvConfig }
+  | { type: 'generate_json'; data: GenerateJsonConfig }
+  | { type: 'generate_text_file'; data: GenerateTextFileConfig }
   | { type: 'set_variable'; data: SetVariableConfig }
   | { type: 'condition'; data: ConditionConfig }
   | { type: 'loop'; data: LoopConfig }
@@ -777,7 +1216,11 @@ export interface WorkflowValidationError {
     | 'INVALID_CONDITION_CONFIG'
     | 'BREAK_OUTSIDE_LOOP'
     | 'CONTINUE_OUTSIDE_LOOP'
-    | 'UNSUPPORTED_NESTED_LOOP';
+    | 'UNSUPPORTED_NESTED_LOOP'
+    | 'INVALID_REGEX'
+    | 'INVALID_FILENAME'
+    | 'DUPLICATE_OUTPUT_FIELD'
+    | 'INVALID_FIELD_MAPPING';
   message: string;
   nodeId?: string;
   edgeId?: string;

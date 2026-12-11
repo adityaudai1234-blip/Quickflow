@@ -42,6 +42,27 @@ describe('Node Registry', () => {
     'extract_across_pages',
     'combine_extracted_results',
     'remove_duplicate_records',
+    'clean_text',
+    'remove_empty_values',
+    'remove_empty_records',
+    'normalize_data',
+    'filter_records',
+    'sort_records',
+    'select_fields',
+    'rename_fields',
+    'merge_objects',
+    'split_data',
+    'group_records',
+    'aggregate_data',
+    'format_numbers',
+    'format_dates',
+    'replace_text',
+    'extract_text_patterns',
+    'convert_data_types',
+    'map_columns',
+    'generate_csv',
+    'generate_json',
+    'generate_text_file',
     'set_variable',
     'condition',
     'loop',
@@ -50,9 +71,9 @@ describe('Node Registry', () => {
     'end',
   ];
 
-  it('contains all 39 node types registered through Phase 13', () => {
+  it('contains all 60 node types registered through Phase 14', () => {
     const registeredTypes = Object.keys(NODE_REGISTRY);
-    expect(registeredTypes).toHaveLength(39);
+    expect(registeredTypes).toHaveLength(60);
     expectedTypes.forEach((type) => {
       expect(registeredTypes).toContain(type);
       expect(isValidNodeType(type)).toBe(true);
@@ -95,7 +116,7 @@ describe('Node Registry', () => {
     expect(paginationLoopDef.handles.outputs.map((h) => h.id)).toEqual(['body', 'complete']);
   });
 
-  it('has functional summary formatters for all 39 node types', () => {
+  it('has functional summary formatters for all 60 node types', () => {
     getAllNodeDefinitions().forEach((def) => {
       expect(typeof def.summaryFormatter).toBe('function');
       const summary = def.summaryFormatter(def.defaultConfig);
@@ -104,7 +125,7 @@ describe('Node Registry', () => {
     });
   });
 
-  it('organizes nodes into workflow categories including data_extraction, structured_data, and pagination', () => {
+  it('organizes nodes into workflow categories including data_extraction, structured_data, pagination, and data_transformation', () => {
     expect(getNodeDefinition('trigger').category).toBe('flow');
     expect(getNodeDefinition('wait').category).toBe('flow');
     expect(getNodeDefinition('end').category).toBe('flow');
@@ -145,6 +166,33 @@ describe('Node Registry', () => {
     expect(getNodeDefinition('extract_across_pages').category).toBe('pagination');
     expect(getNodeDefinition('combine_extracted_results').category).toBe('pagination');
     expect(getNodeDefinition('remove_duplicate_records').category).toBe('pagination');
+
+    const phase14Types: NodeType[] = [
+      'clean_text',
+      'remove_empty_values',
+      'remove_empty_records',
+      'normalize_data',
+      'filter_records',
+      'sort_records',
+      'select_fields',
+      'rename_fields',
+      'merge_objects',
+      'split_data',
+      'group_records',
+      'aggregate_data',
+      'format_numbers',
+      'format_dates',
+      'replace_text',
+      'extract_text_patterns',
+      'convert_data_types',
+      'map_columns',
+      'generate_csv',
+      'generate_json',
+      'generate_text_file',
+    ];
+    phase14Types.forEach((t) => {
+      expect(getNodeDefinition(t).category).toBe('data_transformation');
+    });
 
     expect(getNodeDefinition('condition').category).toBe('logic');
     expect(getNodeDefinition('loop').category).toBe('logic');

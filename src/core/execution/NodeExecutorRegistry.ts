@@ -50,6 +50,29 @@ import {
   executeCombineExtractedResultsNode,
   executeRemoveDuplicateRecordsNode,
 } from './executors/paginationExecutors';
+import {
+  executeAggregateDataNode,
+  executeCleanTextNode,
+  executeConvertDataTypesNode,
+  executeExtractTextPatternsNode,
+  executeFilterRecordsNode,
+  executeFormatDatesNode,
+  executeFormatNumbersNode,
+  executeGenerateCsvNode,
+  executeGenerateJsonNode,
+  executeGenerateTextFileNode,
+  executeGroupRecordsNode,
+  executeMapColumnsNode,
+  executeMergeObjectsNode,
+  executeNormalizeDataNode,
+  executeRemoveEmptyRecordsNode,
+  executeRemoveEmptyValuesNode,
+  executeRenameFieldsNode,
+  executeReplaceTextNode,
+  executeSelectFieldsNode,
+  executeSortRecordsNode,
+  executeSplitDataNode,
+} from './executors/transformationExecutors';
 import { NodeExecutorFn } from './types';
 
 export const PHASE5_SUPPORTED_NODE_TYPES = new Set<NodeType>([
@@ -107,6 +130,27 @@ export const SUPPORTED_EXECUTION_NODE_TYPES = new Set<NodeType>([
   'extract_across_pages',
   'combine_extracted_results',
   'remove_duplicate_records',
+  'clean_text',
+  'remove_empty_values',
+  'remove_empty_records',
+  'normalize_data',
+  'filter_records',
+  'sort_records',
+  'select_fields',
+  'rename_fields',
+  'merge_objects',
+  'split_data',
+  'group_records',
+  'aggregate_data',
+  'format_numbers',
+  'format_dates',
+  'replace_text',
+  'extract_text_patterns',
+  'convert_data_types',
+  'map_columns',
+  'generate_csv',
+  'generate_json',
+  'generate_text_file',
 ]);
 
 export class NodeExecutorRegistry {
@@ -150,6 +194,27 @@ export class NodeExecutorRegistry {
     this.executors.set('extract_across_pages', createExtractAcrossPagesExecutor(actions));
     this.executors.set('combine_extracted_results', executeCombineExtractedResultsNode);
     this.executors.set('remove_duplicate_records', executeRemoveDuplicateRecordsNode);
+    this.executors.set('clean_text', executeCleanTextNode);
+    this.executors.set('remove_empty_values', executeRemoveEmptyValuesNode);
+    this.executors.set('remove_empty_records', executeRemoveEmptyRecordsNode);
+    this.executors.set('normalize_data', executeNormalizeDataNode);
+    this.executors.set('filter_records', executeFilterRecordsNode);
+    this.executors.set('sort_records', executeSortRecordsNode);
+    this.executors.set('select_fields', executeSelectFieldsNode);
+    this.executors.set('rename_fields', executeRenameFieldsNode);
+    this.executors.set('merge_objects', executeMergeObjectsNode);
+    this.executors.set('split_data', executeSplitDataNode);
+    this.executors.set('group_records', executeGroupRecordsNode);
+    this.executors.set('aggregate_data', executeAggregateDataNode);
+    this.executors.set('format_numbers', executeFormatNumbersNode);
+    this.executors.set('format_dates', executeFormatDatesNode);
+    this.executors.set('replace_text', executeReplaceTextNode);
+    this.executors.set('extract_text_patterns', executeExtractTextPatternsNode);
+    this.executors.set('convert_data_types', executeConvertDataTypesNode);
+    this.executors.set('map_columns', executeMapColumnsNode);
+    this.executors.set('generate_csv', executeGenerateCsvNode);
+    this.executors.set('generate_json', executeGenerateJsonNode);
+    this.executors.set('generate_text_file', executeGenerateTextFileNode);
   }
 
   hasExecutor(nodeType: NodeType): boolean {

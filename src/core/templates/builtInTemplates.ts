@@ -1060,6 +1060,51 @@ function classifyLegacyTemplate(id: string): {
         expectedBehavior:
           'Scrolls an infinite-scroll feed safely with bounds, detects when no new content loads, and outputs deduplicated feed records.',
       };
+    case 'tmpl_phase14_product_data_cleaner':
+      return {
+        category: 'Data Extraction',
+        icon: 'Sparkles',
+        featured: true,
+        popularityScore: 98,
+        expectedBehavior:
+          'Extracts product cards, strips HTML and extra whitespace, compacts empty properties while keeping 0/false, and deduplicates by URL.',
+      };
+    case 'tmpl_phase14_product_data_mapping':
+      return {
+        category: 'Data Extraction',
+        icon: 'TableProperties',
+        featured: true,
+        popularityScore: 97,
+        expectedBehavior:
+          'Extracts repeating catalog cards, cleans spacing, and maps fields into productName, priceAmount, and resolved productUrl.',
+      };
+    case 'tmpl_phase14_filter_sort_products':
+      return {
+        category: 'Data Extraction',
+        icon: 'Filter',
+        featured: true,
+        popularityScore: 96,
+        expectedBehavior:
+          'Converts price strings to numbers, keeps items matching price > 20, and applies a non-mutating multi-field sort.',
+      };
+    case 'tmpl_phase14_generate_csv':
+      return {
+        category: 'Data Extraction',
+        icon: 'FileSpreadsheet',
+        featured: true,
+        popularityScore: 99,
+        expectedBehavior:
+          'Cleans and maps extracted items, then produces RFC-4180 products.csv text plus GeneratedFileData metadata locally.',
+      };
+    case 'tmpl_phase14_generate_json_report':
+      return {
+        category: 'Data Extraction',
+        icon: 'Braces',
+        featured: true,
+        popularityScore: 98,
+        expectedBehavior:
+          'Converts extracted product prices, groups records by category, aggregates totals/averages, and generates product-report.json.',
+      };
     default:
       return {
         category: 'Productivity',

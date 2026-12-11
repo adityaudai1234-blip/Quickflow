@@ -30,6 +30,10 @@ import {
   PaginationProperties,
   isPaginationNodeType,
 } from './PaginationProperties';
+import {
+  DataTransformationProperties,
+  isDataTransformationNodeType,
+} from './DataTransformationProperties';
 
 export const PropertiesPanel: React.FC = () => {
   const {
@@ -1004,6 +1008,15 @@ export const PropertiesPanel: React.FC = () => {
           {/* Phase 13 Pagination & Multi-Page Extraction Nodes */}
           {isPaginationNodeType(selectedNode.data.nodeType) && (
             <PaginationProperties
+              selectedNode={selectedNode}
+              workflow={workflow}
+              updateNodeConfig={updateNodeConfig}
+            />
+          )}
+
+          {/* Phase 14 Data Transformation & Export Nodes */}
+          {isDataTransformationNodeType(selectedNode.data.nodeType) && (
+            <DataTransformationProperties
               selectedNode={selectedNode}
               workflow={workflow}
               updateNodeConfig={updateNodeConfig}

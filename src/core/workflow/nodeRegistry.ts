@@ -34,6 +34,27 @@ import {
   ExtractAcrossPagesConfig,
   CombineExtractedResultsConfig,
   RemoveDuplicateRecordsConfig,
+  CleanTextConfig,
+  RemoveEmptyValuesConfig,
+  RemoveEmptyRecordsConfig,
+  NormalizeDataConfig,
+  FilterRecordsConfig,
+  SortRecordsConfig,
+  SelectFieldsConfig,
+  RenameFieldsConfig,
+  MergeObjectsConfig,
+  SplitDataConfig,
+  GroupRecordsConfig,
+  AggregateDataConfig,
+  FormatNumbersConfig,
+  FormatDatesConfig,
+  ReplaceTextConfig,
+  ExtractTextPatternsConfig,
+  ConvertDataTypesConfig,
+  MapColumnsConfig,
+  GenerateCsvConfig,
+  GenerateJsonConfig,
+  GenerateTextFileConfig,
   SetVariableConfig,
   ConditionConfig,
   LoopConfig,
@@ -77,7 +98,15 @@ export interface NodeDefinition<TConfig = Record<string, unknown>> {
  */
 export function normalizeCategory(
   category: string
-): 'flow' | 'browser' | 'data' | 'data_extraction' | 'structured_data' | 'pagination' | 'logic' {
+):
+  | 'flow'
+  | 'browser'
+  | 'data'
+  | 'data_extraction'
+  | 'structured_data'
+  | 'pagination'
+  | 'data_transformation'
+  | 'logic' {
   switch (category) {
     case 'flow':
     case 'trigger':
@@ -94,6 +123,8 @@ export function normalizeCategory(
       return 'structured_data';
     case 'pagination':
       return 'pagination';
+    case 'data_transformation':
+      return 'data_transformation';
     case 'logic':
     case 'control':
       return 'logic';
@@ -103,7 +134,14 @@ export function normalizeCategory(
 }
 
 export const CATEGORY_METADATA: Record<
-  'flow' | 'browser' | 'data' | 'data_extraction' | 'structured_data' | 'pagination' | 'logic',
+  | 'flow'
+  | 'browser'
+  | 'data'
+  | 'data_extraction'
+  | 'structured_data'
+  | 'pagination'
+  | 'data_transformation'
+  | 'logic',
   { label: string; description: string; color: string; badge: string }
 > = {
   flow: {
@@ -141,6 +179,12 @@ export const CATEGORY_METADATA: Record<
     description: 'Multi-page loops, next-page navigation, infinite scroll, page-change detection, result combining, and deduplication',
     color: 'orange',
     badge: 'bg-orange-100 text-orange-800 dark:bg-orange-950/70 dark:text-orange-300',
+  },
+  data_transformation: {
+    label: 'Data Transformation',
+    description: 'Clean, filter, sort, reshape, format, map columns, and generate CSV/JSON/TXT exports locally',
+    color: 'cyan',
+    badge: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950/70 dark:text-cyan-300',
   },
   logic: {
     label: 'Logic',
@@ -1604,6 +1648,741 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     },
     summaryFormatter: (cfg: RemoveDuplicateRecordsConfig) =>
       `Dedupe $${cfg.sourceVariable || 'allRecords'} (${cfg.strategy || 'exact'}) → $${cfg.variableName || 'uniqueRecords'}`,
+  },
+
+  // Data Transformation & Export Category (Phase 14)
+  clean_text: {
+    type: 'clean_text',
+    label: 'Clean Text',
+    shortLabel: 'Clean Text',
+    description: 'Trims whitespace, collapses spaces, removes line breaks, strips HTML tags/entities, normalizes Unicode, and adjusts case.',
+    category: 'data_transformation',
+    icon: 'Sparkles',
+    color: {
+      bg: 'bg-cyan-500/10 dark:bg-cyan-500/20',
+      border: 'border-cyan-500/30 dark:border-cyan-500/40',
+      accent: 'text-cyan-600 dark:text-cyan-400',
+      text: 'text-cyan-950 dark:text-cyan-100',
+      badge: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'cleanedData',
+      targetFields: [],
+      trimWhitespace: true,
+      collapseSpaces: true,
+      removeLineBreaks: false,
+      stripHtmlTags: false,
+      decodeHtmlEntities: true,
+      unicodeNormalize: 'NFC',
+      caseTransform: 'none',
+      stripMode: 'none',
+      stripPattern: '',
+      stripCharacters: '',
+    } as CleanTextConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: CleanTextConfig) =>
+      `Clean $${cfg.sourceVariable || 'data'} → $${cfg.variableName || 'cleanedData'}`,
+  },
+
+  remove_empty_values: {
+    type: 'remove_empty_values',
+    label: 'Remove Empty Values',
+    shortLabel: 'Drop Empty Vals',
+    description: 'Removes null, undefined, empty strings, whitespace strings, or empty arrays/objects while preserving 0 and false.',
+    category: 'data_transformation',
+    icon: 'Eraser',
+    color: {
+      bg: 'bg-cyan-500/10 dark:bg-cyan-500/20',
+      border: 'border-cyan-500/30 dark:border-cyan-500/40',
+      accent: 'text-cyan-600 dark:text-cyan-400',
+      text: 'text-cyan-950 dark:text-cyan-100',
+      badge: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'cleanedData',
+      variableName: 'compactedData',
+      targetFields: [],
+      removeNull: true,
+      removeUndefined: true,
+      removeEmptyStrings: true,
+      removeWhitespaceStrings: true,
+      removeEmptyArrays: false,
+      removeEmptyObjects: false,
+      preserveZero: true,
+      preserveFalse: true,
+      recursive: true,
+    } as RemoveEmptyValuesConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: RemoveEmptyValuesConfig) =>
+      `Clean empties $${cfg.sourceVariable || 'data'} → $${cfg.variableName || 'compactedData'}`,
+  },
+
+  remove_empty_records: {
+    type: 'remove_empty_records',
+    label: 'Remove Empty Records',
+    shortLabel: 'Drop Empty Rows',
+    description: 'Filters out records where all fields or required fields are empty, preserving 0 and false when configured.',
+    category: 'data_transformation',
+    icon: 'ListX',
+    color: {
+      bg: 'bg-cyan-500/10 dark:bg-cyan-500/20',
+      border: 'border-cyan-500/30 dark:border-cyan-500/40',
+      accent: 'text-cyan-600 dark:text-cyan-400',
+      text: 'text-cyan-950 dark:text-cyan-100',
+      badge: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'validRecords',
+      checkMode: 'all_fields_empty',
+      requiredFields: [],
+      preserveZero: true,
+      preserveFalse: true,
+    } as RemoveEmptyRecordsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: RemoveEmptyRecordsConfig) =>
+      `Drop empty rows ($${cfg.sourceVariable || 'records'}) → $${cfg.variableName || 'validRecords'}`,
+  },
+
+  normalize_data: {
+    type: 'normalize_data',
+    label: 'Normalize Data',
+    shortLabel: 'Normalize',
+    description: 'Standardizes string spacing, Unicode form, numbers, dates, booleans, URLs, and trimmed object keys across records.',
+    category: 'data_transformation',
+    icon: 'SlidersHorizontal',
+    color: {
+      bg: 'bg-cyan-500/10 dark:bg-cyan-500/20',
+      border: 'border-cyan-500/30 dark:border-cyan-500/40',
+      accent: 'text-cyan-600 dark:text-cyan-400',
+      text: 'text-cyan-950 dark:text-cyan-100',
+      badge: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/60 dark:text-cyan-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'normalizedRecords',
+      targetFields: [],
+      normalizeStrings: true,
+      unicodeForm: 'NFC',
+      normalizeNumbers: false,
+      normalizeDates: false,
+      dateInputFormat: 'iso',
+      dateOutputFormat: 'iso',
+      dateTimezone: 'UTC',
+      normalizeBooleans: false,
+      normalizeUrls: false,
+      baseUrl: '',
+      trimFieldNames: true,
+    } as NormalizeDataConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: NormalizeDataConfig) =>
+      `Normalize $${cfg.sourceVariable || 'records'} → $${cfg.variableName || 'normalizedRecords'}`,
+  },
+
+  filter_records: {
+    type: 'filter_records',
+    label: 'Filter Records',
+    shortLabel: 'Filter Rows',
+    description: 'Filters record arrays using AND/OR rule groups with text, numeric, empty, boolean, and safe regex operators.',
+    category: 'data_transformation',
+    icon: 'Filter',
+    color: {
+      bg: 'bg-sky-500/10 dark:bg-sky-500/20',
+      border: 'border-sky-500/30 dark:border-sky-500/40',
+      accent: 'text-sky-600 dark:text-sky-400',
+      text: 'text-sky-950 dark:text-sky-100',
+      badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'filteredRecords',
+      logicOperator: 'AND',
+      rules: [
+        {
+          id: 'fr_1',
+          field: 'price',
+          operator: 'is_not_empty',
+          value: '',
+          caseSensitive: false,
+        },
+      ],
+      caseSensitive: false,
+    } as FilterRecordsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: FilterRecordsConfig) => {
+      const count = Array.isArray(cfg.rules) ? cfg.rules.length : 0;
+      return `Filter $${cfg.sourceVariable || 'records'} (${count} rule${count === 1 ? '' : 's'}) → $${cfg.variableName || 'filteredRecords'}`;
+    },
+  },
+
+  sort_records: {
+    type: 'sort_records',
+    label: 'Sort Records',
+    shortLabel: 'Sort Rows',
+    description: 'Non-mutating stable multi-field sort by text, number, date, or unambiguous auto type with missing-value placement.',
+    category: 'data_transformation',
+    icon: 'ArrowUpDown',
+    color: {
+      bg: 'bg-sky-500/10 dark:bg-sky-500/20',
+      border: 'border-sky-500/30 dark:border-sky-500/40',
+      accent: 'text-sky-600 dark:text-sky-400',
+      text: 'text-sky-950 dark:text-sky-100',
+      badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'filteredRecords',
+      variableName: 'sortedRecords',
+      sortRules: [
+        {
+          id: 'sr_1',
+          field: 'price',
+          direction: 'asc',
+          dataType: 'number',
+          caseInsensitive: true,
+          missingPosition: 'last',
+        },
+      ],
+    } as SortRecordsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: SortRecordsConfig) => {
+      const first = cfg.sortRules?.[0];
+      return `Sort $${cfg.sourceVariable || 'records'} by ${first?.field || 'field'} (${first?.direction || 'asc'}) → $${cfg.variableName || 'sortedRecords'}`;
+    },
+  },
+
+  select_fields: {
+    type: 'select_fields',
+    label: 'Select Fields',
+    shortLabel: 'Select Fields',
+    description: 'Keeps selected fields (including nested paths) and optional aliases, omitting unwanted properties.',
+    category: 'data_transformation',
+    icon: 'CheckSquare',
+    color: {
+      bg: 'bg-sky-500/10 dark:bg-sky-500/20',
+      border: 'border-sky-500/30 dark:border-sky-500/40',
+      accent: 'text-sky-600 dark:text-sky-400',
+      text: 'text-sky-950 dark:text-sky-100',
+      badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'selectedRecords',
+      fields: [
+        { id: 'sf_1', sourceField: 'title', alias: '' },
+        { id: 'sf_2', sourceField: 'price', alias: '' },
+      ],
+      missingFieldBehavior: 'omit',
+      preserveNestedStructure: false,
+    } as SelectFieldsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: SelectFieldsConfig) =>
+      `Select ${Array.isArray(cfg.fields) ? cfg.fields.length : 0} field(s) → $${cfg.variableName || 'selectedRecords'}`,
+  },
+
+  rename_fields: {
+    type: 'rename_fields',
+    label: 'Rename Fields',
+    shortLabel: 'Rename Fields',
+    description: 'Renames object or record properties (including nested keys) with explicit conflict safety policies.',
+    category: 'data_transformation',
+    icon: 'Edit3',
+    color: {
+      bg: 'bg-sky-500/10 dark:bg-sky-500/20',
+      border: 'border-sky-500/30 dark:border-sky-500/40',
+      accent: 'text-sky-600 dark:text-sky-400',
+      text: 'text-sky-950 dark:text-sky-100',
+      badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'renamedRecords',
+      mappings: [{ id: 'rf_1', from: 'title', to: 'productTitle' }],
+      conflictPolicy: 'error',
+    } as RenameFieldsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: RenameFieldsConfig) =>
+      `Rename ${Array.isArray(cfg.mappings) ? cfg.mappings.length : 0} field(s) → $${cfg.variableName || 'renamedRecords'}`,
+  },
+
+  merge_objects: {
+    type: 'merge_objects',
+    label: 'Merge Objects',
+    shortLabel: 'Merge Data',
+    description: 'Combines two or more object variables or record arrays by key with nested merge and explicit conflict rules.',
+    category: 'data_transformation',
+    icon: 'GitMerge',
+    color: {
+      bg: 'bg-sky-500/10 dark:bg-sky-500/20',
+      border: 'border-sky-500/30 dark:border-sky-500/40',
+      accent: 'text-sky-600 dark:text-sky-400',
+      text: 'text-sky-950 dark:text-sky-100',
+      badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+    },
+    defaultConfig: {
+      sourceVariables: ['objectA', 'objectB'],
+      variableName: 'mergedData',
+      mergeMode: 'deep_object',
+      matchKey: 'id',
+      selectedFields: [],
+      arrayMergePolicy: 'concat',
+      conflictStrategy: 'keep_last',
+    } as MergeObjectsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: MergeObjectsConfig) =>
+      `Merge (${cfg.mergeMode || 'deep_object'}) → $${cfg.variableName || 'mergedData'}`,
+  },
+
+  split_data: {
+    type: 'split_data',
+    label: 'Split Data',
+    shortLabel: 'Split Data',
+    description: 'Splits arrays into fixed-size chunks, fixed number of batches, or partitions keyed by a selected field.',
+    category: 'data_transformation',
+    icon: 'Split',
+    color: {
+      bg: 'bg-sky-500/10 dark:bg-sky-500/20',
+      border: 'border-sky-500/30 dark:border-sky-500/40',
+      accent: 'text-sky-600 dark:text-sky-400',
+      text: 'text-sky-950 dark:text-sky-100',
+      badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'splitGroups',
+      splitMode: 'fixed_size',
+      chunkSize: 10,
+      groupCount: 2,
+      splitField: 'category',
+      emptyFieldGroupName: 'Uncategorized',
+    } as SplitDataConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: SplitDataConfig) =>
+      `Split $${cfg.sourceVariable || 'data'} (${cfg.splitMode || 'fixed_size'}) → $${cfg.variableName || 'splitGroups'}`,
+  },
+
+  group_records: {
+    type: 'group_records',
+    label: 'Group Records',
+    shortLabel: 'Group Rows',
+    description: 'Groups records by one or multiple fields into flat keyed buckets or nested hierarchies.',
+    category: 'data_transformation',
+    icon: 'FolderTree',
+    color: {
+      bg: 'bg-sky-500/10 dark:bg-sky-500/20',
+      border: 'border-sky-500/30 dark:border-sky-500/40',
+      accent: 'text-sky-600 dark:text-sky-400',
+      text: 'text-sky-950 dark:text-sky-100',
+      badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'groupedRecords',
+      groupByFields: ['category'],
+      nestedGrouping: false,
+      missingValueLabel: 'Missing',
+      includeCounts: false,
+    } as GroupRecordsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: GroupRecordsConfig) => {
+      const fields = Array.isArray(cfg.groupByFields)
+        ? cfg.groupByFields.join(', ')
+        : cfg.groupByFields || 'category';
+      return `Group by ${fields} → $${cfg.variableName || 'groupedRecords'}`;
+    },
+  },
+
+  aggregate_data: {
+    type: 'aggregate_data',
+    label: 'Aggregate Data',
+    shortLabel: 'Aggregate',
+    description: 'Computes count, sum, average, min, max, median, and unique count over datasets or grouped buckets.',
+    category: 'data_transformation',
+    icon: 'Sigma',
+    color: {
+      bg: 'bg-sky-500/10 dark:bg-sky-500/20',
+      border: 'border-sky-500/30 dark:border-sky-500/40',
+      accent: 'text-sky-600 dark:text-sky-400',
+      text: 'text-sky-950 dark:text-sky-100',
+      badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'aggregatedData',
+      metrics: [
+        { id: 'agg_1', operation: 'count', field: 'title', outputField: 'totalCount' },
+        { id: 'agg_2', operation: 'average', field: 'price', outputField: 'averagePrice' },
+      ],
+      groupByField: '',
+      invalidNumericPolicy: 'ignore',
+    } as AggregateDataConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: AggregateDataConfig) =>
+      `Aggregate ${Array.isArray(cfg.metrics) ? cfg.metrics.length : 0} metric(s) → $${cfg.variableName || 'aggregatedData'}`,
+  },
+
+  format_numbers: {
+    type: 'format_numbers',
+    label: 'Format Numbers',
+    shortLabel: 'Fmt Numbers',
+    description: 'Formats numeric fields with explicit decimals, locale grouping, currency symbols, percentage, prefix/suffix.',
+    category: 'data_transformation',
+    icon: 'Hash',
+    color: {
+      bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
+      border: 'border-indigo-500/30 dark:border-indigo-500/40',
+      accent: 'text-indigo-600 dark:text-indigo-400',
+      text: 'text-indigo-950 dark:text-indigo-100',
+      badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'formattedRecords',
+      targetFields: ['price'],
+      locale: 'en-US',
+      style: 'currency',
+      currencyCode: 'USD',
+      decimals: 2,
+      useGrouping: true,
+      prefix: '',
+      suffix: '',
+      keepOriginalField: false,
+      originalSuffix: '_raw',
+      invalidValueBehavior: 'keep',
+    } as FormatNumbersConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: FormatNumbersConfig) =>
+      `FmtNum(${cfg.style || 'decimal'}, ${cfg.decimals ?? 2}d) → $${cfg.variableName || 'formattedRecords'}`,
+  },
+
+  format_dates: {
+    type: 'format_dates',
+    label: 'Format Dates',
+    shortLabel: 'Fmt Dates',
+    description: 'Parses dates with an explicit input format and converts them to ISO 8601, date-only, or custom timezone strings.',
+    category: 'data_transformation',
+    icon: 'Calendar',
+    color: {
+      bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
+      border: 'border-indigo-500/30 dark:border-indigo-500/40',
+      accent: 'text-indigo-600 dark:text-indigo-400',
+      text: 'text-indigo-950 dark:text-indigo-100',
+      badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'dateFormattedRecords',
+      targetFields: ['createdAt'],
+      inputFormat: 'iso',
+      outputFormat: 'date_only',
+      timezone: 'UTC',
+      locale: 'en-US',
+      invalidDateBehavior: 'fail',
+    } as FormatDatesConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: FormatDatesConfig) =>
+      `FmtDate(${cfg.inputFormat || 'iso'} → ${cfg.outputFormat || 'date_only'}) → $${cfg.variableName || 'dateFormattedRecords'}`,
+  },
+
+  replace_text: {
+    type: 'replace_text',
+    label: 'Replace Text',
+    shortLabel: 'Replace Text',
+    description: 'Replaces exact text or validated regex patterns across strings, string arrays, or selected object/record fields.',
+    category: 'data_transformation',
+    icon: 'Replace',
+    color: {
+      bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
+      border: 'border-indigo-500/30 dark:border-indigo-500/40',
+      accent: 'text-indigo-600 dark:text-indigo-400',
+      text: 'text-indigo-950 dark:text-indigo-100',
+      badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'cleanedData',
+      variableName: 'replacedData',
+      targetFields: [],
+      searchPattern: '',
+      replaceWith: '',
+      matchMode: 'exact',
+      replaceAll: true,
+      caseSensitive: false,
+      regexFlags: '',
+    } as ReplaceTextConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ReplaceTextConfig) =>
+      `Replace "${cfg.searchPattern || '...'}" → "${cfg.replaceWith || ''}" ($${cfg.variableName || 'replacedData'})`,
+  },
+
+  extract_text_patterns: {
+    type: 'extract_text_patterns',
+    label: 'Extract Text Patterns',
+    shortLabel: 'Regex Extract',
+    description: 'Extracts emails, URLs, numbers, or custom regex/capture-group matches from strings or record fields.',
+    category: 'data_transformation',
+    icon: 'ScanSearch',
+    color: {
+      bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
+      border: 'border-indigo-500/30 dark:border-indigo-500/40',
+      accent: 'text-indigo-600 dark:text-indigo-400',
+      text: 'text-indigo-950 dark:text-indigo-100',
+      badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'extractedPatterns',
+      sourceField: '',
+      preset: 'emails',
+      pattern: '',
+      flags: 'gi',
+      extractAll: true,
+      captureGroup: 0,
+      includeNamedGroups: false,
+      outputMode: 'matches',
+      outputFieldName: 'matches',
+    } as ExtractTextPatternsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ExtractTextPatternsConfig) =>
+      `Extract(${cfg.preset === 'custom' ? cfg.pattern || 'regex' : cfg.preset}) → $${cfg.variableName || 'extractedPatterns'}`,
+  },
+
+  convert_data_types: {
+    type: 'convert_data_types',
+    label: 'Convert Data Types',
+    shortLabel: 'Convert Types',
+    description: 'Converts field values explicitly into strings, numbers, integers, booleans, null, arrays, or JSON objects.',
+    category: 'data_transformation',
+    icon: 'RefreshCcwDot',
+    color: {
+      bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
+      border: 'border-indigo-500/30 dark:border-indigo-500/40',
+      accent: 'text-indigo-600 dark:text-indigo-400',
+      text: 'text-indigo-950 dark:text-indigo-100',
+      badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'typedRecords',
+      rules: [
+        {
+          id: 'ct_1',
+          field: 'price',
+          targetType: 'number',
+          preserveOriginal: false,
+          originalFieldName: 'price_raw',
+        },
+      ],
+      emptyValuePolicy: 'keep_null',
+      strictValidation: true,
+    } as ConvertDataTypesConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ConvertDataTypesConfig) =>
+      `Convert ${Array.isArray(cfg.rules) ? cfg.rules.length : 0} type rule(s) → $${cfg.variableName || 'typedRecords'}`,
+  },
+
+  map_columns: {
+    type: 'map_columns',
+    label: 'Map Columns',
+    shortLabel: 'Map Columns',
+    description: 'Maps, reorders, renames, defaults, and transforms source record fields (including nested paths) into a clean schema.',
+    category: 'data_transformation',
+    icon: 'TableProperties',
+    color: {
+      bg: 'bg-violet-500/10 dark:bg-violet-500/20',
+      border: 'border-violet-500/30 dark:border-violet-500/40',
+      accent: 'text-violet-600 dark:text-violet-400',
+      text: 'text-violet-950 dark:text-violet-100',
+      badge: 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedRecords',
+      variableName: 'mappedRecords',
+      mappings: [
+        {
+          id: 'mc_1',
+          sourceField: 'title',
+          outputField: 'product_name',
+          defaultValue: '',
+          transform: 'trim',
+          required: false,
+        },
+        {
+          id: 'mc_2',
+          sourceField: 'price',
+          outputField: 'product_price',
+          defaultValue: '0',
+          transform: 'to_number',
+          required: false,
+        },
+      ],
+      includeUnmappedFields: false,
+      overwriteExisting: false,
+    } as MapColumnsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: MapColumnsConfig) =>
+      `Map ${Array.isArray(cfg.mappings) ? cfg.mappings.length : 0} col(s) → $${cfg.variableName || 'mappedRecords'}`,
+  },
+
+  generate_csv: {
+    type: 'generate_csv',
+    label: 'Generate CSV',
+    shortLabel: 'Gen CSV',
+    description: 'Builds RFC-4180 compliant CSV string & GeneratedFileData metadata with column mapping, delimiters, and optional UTF-8 BOM.',
+    category: 'data_transformation',
+    icon: 'FileSpreadsheet',
+    color: {
+      bg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
+      border: 'border-emerald-500/30 dark:border-emerald-500/40',
+      accent: 'text-emerald-600 dark:text-emerald-400',
+      text: 'text-emerald-950 dark:text-emerald-100',
+      badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'mappedRecords',
+      variableName: 'csvContent',
+      fileVariableName: 'generatedFile',
+      filename: 'export.csv',
+      includeHeaders: true,
+      columns: [],
+      delimiter: ',',
+      quoteChar: '"',
+      lineEnding: '\r\n',
+      includeBom: false,
+      emptyValueBehavior: 'empty_string',
+      flattenNestedObjects: true,
+      arrayPolicy: 'json',
+    } as GenerateCsvConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: GenerateCsvConfig) =>
+      `CSV(${cfg.filename || 'export.csv'}) → $${cfg.variableName || 'csvContent'}`,
+  },
+
+  generate_json: {
+    type: 'generate_json',
+    label: 'Generate JSON',
+    shortLabel: 'Gen JSON',
+    description: 'Serializes variables or record arrays to compact or pretty-printed JSON content & GeneratedFileData metadata.',
+    category: 'data_transformation',
+    icon: 'Braces',
+    color: {
+      bg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
+      border: 'border-emerald-500/30 dark:border-emerald-500/40',
+      accent: 'text-emerald-600 dark:text-emerald-400',
+      text: 'text-emerald-950 dark:text-emerald-100',
+      badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'mappedRecords',
+      variableName: 'jsonContent',
+      fileVariableName: 'generatedFile',
+      filename: 'export.json',
+      prettyPrint: true,
+      indentSpaces: 2,
+      includeFields: [],
+      excludeFields: [],
+      flattenNestedObjects: false,
+      rootMode: 'array',
+      rootKey: 'records',
+    } as GenerateJsonConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: GenerateJsonConfig) =>
+      `JSON(${cfg.filename || 'export.json'}) → $${cfg.variableName || 'jsonContent'}`,
+  },
+
+  generate_text_file: {
+    type: 'generate_text_file',
+    label: 'Generate Text File',
+    shortLabel: 'Gen TXT',
+    description: 'Formats static text, variables, templates, or record lists into UTF-8 text content & GeneratedFileData metadata.',
+    category: 'data_transformation',
+    icon: 'FileText',
+    color: {
+      bg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
+      border: 'border-emerald-500/30 dark:border-emerald-500/40',
+      accent: 'text-emerald-600 dark:text-emerald-400',
+      text: 'text-emerald-950 dark:text-emerald-100',
+      badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'mappedRecords',
+      variableName: 'textContent',
+      fileVariableName: 'generatedFile',
+      filename: 'export.txt',
+      contentMode: 'records',
+      staticContent: '',
+      templateContent: '{{textContent}}',
+      recordTemplate: '{{title}} - {{price}}',
+      recordSeparator: '\n',
+      headerText: '',
+      footerText: '',
+      lineEnding: '\n',
+    } as GenerateTextFileConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: GenerateTextFileConfig) =>
+      `TXT(${cfg.filename || 'export.txt'}) → $${cfg.variableName || 'textContent'}`,
   },
 };
 

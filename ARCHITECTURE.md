@@ -15,12 +15,13 @@ src/
 │   │   ├── permissionCatalog.ts
 │   │   └── types.ts       # IBrowserCompatibilityAdapter contracts
 │   ├── execution/         # Automation engine, interpreter, debug, recovery
-│   │   ├── executors/     # Tab/DOM, extraction, pagination, StructuredObjectBuilder, flow & variable executors
+│   │   ├── executors/     # Tab/DOM, extraction, pagination, transformation & export executors
 │   │   └── variables/     # VariableManager, DynamicValueResolver, SafeExpressionEvaluator
 │   ├── extraction/        # DuplicateDetectionService & ResultCombinerService (pure local aggregation)
-│   ├── workflow/          # Schema v1.0.0, 39-node registry, validation, sampleWorkflow
+│   ├── transformation/    # Pure local cleaning, manipulation, formatting, mapping, CSV/JSON/TXT & preview services
+│   ├── workflow/          # Schema v1.1.0, 60-node registry, validation, sampleWorkflow
 │   ├── storage/           # Local-first persistence, folders, tags, export/import hardening
-│   ├── templates/         # Built-in templates & categories (including Phases 11–13)
+│   ├── templates/         # Built-in templates & categories (including Phases 11–14)
 │   ├── settings/          # Preferences storage & validation
 │   └── shortcuts/         # In-app customizable keyboard shortcut registry
 ├── extension/
