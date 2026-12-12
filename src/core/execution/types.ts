@@ -26,6 +26,7 @@ export type ExecutionLogCategory =
   | 'transformation'
   | 'export'
   | 'download'
+  | 'file_reading'
   | 'variable'
   | 'condition'
   | 'loop'
@@ -214,7 +215,19 @@ export type ExecutionErrorCode =
   | 'DOWNLOAD_INTERRUPTED'
   | 'DOWNLOAD_TIMEOUT'
   | 'FILE_SIZE_LIMIT_EXCEEDED'
-  | 'UNSUPPORTED_URL_SCHEME';
+  | 'UNSUPPORTED_URL_SCHEME'
+  // Phase 16 File Reading & Processing error codes
+  | 'MISSING_FILE'
+  | 'FILE_REFERENCE_EXPIRED'
+  | 'FILE_SELECTION_CANCELLED'
+  | 'FILE_SELECTION_REQUIRED'
+  | 'FILE_READ_FAILED'
+  | 'INVALID_ENCODING'
+  | 'CSV_PARSE_ERROR'
+  | 'JSON_PARSE_ERROR'
+  | 'JSON_DEPTH_EXCEEDED'
+  | 'VALIDATION_FAILED'
+  | 'CONCURRENCY_LIMIT_EXCEEDED';
 
 export interface ExecutionLimits {
   maxExecutionSteps: number;

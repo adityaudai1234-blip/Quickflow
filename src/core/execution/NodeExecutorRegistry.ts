@@ -84,6 +84,17 @@ import {
   createListRecentDownloadsExecutor,
   createWaitForDownloadExecutor,
 } from './executors/fileOperationsExecutors';
+import {
+  createGetFileMetadataExecutor,
+  createParseCsvContentExecutor,
+  createParseJsonContentExecutor,
+  createReadCsvFileExecutor,
+  createReadDownloadedFileExecutor,
+  createReadJsonFileExecutor,
+  createReadTextFileExecutor,
+  createSelectFileExecutor,
+  createValidateFileExecutor,
+} from './executors/fileReadingExecutors';
 import { NodeExecutorFn } from './types';
 
 export const PHASE5_SUPPORTED_NODE_TYPES = new Set<NodeType>([
@@ -173,6 +184,15 @@ export const SUPPORTED_EXECUTION_NODE_TYPES = new Set<NodeType>([
   'on_download_started',
   'on_download_completed',
   'on_download_failed',
+  'select_file',
+  'read_text_file',
+  'read_csv_file',
+  'read_json_file',
+  'parse_csv_content',
+  'parse_json_content',
+  'get_file_metadata',
+  'validate_file',
+  'read_downloaded_file',
 ]);
 
 export class NodeExecutorRegistry {
@@ -248,6 +268,15 @@ export class NodeExecutorRegistry {
     this.executors.set('on_download_started', createDownloadEventNodeExecutor(actions, 'download_started'));
     this.executors.set('on_download_completed', createDownloadEventNodeExecutor(actions, 'download_completed'));
     this.executors.set('on_download_failed', createDownloadEventNodeExecutor(actions, 'download_failed'));
+    this.executors.set('select_file', createSelectFileExecutor(actions));
+    this.executors.set('read_text_file', createReadTextFileExecutor(actions));
+    this.executors.set('read_csv_file', createReadCsvFileExecutor(actions));
+    this.executors.set('read_json_file', createReadJsonFileExecutor(actions));
+    this.executors.set('parse_csv_content', createParseCsvContentExecutor(actions));
+    this.executors.set('parse_json_content', createParseJsonContentExecutor(actions));
+    this.executors.set('get_file_metadata', createGetFileMetadataExecutor(actions));
+    this.executors.set('validate_file', createValidateFileExecutor(actions));
+    this.executors.set('read_downloaded_file', createReadDownloadedFileExecutor(actions));
   }
 
   hasExecutor(nodeType: NodeType): boolean {

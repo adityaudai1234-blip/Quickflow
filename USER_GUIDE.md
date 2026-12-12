@@ -37,6 +37,14 @@ Open QuickFlow from the browser toolbar popup (`Open Full Editor`) or via keyboa
    - **Download Event Triggers (`on_download_started`, `on_download_completed`, `on_download_failed`)**: Use at the root of a workflow to react automatically when matching downloads start/complete/fail in the background, or mid-workflow to await the next matching download event.
    - **Downloads View**: Open **Downloads** in the left sidebar to pause/resume the queue, filter by status, cancel or retry URL transfers, and inspect transfer metadata.
 
+6. **File Reading & Processing (Phase 16)**:
+   - **Selecting Local Files (`select_file`)**: Opens a user-initiated browser file picker (`<input type="file">` / optional File System Access picker) so workflows never silently touch disk paths. Stores a serializable `SelectedFileReference` (`runtimeFileId`, sanitized basename, extension, MIME type, byte size, `lastModified`) in workflow variables while retaining the in-memory `File` handle strictly at runtime.
+   - **Reading Text, CSV & JSON Files (`read_text_file`, `read_csv_file`, `read_json_file`)**: Decodes UTF-8/UTF-16 files locally with BOM stripping and binary NUL-byte rejection, parses RFC-4180 CSV/TSV files (custom delimiters, quotes/escapes, multiline cells, header deduplication, missing/extra column warnings) into objects or 2D arrays, and parses JSON safely via `JSON.parse()` with depth caps and dot/bracket `jsonPath` extraction.
+   - **Parsing Variable Payloads (`parse_csv_content`, `parse_json_content`)**: Parses CSV or JSON strings and Phase 14 `GeneratedFileData` payloads already stored inside workflow variables.
+   - **Inspecting & Validating (`get_file_metadata`, `validate_file`)**: Checks extension, MIME type, size bounds, empty file policies, encoding validity, required CSV columns, and required JSON top-level keys without mutating workflow variables if validation fails.
+   - **Re-importing Downloaded Files (`read_downloaded_file`)**: Matches a completed QuickFlow download record, prompts explicit user file selection (never silently reading the Downloads folder), reports filename/size match confidence, and optionally parses CSV/JSON/text directly. Also available as **Verify & Preview Local File** in the **Downloads** dashboard.
+   - **Live Bounded Preview**: Select a test file in the properties panel on any File Reading block to inspect bounded CSV tables (max 100 rows), collapsible JSON trees, text previews, and metadata directly inside the editor.
+
 ## 3. Variables, Conditions & Loops
 
 - **Variables**: Define initial workflow variables (including marking secrets as **Sensitive**) or update them dynamically with **Set Variable**.

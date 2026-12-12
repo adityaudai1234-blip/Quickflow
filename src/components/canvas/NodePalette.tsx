@@ -27,6 +27,7 @@ type PaletteFilter =
   | 'pagination'
   | 'data_transformation'
   | 'file_operations'
+  | 'file_reading'
   | 'variables'
   | 'logic'
   | 'loops'
@@ -126,6 +127,21 @@ const PALETTE_FILTERS: Array<{ id: PaletteFilter; label: string; types?: NodeTyp
       'on_download_started',
       'on_download_completed',
       'on_download_failed',
+    ],
+  },
+  {
+    id: 'file_reading',
+    label: 'File Reading',
+    types: [
+      'select_file',
+      'read_text_file',
+      'read_csv_file',
+      'read_json_file',
+      'parse_csv_content',
+      'parse_json_content',
+      'get_file_metadata',
+      'validate_file',
+      'read_downloaded_file',
     ],
   },
   { id: 'variables', label: 'Variables', types: ['set_variable'] },

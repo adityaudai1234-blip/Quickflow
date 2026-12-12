@@ -19,18 +19,20 @@ src/
 │   │   └── variables/     # VariableManager, DynamicValueResolver, SafeExpressionEvaluator
 │   ├── extraction/        # DuplicateDetectionService & ResultCombinerService (pure local aggregation)
 │   ├── transformation/    # Pure local cleaning, manipulation, formatting, mapping, CSV/JSON/TXT & preview services
-│   ├── workflow/          # Schema v1.1.0, 71-node registry, validation, sampleWorkflow
+│   ├── workflow/          # Schema v1.1.0, 80-node registry, validation, sampleWorkflow
 │   ├── storage/           # Local-first persistence, folders, tags, export/import hardening
-│   ├── templates/         # Built-in templates & categories (including Phases 11–15)
+│   ├── templates/         # Built-in templates & categories (including Phases 11–16)
 │   ├── settings/          # Preferences storage & validation
 │   └── shortcuts/         # In-app customizable keyboard shortcut registry
+├── file-operations/
+│   └── reading/           # Local-only FileReaderService, FilePickerService, Text/CSV/JSON readers, FileValidationService, FilePreviewService
 ├── services/
 │   └── downloads/         # DownloadManager, DownloadQueue, DownloadTracker, DownloadEventManager, DownloadResourceManager, DownloadValidator
 ├── extension/
 │   ├── background/        # MV3 background worker / script, context menus, command routing, download trigger listeners
 │   ├── content/           # DOM actions, Structured & Pagination detection/wait/scroll/click services
 │   └── popup/             # Extension action popup UI
-├── components/            # Shared React UI (Canvas, Toolbar, Panels, FileOperationsProperties, Modals)
+├── components/            # Shared React UI (Canvas, Toolbar, Panels, FileOperations/FileReadingProperties, FilePreviewPanel, Modals)
 ├── features/              # Feature views (Dashboard, Downloads, Templates, Logs, History)
 └── state/                 # Zustand stores (workflow, execution, downloads, debug, UI, preferences, toast)
 ```
@@ -41,7 +43,8 @@ src/
 - `browserDetector.ts` and `browserAdapter.ts` select `createChromeAdapter()`, `createFirefoxAdapter()`, or `createPreviewAdapter()` at runtime based on build target (`__QUICKFLOW_TARGET__`) and namespace capability checks.
 - **Chrome MV3** (`extension/chrome/manifest.json`) runs `background/background.js` as an ESM Service Worker (`type: "module"`). Because Chrome Service Workers lack `URL.createObjectURL`, `DownloadResourceManager` encodes `GeneratedFileData` payloads as UTF-8 Base64 `data:` URLs safely (capped at 10 MB), while Firefox/page contexts create Blob URLs revoked only after terminal download states (`complete` / `interrupted` / `cancelled`).
 - **Firefox WebExtensions MV3** (`extension/firefox/manifest.json`) runs `background/background.js` as an IIFE entry under `background.scripts` with `browser_specific_settings.gecko` and Promise-first `browser.downloads` APIs.
-- Both Chrome and Firefox share identical DOM, structured data, pagination, and download queue services, subject to browser restrictions on internal pages (`chrome://`, `about:`, `moz-extension://`) and optional permissions (`downloads`, `https://*/*`).
+- **Local File Reading Across Browsers (`src/file-operations/reading/`)**: File selection uses standard HTML `<input type="file">` universally across Chrome, Firefox, and web preview (with optional `showOpenFilePicker` progressive enhancement only when present). `FilePickerService` keeps raw `File` handles strictly in an in-memory registry keyed by `runtimeFileId` and stores only serializable `SelectedFileReference` metadata inside workflow variables so JSON persistence and execution snapshots remain portable and clean.
+- Both Chrome and Firefox share identical DOM, structured data, pagination, download queue, and local file-reading services, subject to browser restrictions on internal pages (`chrome://`, `about:`, `moz-extension://`) and optional permissions (`downloads`, `https://*/*`).
 
 ## Execution Engine & MV3 Lifecycle
 

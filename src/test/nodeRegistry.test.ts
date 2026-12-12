@@ -74,6 +74,15 @@ describe('Node Registry', () => {
     'on_download_started',
     'on_download_completed',
     'on_download_failed',
+    'select_file',
+    'read_text_file',
+    'read_csv_file',
+    'read_json_file',
+    'parse_csv_content',
+    'parse_json_content',
+    'get_file_metadata',
+    'validate_file',
+    'read_downloaded_file',
     'set_variable',
     'condition',
     'loop',
@@ -82,9 +91,9 @@ describe('Node Registry', () => {
     'end',
   ];
 
-  it('contains all 71 node types registered through Phase 15', () => {
+  it('contains all 80 node types registered through Phase 16', () => {
     const registeredTypes = Object.keys(NODE_REGISTRY);
-    expect(registeredTypes).toHaveLength(71);
+    expect(registeredTypes).toHaveLength(80);
     expectedTypes.forEach((type) => {
       expect(registeredTypes).toContain(type);
       expect(isValidNodeType(type)).toBe(true);
@@ -127,7 +136,7 @@ describe('Node Registry', () => {
     expect(paginationLoopDef.handles.outputs.map((h) => h.id)).toEqual(['body', 'complete']);
   });
 
-  it('has functional summary formatters for all 71 node types', () => {
+  it('has functional summary formatters for all 80 node types', () => {
     getAllNodeDefinitions().forEach((def) => {
       expect(typeof def.summaryFormatter).toBe('function');
       const summary = def.summaryFormatter(def.defaultConfig);
@@ -220,6 +229,21 @@ describe('Node Registry', () => {
     ];
     phase15Types.forEach((t) => {
       expect(getNodeDefinition(t).category).toBe('file_operations');
+    });
+
+    const phase16Types: NodeType[] = [
+      'select_file',
+      'read_text_file',
+      'read_csv_file',
+      'read_json_file',
+      'parse_csv_content',
+      'parse_json_content',
+      'get_file_metadata',
+      'validate_file',
+      'read_downloaded_file',
+    ];
+    phase16Types.forEach((t) => {
+      expect(getNodeDefinition(t).category).toBe('file_reading');
     });
 
     expect(getNodeDefinition('condition').category).toBe('logic');

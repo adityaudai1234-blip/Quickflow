@@ -56,6 +56,13 @@ const READ_ONLY_SAFE_TYPES = new Set<NodeType>([
   'on_download_started',
   'on_download_completed',
   'on_download_failed',
+  'read_text_file',
+  'read_csv_file',
+  'read_json_file',
+  'parse_csv_content',
+  'parse_json_content',
+  'get_file_metadata',
+  'validate_file',
   'set_variable',
   'condition',
   'trigger',
@@ -176,6 +183,17 @@ export function assessNodeRetrySafety(
           ? 'Retrying this download management operation may modify active transfers or QuickFlow download history.'
           : 'Retrying a file download may create an additional downloaded file in your Downloads folder depending on conflictAction.',
       warning: 'Confirm before re-downloading or modifying transfer state.',
+    };
+  }
+
+  if (nodeType === 'select_file' || nodeType === 'read_downloaded_file') {
+    return {
+      tier: 'conditional',
+      canRetry: true,
+      requiresConfirmation: true,
+      reason:
+        'Selecting or re-importing a local file requires explicit user interaction in the browser file picker and cannot be retried automatically.',
+      warning: 'Confirm and select the local file again to retry this step.',
     };
   }
 
@@ -390,6 +408,45 @@ export function getErrorTroubleshootingSteps(code: ExecutionErrorCode): string[]
     case 'UNSUPPORTED_URL_SCHEME':
       return [
         'Only http:// and https:// URLs are permitted for Download File. Use Download Generated File for generated CSV/JSON/TXT exports.',
+      ];
+    case 'MISSING_FILE':
+    case 'FILE_SELECTION_REQUIRED':
+      return [
+        'Add a Select File or Read Downloaded File block earlier in the workflow and pick a valid local file.',
+        'For testing directly inside the editor, choose a local file in the Properties Panel before running.',
+      ];
+    case 'FILE_REFERENCE_EXPIRED':
+      return [
+        'Browser extensions do not persist raw File handles across restarts or interrupted snapshots.',
+        'Re-select the local file to restore an active file reference and re-run the workflow.',
+      ];
+    case 'FILE_SELECTION_CANCELLED':
+      return [
+        'The browser file picker dialog was closed without choosing a file while the step was marked Required.',
+      ];
+    case 'INVALID_ENCODING':
+      return [
+        'Verify the file is valid text (not a binary file) and choose Auto, UTF-8, UTF-16LE, or UTF-16BE encoding.',
+      ];
+    case 'CSV_PARSE_ERROR':
+      return [
+        'Check CSV delimiter (comma, semicolon, tab, or custom), quote character, and ensure quoted fields are properly closed.',
+      ];
+    case 'JSON_PARSE_ERROR':
+      return [
+        'Validate JSON syntax (matching braces, double-quoted keys, no trailing commas) before parsing.',
+      ];
+    case 'JSON_DEPTH_EXCEEDED':
+      return [
+        'The JSON structure exceeds the configured maxDepth safety cap. Increase maxDepth or select a shallower jsonPath.',
+      ];
+    case 'VALIDATION_FAILED':
+      return [
+        'Review the validation errors in Execution Logs or File Preview (allowed extension, size limit, or required CSV columns / JSON keys).',
+      ];
+    case 'CONCURRENCY_LIMIT_EXCEEDED':
+      return [
+        'Wait for any active file selection prompt or concurrent file read to complete before starting another.',
       ];
     default:
       return [

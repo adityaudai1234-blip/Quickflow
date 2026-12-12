@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Version-1.0.0-4F46E5?style=for-the-badge" alt="Version 1.0.0" />
   <img src="https://img.shields.io/badge/Chrome-MV3%20(116%2B)-0EA5E9?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
   <img src="https://img.shields.io/badge/Firefox-MV3%20%2B%20.xpi%20(128%2B)-EA580C?style=for-the-badge&logo=firefox&logoColor=white" alt="Firefox MV3" />
-  <img src="https://img.shields.io/badge/Tests-174%20Passing-10B981?style=for-the-badge" alt="174 Vitest Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-210%20Passing-10B981?style=for-the-badge" alt="210 Vitest Tests Passing" />
 </p>
 <p>
   <img src="https://img.shields.io/badge/React-19-06B6D4?style=flat-square&logo=react&logoColor=white" alt="React 19" />
@@ -31,7 +31,7 @@
 
 - [Overview](#overview)
 - [Core Capabilities](#core-capabilities)
-- [Supported Automation Nodes (71 Blocks)](#supported-automation-nodes-71-blocks)
+- [Supported Automation Nodes (80 Blocks)](#supported-automation-nodes-80-blocks)
 - [Prerequisites](#prerequisites)
 - [Local Development Setup](#local-development-setup)
 - [Build Commands & Artifacts](#build-commands--artifacts)
@@ -73,11 +73,12 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 - **Step-by-Step Debugger & Recovery**: Breakpoints on individual nodes, step-over execution, pause/resume/stop controls, single-node testing, live variable & node I/O inspection, execution history timeline, and checkpoint snapshot recovery if a Service Worker restarts mid-run.
 - **Templates, Productivity & Organization**: Pre-built reusable template library with category filtering & search, folders/tags/favorites, workflow duplication, versioned schema JSON import/export with integrity checks, and configurable user settings.
 - **File Operations & Download Management (Phase 15)**: Download URLs or local CSV/JSON/TXT `GeneratedFileData` files cleanly into the user's Downloads directory via `optional_permissions: ["downloads"]`, run bounded-concurrency batch downloads, monitor live transfer progress in the **Downloads** dashboard, pause/resume queues, cancel or retry transfers, listen for `on_download_started` / `on_download_completed` / `on_download_failed` events, and clean history metadata without ever touching files on disk.
+- **File Reading & Local Parsing (Phase 16)**: Import local `.txt`, `.csv`, `.tsv`, `.json`, and log files strictly via user-initiated browser file pickers (`select_file`, `read_downloaded_file`), decode UTF-8/UTF-16 with BOM & binary checks, parse RFC-4180 CSV/TSV & JSON locally with zero `eval()`, parse Phase 14 `GeneratedFileData` variables directly (`parse_csv_content`, `parse_json_content`), validate schemas (`validate_file`, `get_file_metadata`), inspect bounded live tables/JSON trees in the UI, and verify downloaded files safely.
 - **Cross-Browser Extension Infrastructure**: Separate Chrome MV3 (`chrome-dist/`) and Firefox MV3 (`firefox-dist/`) production distributions, optional permission prompts (`tabs`, `scripting`, `notifications`, `downloads`, hosts), popup launcher, context menus, and global browser shortcuts.
 
 ---
 
-## Supported Automation Nodes (71 Blocks)
+## Supported Automation Nodes (80 Blocks)
 
 | Category | Node Type | Key | Summary |
 | :--- | :--- | :--- | :--- |
@@ -148,6 +149,15 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 | **File Operations** | **On Download Started** | `on_download_started` | Triggers a workflow or waits mid-flow when a matching download starts. |
 | **File Operations** | **On Download Completed** | `on_download_completed` | Triggers a workflow or waits mid-flow when a matching download completes cleanly. |
 | **File Operations** | **On Download Failed** | `on_download_failed` | Triggers a workflow or waits mid-flow when a matching download fails or is interrupted. |
+| **File Reading** | **Select File** | `select_file` | Opens a user-initiated file picker (`<input type="file">`) and stores serializable `SelectedFileReference` metadata cleanly. |
+| **File Reading** | **Read Text File** | `read_text_file` | Decodes UTF-8/UTF-16 text files locally with BOM stripping, binary rejection, line-ending normalization, and size caps. |
+| **File Reading** | **Read CSV File** | `read_csv_file` | Parses local RFC-4180 CSV/TSV files into structured objects or 2D arrays with delimiter/quote options and row bounds. |
+| **File Reading** | **Read JSON File** | `read_json_file` | Parses local JSON files natively (`JSON.parse`) with nesting depth limits, prototype-key stripping, and `jsonPath` extraction. |
+| **File Reading** | **Parse CSV Content** | `parse_csv_content` | Parses raw CSV strings or Phase 14 `GeneratedFileData` variables directly into workflow arrays or objects. |
+| **File Reading** | **Parse JSON Content** | `parse_json_content` | Safely parses JSON strings or Phase 14 `GeneratedFileData` payloads already stored in workflow variables. |
+| **File Reading** | **Get File Metadata** | `get_file_metadata` | Inspects filename basename, extension, MIME type, byte size, `lastModified`, empty status, and detected format. |
+| **File Reading** | **Validate File** | `validate_file` | Validates extension, MIME, size limits, encoding, required CSV headers, and required JSON keys before parsing. |
+| **File Reading** | **Read Downloaded File** | `read_downloaded_file` | Matches a QuickFlow download record and verifies/parses the file only after explicit user local selection. |
 | **Logic** | **Condition** | `condition` | Branches execution into `True` or `False` handles using single rules, `AND`/`OR` rule groups, or safe expressions. |
 | **Logic** | **Loop** | `loop` | Iterates `Body` -> `Exit` across fixed `count`, `while` rules, `for_each` arrays, or live DOM element collections. |
 | **Logic** | **Break Loop** | `break` | Immediately exits the nearest enclosing `Loop` or `Pagination Loop` block and continues from its `Exit` handle. |
@@ -432,13 +442,13 @@ To test permanent `.xpi` installation:
 
 ## Automated Test Suite & Code Quality
 
-QuickFlow ships with **25 Vitest test suites (174 tests)** covering the workflow engine, variable resolver, expression/condition evaluator, loops (`count`/`while`/`for_each`/`elements`/`pagination_loop`/`break`/`continue`), Phase 11 DOM extraction, Phase 12 structured data & table extraction, Phase 13 multi-page pagination, infinite scroll & deduplication, Phase 14 data transformation, formatting & local export generation, debugger breakpoints & snapshots, template cloning, storage persistence, browser adapters, manifest invariants, import security limits, and error recovery:
+QuickFlow ships with **27 Vitest test suites (210 tests)** covering the workflow engine, variable resolver, expression/condition evaluator, loops (`count`/`while`/`for_each`/`elements`/`pagination_loop`/`break`/`continue`), Phase 11 DOM extraction, Phase 12 structured data & table extraction, Phase 13 multi-page pagination, infinite scroll & deduplication, Phase 14 data transformation, formatting & local export generation, Phase 15 file downloading & queue lifecycle, Phase 16 local file reading, CSV/JSON/TXT parsing & download verification, debugger breakpoints & snapshots, template cloning, storage persistence, browser adapters, manifest invariants, import security limits, and error recovery:
 
 ```bash
 # Run TypeScript strict typecheck
 npm run typecheck
 
-# Run all 25 Vitest suites (174 tests)
+# Run all 27 Vitest suites (210 tests)
 npm test
 
 # Clean build + verify both Chrome & Firefox packages
@@ -509,14 +519,15 @@ quickflow/
 │   │   ├── storage/               # Local-first storage repository & import/export safety
 │   │   ├── templates/             # Reusable workflow templates & categories
 │   │   ├── transformation/        # Local data cleaning, manipulation, formatting & export generators
-│   │   └── workflow/              # Schema, validation, 60-node registry
+│   │   └── workflow/              # Schema, validation, 80-node registry
 │   ├── extension/
 │   │   ├── background/            # MV3 background service worker / event script
 │   │   ├── content/               # DOM, structured data & pagination content script services
 │   │   └── popup/                 # Compact popup UI
-│   ├── features/                  # Dashboard, Canvas Editor, Debugger, Logs, Templates
-│   ├── state/                     # Zustand stores (workflow, execution, debug, UI)
-│   └── test/                      # Vitest test suites covering core modules through Phase 14
+│   ├── features/                  # Dashboard, Canvas Editor, Debugger, Downloads, Logs, Templates
+│   ├── file-operations/           # Local-only Phase 16 FilePickerService, Text/CSV/JSON readers, validator & preview
+│   ├── state/                     # Zustand stores (workflow, execution, downloads, debug, UI)
+│   └── test/                      # Vitest test suites covering core modules through Phase 16
 ├── .github/workflows/ci.yml       # CI pipeline building Chrome .zip + Firefox .zip/.xpi
 ├── ARCHITECTURE.md
 ├── USER_GUIDE.md

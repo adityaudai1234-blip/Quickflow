@@ -5,18 +5,22 @@ import {
   NormalizedTab,
 } from '../browser/types';
 import { DownloadManager } from '../../services/downloads/DownloadManager';
+import { FileReaderService, filePickerService } from '../../file-operations/reading';
 import { ContentScriptBridge, ExecutionActionError } from './ContentScriptBridge';
 
 export class BrowserActionService {
   public readonly contentBridge: ContentScriptBridge;
   public readonly downloads: DownloadManager;
+  public readonly fileReader: FileReaderService;
 
   constructor(
     private readonly adapter: IBrowserCompatibilityAdapter,
-    downloadManager?: DownloadManager
+    downloadManager?: DownloadManager,
+    fileReader?: FileReaderService
   ) {
     this.contentBridge = new ContentScriptBridge(adapter);
     this.downloads = downloadManager ?? new DownloadManager(adapter);
+    this.fileReader = fileReader ?? new FileReaderService(filePickerService, this.downloads);
   }
 
   private assertNotAborted(signal?: AbortSignal): void {

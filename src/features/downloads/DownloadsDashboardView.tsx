@@ -19,6 +19,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { browserAdapter } from '../../core/browser/adapter';
+import { FilePreviewPanel } from '../../components/panels/FilePreviewPanel';
+import {
+  DownloadMatchReport,
+  FilePreviewData,
+  sharedFileReaderService,
+} from '../../file-operations/reading';
 import { DownloadsFilterStatus, useDownloadsStore } from '../../state/downloadsStore';
 import { QuickFlowDownload } from '../../services/downloads/DownloadTypes';
 
@@ -123,6 +129,31 @@ export const DownloadsDashboardView: React.FC = () => {
     resumeQueue,
     clearHistory,
   } = useDownloadsStore();
+
+  const [verifiedPreview, setVerifiedPreview] = React.useState<{
+    downloadId: string;
+    match: DownloadMatchReport;
+    preview: FilePreviewData;
+  } | null>(null);
+  const [verifyError, setVerifyError] = React.useState<string | null>(null);
+  const [verifying, setVerifying] = React.useState(false);
+
+  const handleVerifyLocalDownload = async (dl: QuickFlowDownload) => {
+    setVerifying(true);
+    setVerifyError(null);
+    try {
+      const picked = await sharedFileReaderService.picker.openFilePicker({ multiple: false });
+      if (picked.cancelled || picked.files.length === 0) return;
+      const file = picked.files[0];
+      const match = sharedFileReaderService.verifyDownloadedFileMatch(file, dl);
+      const preview = await sharedFileReaderService.buildFilePreview(file);
+      setVerifiedPreview({ downloadId: dl.id, match, preview });
+    } catch (err) {
+      setVerifyError(err instanceof Error ? err.message : 'Unable to preview local file.');
+    } finally {
+      setVerifying(false);
+    }
+  };
 
   useEffect(() => {
     void refreshState();
@@ -613,6 +644,42 @@ export const DownloadsDashboardView: React.FC = () => {
                     Error{selectedDownload.errorCode ? ` (${selectedDownload.errorCode})` : ''}
                   </div>
                   <div className="mt-0.5">{selectedDownload.error}</div>
+                </div>
+              )}
+
+              {selectedDownload.status === 'completed' && (
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                  <button
+                    type="button"
+                    disabled={verifying}
+                    onClick={() => void handleVerifyLocalDownload(selectedDownload)}
+                    className="w-full py-1.5 px-3 rounded-lg border border-violet-300 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/30 hover:bg-violet-100 dark:hover:bg-violet-950/50 text-violet-800 dark:text-violet-200 text-xs font-medium flex items-center justify-center gap-1.5 transition"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>{verifying ? 'Inspecting file...' : 'Verify & Preview Local File'}</span>
+                  </button>
+                  <p className="text-[10px] text-slate-400 leading-relaxed">
+                    Extensions cannot silently access your Downloads folder. Select the saved file to verify size/name and preview contents locally.
+                  </p>
+
+                  {verifyError && (
+                    <div className="text-[11px] text-rose-600 dark:text-rose-400">
+                      {verifyError}
+                    </div>
+                  )}
+
+                  {verifiedPreview && verifiedPreview.downloadId === selectedDownload.id && (
+                    <div className="space-y-2">
+                      <div className="text-[11px] font-medium text-slate-700 dark:text-slate-200 flex items-center justify-between">
+                        <span>Verification:</span>
+                        <span className="font-mono uppercase">{verifiedPreview.match.matchConfidence}</span>
+                      </div>
+                      <FilePreviewPanel
+                        preview={verifiedPreview.preview}
+                        onClear={() => setVerifiedPreview(null)}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </div>

@@ -38,6 +38,10 @@ import {
   FileOperationsProperties,
   isFileOperationsNodeType,
 } from './FileOperationsProperties';
+import {
+  FileReadingProperties,
+  isFileReadingNodeType,
+} from './FileReadingProperties';
 
 export const PropertiesPanel: React.FC = () => {
   const {
@@ -1030,6 +1034,15 @@ export const PropertiesPanel: React.FC = () => {
           {/* Phase 15 File Operations Nodes */}
           {isFileOperationsNodeType(selectedNode.data.nodeType) && (
             <FileOperationsProperties
+              selectedNode={selectedNode}
+              workflow={workflow}
+              updateNodeConfig={updateNodeConfig}
+            />
+          )}
+
+          {/* Phase 16 File Reading & Processing Nodes */}
+          {isFileReadingNodeType(selectedNode.data.nodeType) && (
+            <FileReadingProperties
               selectedNode={selectedNode}
               workflow={workflow}
               updateNodeConfig={updateNodeConfig}

@@ -52,6 +52,15 @@ import {
   ListRecentDownloadsConfig,
   DeleteDownloadHistoryConfig,
   DownloadEventTriggerConfig,
+  SelectFileConfig,
+  ReadTextFileConfig,
+  ReadCsvFileConfig,
+  ReadJsonFileConfig,
+  ParseCsvContentConfig,
+  ParseJsonContentConfig,
+  GetFileMetadataConfig,
+  ValidateFileConfig,
+  ReadDownloadedFileConfig,
   ExtractImageUrlConfig,
   ExtractLinkConfig,
   ExtractMultipleConfig,
@@ -2711,6 +2720,266 @@ export function validateWorkflow(
         }
         if (ev.filenameFilter) checkTemplateField(ev.filenameFilter, node, 'filenameFilter', errors);
         if (ev.urlFilter) checkTemplateField(ev.urlFilter, node, 'urlFilter', errors);
+        break;
+      }
+
+      case 'select_file': {
+        const sf = config as SelectFileConfig;
+        const label = node.data.label || 'Select File';
+        if (!sf.variableName || !isValidVariableName(sf.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Output variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (sf.filesVariableName && !isValidVariableName(sf.filesVariableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Files list variable name is invalid.`,
+            nodeId: node.id,
+            field: 'filesVariableName',
+            severity: 'error',
+          });
+        }
+        if (sf.metadataVariableName && !isValidVariableName(sf.metadataVariableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Metadata variable name is invalid.`,
+            nodeId: node.id,
+            field: 'metadataVariableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'read_text_file': {
+        const rt = config as ReadTextFileConfig;
+        const label = node.data.label || 'Read Text File';
+        if (!rt.sourceVariable || !isValidVariableName(rt.sourceVariable)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Source file variable name is required and must be valid.`,
+            nodeId: node.id,
+            field: 'sourceVariable',
+            severity: 'error',
+          });
+        }
+        if (!rt.variableName || !isValidVariableName(rt.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Output text variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (
+          rt.encoding &&
+          !['auto', 'utf-8', 'utf8', 'utf-16le', 'utf-16be'].includes(rt.encoding.toLowerCase())
+        ) {
+          errors.push({
+            code: 'INVALID_NODE_CONFIG',
+            message: `Node "${label}": Unsupported encoding "${rt.encoding}". Use auto, utf-8, utf-16le, or utf-16be.`,
+            nodeId: node.id,
+            field: 'encoding',
+            severity: 'error',
+          });
+        }
+        if (rt.maxFileSizeMb !== undefined && (rt.maxFileSizeMb <= 0 || rt.maxFileSizeMb > 200)) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${label}": Max file size (MB) must be between 1 and 200.`,
+            nodeId: node.id,
+            field: 'maxFileSizeMb',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'read_csv_file':
+      case 'parse_csv_content': {
+        const rc = config as ReadCsvFileConfig | ParseCsvContentConfig;
+        const label = node.data.label || nodeType;
+        if (!rc.sourceVariable || !isValidVariableName(rc.sourceVariable)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Source variable name is required and must be valid.`,
+            nodeId: node.id,
+            field: 'sourceVariable',
+            severity: 'error',
+          });
+        }
+        if (!rc.variableName || !isValidVariableName(rc.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Output rows variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (rc.headersVariableName && !isValidVariableName(rc.headersVariableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Headers variable name is invalid.`,
+            nodeId: node.id,
+            field: 'headersVariableName',
+            severity: 'error',
+          });
+        }
+        if (rc.delimiter === 'custom' && (!rc.customDelimiter || rc.customDelimiter.length === 0)) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Custom delimiter character is required when delimiter is set to custom.`,
+            nodeId: node.id,
+            field: 'customDelimiter',
+            severity: 'error',
+          });
+        }
+        if (rc.maxRows !== undefined && (rc.maxRows < 1 || rc.maxRows > 250_000)) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${label}": Max rows must be between 1 and 250000.`,
+            nodeId: node.id,
+            field: 'maxRows',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'read_json_file':
+      case 'parse_json_content': {
+        const rj = config as ReadJsonFileConfig | ParseJsonContentConfig;
+        const label = node.data.label || nodeType;
+        if (!rj.sourceVariable || !isValidVariableName(rj.sourceVariable)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Source variable name is required and must be valid.`,
+            nodeId: node.id,
+            field: 'sourceVariable',
+            severity: 'error',
+          });
+        }
+        if (!rj.variableName || !isValidVariableName(rj.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Output JSON variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (rj.jsonPath) {
+          checkTemplateField(rj.jsonPath, node, 'jsonPath', errors);
+        }
+        if (rj.maxDepth !== undefined && (rj.maxDepth < 1 || rj.maxDepth > 500)) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${label}": Max nesting depth must be between 1 and 500.`,
+            nodeId: node.id,
+            field: 'maxDepth',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'get_file_metadata': {
+        const gm = config as GetFileMetadataConfig;
+        const label = node.data.label || 'Get File Metadata';
+        if (!gm.sourceVariable || !isValidVariableName(gm.sourceVariable)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Source file variable name is required and must be valid.`,
+            nodeId: node.id,
+            field: 'sourceVariable',
+            severity: 'error',
+          });
+        }
+        if (!gm.variableName || !isValidVariableName(gm.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Output metadata variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'validate_file': {
+        const vf = config as ValidateFileConfig;
+        const label = node.data.label || 'Validate File';
+        if (!vf.sourceVariable || !isValidVariableName(vf.sourceVariable)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Source file variable name is required and must be valid.`,
+            nodeId: node.id,
+            field: 'sourceVariable',
+            severity: 'error',
+          });
+        }
+        if (!vf.variableName || !isValidVariableName(vf.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Validation output variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (vf.minSizeBytes !== undefined && vf.minSizeBytes < 0) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${label}": Minimum size cannot be negative.`,
+            nodeId: node.id,
+            field: 'minSizeBytes',
+            severity: 'error',
+          });
+        }
+        if (vf.maxFileSizeMb !== undefined && (vf.maxFileSizeMb <= 0 || vf.maxFileSizeMb > 200)) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${label}": Max file size (MB) must be between 1 and 200.`,
+            nodeId: node.id,
+            field: 'maxFileSizeMb',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'read_downloaded_file': {
+        const rd = config as ReadDownloadedFileConfig;
+        const label = node.data.label || 'Read Downloaded File';
+        if (!rd.variableName || !isValidVariableName(rd.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Selected file variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (rd.dataVariableName && !isValidVariableName(rd.dataVariableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Parsed data variable name is invalid.`,
+            nodeId: node.id,
+            field: 'dataVariableName',
+            severity: 'error',
+          });
+        }
+        if (rd.downloadId) checkTemplateField(rd.downloadId, node, 'downloadId', errors);
+        if (rd.expectedFilename) checkTemplateField(rd.expectedFilename, node, 'expectedFilename', errors);
+        if (rd.jsonPath) checkTemplateField(rd.jsonPath, node, 'jsonPath', errors);
         break;
       }
 

@@ -48,6 +48,7 @@ const LOG_CATEGORIES: Array<'all' | ExecutionLogCategory> = [
   'transformation',
   'export',
   'download',
+  'file_reading',
   'variable',
   'condition',
   'loop',

@@ -520,6 +520,77 @@ export function resolveSafeNodeInputs(
         onlyQuickFlowDownloads: cfg.onlyQuickFlowDownloads !== false,
         outputVariable: cfg.outputVariable || 'downloadEvent',
       };
+    case 'select_file':
+      return {
+        acceptedTypes: cfg.acceptedTypes,
+        multiple: Boolean(cfg.multiple),
+        required: cfg.required !== false,
+        targetVariable: cfg.variableName || 'selectedFile',
+      };
+    case 'read_text_file':
+      return {
+        sourceVariable: cfg.sourceVariable || 'selectedFile',
+        encoding: cfg.encoding || 'utf-8',
+        lineEndings: cfg.lineEndings || 'preserve',
+        maxChars: cfg.maxChars,
+        targetVariable: cfg.variableName || 'fileText',
+      };
+    case 'read_csv_file':
+      return {
+        sourceVariable: cfg.sourceVariable || 'selectedFile',
+        delimiter: cfg.delimiter || ',',
+        firstRowHeaders: cfg.firstRowHeaders !== false,
+        outputFormat: cfg.outputFormat || 'objects',
+        maxRows: cfg.maxRows ?? 50000,
+        targetVariable: cfg.variableName || 'csvRows',
+      };
+    case 'read_json_file':
+      return {
+        sourceVariable: cfg.sourceVariable || 'selectedFile',
+        jsonPath: cfg.jsonPath ? safeResolveString(cfg.jsonPath) : undefined,
+        expectedRootType: cfg.expectedRootType || 'any',
+        maxDepth: cfg.maxDepth ?? 100,
+        targetVariable: cfg.variableName || 'jsonData',
+      };
+    case 'parse_csv_content':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        delimiter: cfg.delimiter || ',',
+        firstRowHeaders: cfg.firstRowHeaders !== false,
+        outputFormat: cfg.outputFormat || 'objects',
+        maxRows: cfg.maxRows ?? 50000,
+        targetVariable: cfg.variableName || 'parsedData',
+      };
+    case 'parse_json_content':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        jsonPath: cfg.jsonPath ? safeResolveString(cfg.jsonPath) : undefined,
+        expectedRootType: cfg.expectedRootType || 'any',
+        maxDepth: cfg.maxDepth ?? 100,
+        targetVariable: cfg.variableName || 'parsedData',
+      };
+    case 'get_file_metadata':
+      return {
+        sourceVariable: cfg.sourceVariable || 'selectedFile',
+        targetVariable: cfg.variableName || 'fileMetadata',
+      };
+    case 'validate_file':
+      return {
+        sourceVariable: cfg.sourceVariable || 'selectedFile',
+        expectedFormat: cfg.expectedFormat || 'auto',
+        acceptedExtensions: cfg.acceptedExtensions,
+        failOnInvalid: Boolean(cfg.failOnInvalid),
+        targetVariable: cfg.variableName || 'validationResult',
+      };
+    case 'read_downloaded_file':
+      return {
+        downloadId: cfg.downloadId ? safeResolveString(cfg.downloadId) : undefined,
+        expectedFilename: cfg.expectedFilename ? safeResolveString(cfg.expectedFilename) : undefined,
+        parseMode: cfg.parseMode || 'auto',
+        failOnMismatch: Boolean(cfg.failOnMismatch),
+        targetVariable: cfg.variableName || 'selectedFile',
+        dataVariableName: cfg.dataVariableName || 'downloadedFileData',
+      };
     case 'set_variable': {
       const isSensitive = Boolean(cfg.sensitive);
       let previewValue: unknown = cfg.value;
@@ -620,6 +691,11 @@ export function getVariablesReferencedByNode(node: WorkflowNode | null): Set<str
     cfg.failedVariableName,
     cfg.contentVariableName,
     cfg.outputVariable,
+    cfg.filesVariableName,
+    cfg.metadataVariableName,
+    cfg.headersVariableName,
+    cfg.dataVariableName,
+    cfg.matchVariableName,
   ];
   for (const field of directFields) {
     if (typeof field === 'string' && field.trim()) {

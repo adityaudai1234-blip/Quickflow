@@ -17,6 +17,7 @@ export type NodeCategory =
   | 'pagination'
   | 'data_transformation'
   | 'file_operations'
+  | 'file_reading'
   | 'logic'
   | 'trigger'
   | 'actions'
@@ -89,6 +90,15 @@ export type NodeType =
   | 'on_download_started'
   | 'on_download_completed'
   | 'on_download_failed'
+  | 'select_file'
+  | 'read_text_file'
+  | 'read_csv_file'
+  | 'read_json_file'
+  | 'parse_csv_content'
+  | 'parse_json_content'
+  | 'get_file_metadata'
+  | 'validate_file'
+  | 'read_downloaded_file'
   | 'set_variable'
   | 'condition'
   | 'loop'
@@ -1057,6 +1067,122 @@ export interface DownloadEventTriggerConfig {
   outputVariable: string;
 }
 
+export interface SelectFileConfig {
+  acceptedTypes: string[] | string;
+  multiple: boolean;
+  variableName: string;
+  filesVariableName?: string;
+  metadataVariableName?: string;
+  required: boolean;
+  promptMessage?: string;
+}
+
+export interface ReadTextFileConfig {
+  sourceVariable: string;
+  encoding: string;
+  maxFileSizeMb?: number;
+  maxChars?: number;
+  lineEndings: 'preserve' | 'lf' | 'crlf';
+  trimWhitespace: boolean;
+  stripBom: boolean;
+  variableName: string;
+  metadataVariableName?: string;
+}
+
+export interface ReadCsvFileConfig {
+  sourceVariable: string;
+  delimiter: ',' | ';' | '\t' | 'custom';
+  customDelimiter?: string;
+  firstRowHeaders: boolean;
+  customHeaders?: string[] | string;
+  quoteChar: '"' | "'";
+  escapeChar: '"' | '\\';
+  skipEmptyRows: boolean;
+  trimCellValues: boolean;
+  maxRows: number;
+  maxFileSizeMb?: number;
+  outputFormat: 'objects' | 'arrays';
+  encoding: string;
+  variableName: string;
+  headersVariableName?: string;
+  metadataVariableName?: string;
+}
+
+export interface ReadJsonFileConfig {
+  sourceVariable: string;
+  jsonPath?: string;
+  expectedRootType: 'any' | 'object' | 'array';
+  maxDepth: number;
+  maxFileSizeMb?: number;
+  encoding: string;
+  variableName: string;
+  metadataVariableName?: string;
+}
+
+export interface ParseCsvContentConfig {
+  sourceVariable: string;
+  delimiter: ',' | ';' | '\t' | 'custom';
+  customDelimiter?: string;
+  firstRowHeaders: boolean;
+  customHeaders?: string[] | string;
+  quoteChar: '"' | "'";
+  escapeChar: '"' | '\\';
+  skipEmptyRows: boolean;
+  trimCellValues: boolean;
+  maxRows: number;
+  outputFormat: 'objects' | 'arrays';
+  variableName: string;
+  headersVariableName?: string;
+}
+
+export interface ParseJsonContentConfig {
+  sourceVariable: string;
+  jsonPath?: string;
+  expectedRootType: 'any' | 'object' | 'array';
+  maxDepth: number;
+  variableName: string;
+}
+
+export interface GetFileMetadataConfig {
+  sourceVariable: string;
+  acceptedTypes?: string[] | string;
+  variableName: string;
+}
+
+export interface ValidateFileConfig {
+  sourceVariable: string;
+  acceptedExtensions: string[] | string;
+  acceptedMimeTypes?: string[] | string;
+  expectedFormat: 'auto' | 'text' | 'csv' | 'json';
+  minSizeBytes?: number;
+  maxFileSizeMb?: number;
+  allowEmpty: boolean;
+  requiredCsvColumns?: string[] | string;
+  requiredJsonKeys?: string[] | string;
+  delimiter?: ',' | ';' | '\t' | 'custom';
+  customDelimiter?: string;
+  encoding?: string;
+  failOnInvalid: boolean;
+  variableName: string;
+}
+
+export interface ReadDownloadedFileConfig {
+  downloadId?: string;
+  expectedFilename?: string;
+  parseMode: 'auto' | 'none' | 'text' | 'csv' | 'json';
+  delimiter?: ',' | ';' | '\t' | 'custom';
+  customDelimiter?: string;
+  firstRowHeaders?: boolean;
+  jsonPath?: string;
+  encoding?: string;
+  failOnMismatch: boolean;
+  required: boolean;
+  variableName: string;
+  dataVariableName?: string;
+  metadataVariableName?: string;
+  matchVariableName?: string;
+}
+
 export interface SetVariableConfig {
   variableName: string;
   variableType: VariableType;
@@ -1212,6 +1338,15 @@ export type NodeConfiguration =
   | { type: 'on_download_started'; data: DownloadEventTriggerConfig }
   | { type: 'on_download_completed'; data: DownloadEventTriggerConfig }
   | { type: 'on_download_failed'; data: DownloadEventTriggerConfig }
+  | { type: 'select_file'; data: SelectFileConfig }
+  | { type: 'read_text_file'; data: ReadTextFileConfig }
+  | { type: 'read_csv_file'; data: ReadCsvFileConfig }
+  | { type: 'read_json_file'; data: ReadJsonFileConfig }
+  | { type: 'parse_csv_content'; data: ParseCsvContentConfig }
+  | { type: 'parse_json_content'; data: ParseJsonContentConfig }
+  | { type: 'get_file_metadata'; data: GetFileMetadataConfig }
+  | { type: 'validate_file'; data: ValidateFileConfig }
+  | { type: 'read_downloaded_file'; data: ReadDownloadedFileConfig }
   | { type: 'set_variable'; data: SetVariableConfig }
   | { type: 'condition'; data: ConditionConfig }
   | { type: 'loop'; data: LoopConfig }

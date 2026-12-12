@@ -49,6 +49,7 @@ Expected outputs:
 - [ ] Running multi-page extraction (`extract_across_pages` / `pagination_loop`), infinite scroll, result combining, and duplicate removal completes within `maxPages`/`maxRecords` limits cleanly.
 - [ ] Running a Phase 14 template (**Product Data Cleaner**, **Product Data Mapping**, **Filter and Sort Products**, **Generate CSV Export**, or **Generate JSON Report**) cleans/transforms records without mutating raw extracted variables and produces valid `GeneratedFileData` payloads (`csvContent`, `jsonContent`, `generatedFile`) cleanly in local memory.
 - [ ] Requesting optional `downloads` permission in Settings -> Permissions or the **Downloads** dashboard succeeds and unlocks Phase 15 templates (**Extract Products & Download CSV**, **Download URL & Wait for Completion**, **Batch Download Images**), verifying files save cleanly inside `Downloads/quickflow/*` via Base64 `data:` fallback in Chrome SW without deleting disk files on **Clear History**.
+- [ ] Phase 16 local file workflows (**Import and Read CSV Workflow**, **Import and Process JSON Data**, **Read and Process Text File**, **Re-import and Verify Downloaded File**) prompt for explicit user file selection, display bounded live previews (CSV table, collapsible JSON tree, text preview, metadata), verify downloaded files against records without touching disk automatically, and leave workflow variables intact on validation errors or picker cancel.
 - [ ] Clicking **Stop** mid-run cancels cleanly; breakpoints & Step Over pause and inspect live variables.
 - [ ] Terminating the Service Worker mid-run in `chrome://extensions` ("Inspect views: service worker" -> close/restart) marks the interrupted run as `failed` cleanly on restart without auto-replaying clicks.
 - [ ] Exporting a workflow containing a `sensitive: true` variable replaces its value with `""`; importing previews collisions and rejects malformed JSON.
@@ -59,6 +60,7 @@ Expected outputs:
 - [ ] Context menu entries appear and launch workflows/editor cleanly.
 - [ ] Optional permissions prompt appears when granting `tabs` / `scripting` / `notifications` / `downloads` / host permissions in Settings -> Permissions.
 - [ ] Live DOM automation, structured extraction, multi-page pagination, and Phase 15 file downloads (`download_file`, `download_generated_file`, `download_multiple_files`, `on_download_completed`) complete cleanly on `https://` pages and report clear errors on `about:*` restricted pages.
+- [ ] Phase 16 `<input type="file">` picker, CSV/JSON/TXT parsing (`read_csv_file`, `read_json_file`, `read_text_file`, `parse_csv_content`, `parse_json_content`), **File Preview** table/JSON tree, and **Downloads -> Verify & Preview Local File** work smoothly in Firefox without File System Access API dependency.
 - [ ] Desktop notifications display `icons/icon-48.png` properly when `notifications` permission is granted.
 - [ ] Exporting and importing `.json` files works via file picker and drag-and-drop.
 

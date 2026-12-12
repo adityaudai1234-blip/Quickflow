@@ -1150,6 +1150,42 @@ function classifyLegacyTemplate(id: string): {
         expectedBehavior:
           'Triggers when a matching QuickFlow download completes and inspects recent completed download records.',
       };
+    case 'tmpl_phase16_import_read_csv':
+      return {
+        category: 'Productivity',
+        icon: 'FileSpreadsheet',
+        featured: true,
+        popularityScore: 99,
+        expectedBehavior:
+          'Prompts the user to pick a local CSV file, validates it, parses rows safely, and iterates each record.',
+      };
+    case 'tmpl_phase16_import_json_products':
+      return {
+        category: 'Data Extraction',
+        icon: 'FileJson',
+        featured: true,
+        popularityScore: 98,
+        expectedBehavior:
+          'Validates a local JSON file, extracts the products array via safe jsonPath, and iterates each item.',
+      };
+    case 'tmpl_phase16_read_process_text':
+      return {
+        category: 'Productivity',
+        icon: 'FileText',
+        featured: true,
+        popularityScore: 96,
+        expectedBehavior:
+          'Decodes a local text file, normalizes whitespace and line endings, and extracts matching email patterns.',
+      };
+    case 'tmpl_phase16_reimport_download_csv':
+      return {
+        category: 'Conditional Automation',
+        icon: 'FileCheck2',
+        featured: true,
+        popularityScore: 97,
+        expectedBehavior:
+          'Matches a completed QuickFlow download, verifies the user-selected file, parses CSV rows, and normalizes records.',
+      };
     default:
       return {
         category: 'Productivity',

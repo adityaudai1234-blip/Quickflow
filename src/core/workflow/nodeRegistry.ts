@@ -64,6 +64,15 @@ import {
   ListRecentDownloadsConfig,
   DeleteDownloadHistoryConfig,
   DownloadEventTriggerConfig,
+  SelectFileConfig,
+  ReadTextFileConfig,
+  ReadCsvFileConfig,
+  ReadJsonFileConfig,
+  ParseCsvContentConfig,
+  ParseJsonContentConfig,
+  GetFileMetadataConfig,
+  ValidateFileConfig,
+  ReadDownloadedFileConfig,
   SetVariableConfig,
   ConditionConfig,
   LoopConfig,
@@ -116,6 +125,7 @@ export function normalizeCategory(
   | 'pagination'
   | 'data_transformation'
   | 'file_operations'
+  | 'file_reading'
   | 'logic' {
   switch (category) {
     case 'flow':
@@ -137,6 +147,8 @@ export function normalizeCategory(
       return 'data_transformation';
     case 'file_operations':
       return 'file_operations';
+    case 'file_reading':
+      return 'file_reading';
     case 'logic':
     case 'control':
       return 'logic';
@@ -154,6 +166,7 @@ export const CATEGORY_METADATA: Record<
   | 'pagination'
   | 'data_transformation'
   | 'file_operations'
+  | 'file_reading'
   | 'logic',
   { label: string; description: string; color: string; badge: string }
 > = {
@@ -204,6 +217,12 @@ export const CATEGORY_METADATA: Record<
     description: 'Download files and generated exports, manage queue concurrency, monitor completion, and react to download events',
     color: 'blue',
     badge: 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300',
+  },
+  file_reading: {
+    label: 'File Reading & Processing',
+    description: 'Select local files safely, read text/CSV/JSON payloads, inspect metadata, validate contents, and re-import downloads',
+    color: 'violet',
+    badge: 'bg-violet-100 text-violet-800 dark:bg-violet-950/70 dark:text-violet-300',
   },
   logic: {
     label: 'Logic',
@@ -2746,6 +2765,316 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     },
     summaryFormatter: (cfg: DownloadEventTriggerConfig) =>
       `On Failed${cfg.filenameFilter ? ` (${cfg.filenameFilter})` : ''} → $${cfg.outputVariable || 'downloadEvent'}`,
+  },
+
+  // File Reading & Processing (Phase 16)
+  select_file: {
+    type: 'select_file',
+    label: 'Select File',
+    shortLabel: 'Pick File',
+    description: 'Prompts user to select one or more local files via secure browser file picker and stores serializable references.',
+    category: 'file_reading',
+    icon: 'FolderOpen',
+    color: {
+      bg: 'bg-violet-500/10 dark:bg-violet-500/20',
+      border: 'border-violet-500/30 dark:border-violet-500/40',
+      accent: 'text-violet-600 dark:text-violet-400',
+      text: 'text-violet-950 dark:text-violet-100',
+      badge: 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300',
+    },
+    defaultConfig: {
+      acceptedTypes: ['.csv', '.json', '.txt'],
+      multiple: false,
+      variableName: 'selectedFile',
+      filesVariableName: 'selectedFiles',
+      metadataVariableName: 'fileMetadata',
+      required: true,
+      promptMessage: '',
+    } as SelectFileConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: SelectFileConfig) => {
+      const types = Array.isArray(cfg.acceptedTypes)
+        ? cfg.acceptedTypes.join(', ')
+        : String(cfg.acceptedTypes || '*');
+      return `Pick(${types || '*'}) → $${cfg.variableName || 'selectedFile'}`;
+    },
+  },
+
+  read_text_file: {
+    type: 'read_text_file',
+    label: 'Read Text File',
+    shortLabel: 'Read TXT',
+    description: 'Reads decoded text from a selected local file with BOM stripping, encoding validation, and line-ending normalization.',
+    category: 'file_reading',
+    icon: 'FileText',
+    color: {
+      bg: 'bg-violet-500/10 dark:bg-violet-500/20',
+      border: 'border-violet-500/30 dark:border-violet-500/40',
+      accent: 'text-violet-600 dark:text-violet-400',
+      text: 'text-violet-950 dark:text-violet-100',
+      badge: 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'selectedFile',
+      encoding: 'utf-8',
+      maxFileSizeMb: 20,
+      maxChars: undefined,
+      lineEndings: 'preserve',
+      trimWhitespace: false,
+      stripBom: true,
+      variableName: 'fileText',
+      metadataVariableName: 'fileMetadata',
+    } as ReadTextFileConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ReadTextFileConfig) =>
+      `ReadText($${cfg.sourceVariable || 'selectedFile'}, ${cfg.encoding || 'utf-8'}) → $${cfg.variableName || 'fileText'}`,
+  },
+
+  read_csv_file: {
+    type: 'read_csv_file',
+    label: 'Read CSV File',
+    shortLabel: 'Read CSV',
+    description: 'Reads and parses a selected local CSV/TSV file into structured workflow objects or 2D arrays.',
+    category: 'file_reading',
+    icon: 'FileSpreadsheet',
+    color: {
+      bg: 'bg-violet-500/10 dark:bg-violet-500/20',
+      border: 'border-violet-500/30 dark:border-violet-500/40',
+      accent: 'text-violet-600 dark:text-violet-400',
+      text: 'text-violet-950 dark:text-violet-100',
+      badge: 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'selectedFile',
+      delimiter: ',',
+      customDelimiter: '',
+      firstRowHeaders: true,
+      customHeaders: [],
+      quoteChar: '"',
+      escapeChar: '"',
+      skipEmptyRows: true,
+      trimCellValues: true,
+      maxRows: 50000,
+      maxFileSizeMb: 20,
+      outputFormat: 'objects',
+      encoding: 'utf-8',
+      variableName: 'csvRows',
+      headersVariableName: 'csvHeaders',
+      metadataVariableName: 'fileMetadata',
+    } as ReadCsvFileConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ReadCsvFileConfig) =>
+      `ReadCSV($${cfg.sourceVariable || 'selectedFile'}) → $${cfg.variableName || 'csvRows'}`,
+  },
+
+  read_json_file: {
+    type: 'read_json_file',
+    label: 'Read JSON File',
+    shortLabel: 'Read JSON',
+    description: 'Reads and safely parses a local JSON file with depth limits and optional JSON path selection.',
+    category: 'file_reading',
+    icon: 'FileJson',
+    color: {
+      bg: 'bg-violet-500/10 dark:bg-violet-500/20',
+      border: 'border-violet-500/30 dark:border-violet-500/40',
+      accent: 'text-violet-600 dark:text-violet-400',
+      text: 'text-violet-950 dark:text-violet-100',
+      badge: 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'selectedFile',
+      jsonPath: '',
+      expectedRootType: 'any',
+      maxDepth: 100,
+      maxFileSizeMb: 20,
+      encoding: 'utf-8',
+      variableName: 'jsonData',
+      metadataVariableName: 'fileMetadata',
+    } as ReadJsonFileConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ReadJsonFileConfig) =>
+      `ReadJSON($${cfg.sourceVariable || 'selectedFile'}${cfg.jsonPath ? ` -> ${cfg.jsonPath}` : ''}) → $${cfg.variableName || 'jsonData'}`,
+  },
+
+  parse_csv_content: {
+    type: 'parse_csv_content',
+    label: 'Parse CSV Content',
+    shortLabel: 'Parse CSV',
+    description: 'Parses raw CSV text or Phase 14 Generated CSV payload from an existing workflow variable.',
+    category: 'file_reading',
+    icon: 'Table',
+    color: {
+      bg: 'bg-violet-500/10 dark:bg-violet-500/20',
+      border: 'border-violet-500/30 dark:border-violet-500/40',
+      accent: 'text-violet-600 dark:text-violet-400',
+      text: 'text-violet-950 dark:text-violet-100',
+      badge: 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'generatedFile',
+      delimiter: ',',
+      customDelimiter: '',
+      firstRowHeaders: true,
+      customHeaders: [],
+      quoteChar: '"',
+      escapeChar: '"',
+      skipEmptyRows: true,
+      trimCellValues: true,
+      maxRows: 50000,
+      outputFormat: 'objects',
+      variableName: 'parsedData',
+      headersVariableName: 'csvHeaders',
+    } as ParseCsvContentConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ParseCsvContentConfig) =>
+      `ParseCSV($${cfg.sourceVariable || 'generatedFile'}) → $${cfg.variableName || 'parsedData'}`,
+  },
+
+  parse_json_content: {
+    type: 'parse_json_content',
+    label: 'Parse JSON Content',
+    shortLabel: 'Parse JSON',
+    description: 'Safely parses raw JSON text or Phase 14 Generated JSON payload stored in a workflow variable.',
+    category: 'file_reading',
+    icon: 'Braces',
+    color: {
+      bg: 'bg-violet-500/10 dark:bg-violet-500/20',
+      border: 'border-violet-500/30 dark:border-violet-500/40',
+      accent: 'text-violet-600 dark:text-violet-400',
+      text: 'text-violet-950 dark:text-violet-100',
+      badge: 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'generatedFile',
+      jsonPath: '',
+      expectedRootType: 'any',
+      maxDepth: 100,
+      variableName: 'parsedData',
+    } as ParseJsonContentConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ParseJsonContentConfig) =>
+      `ParseJSON($${cfg.sourceVariable || 'generatedFile'}${cfg.jsonPath ? ` -> ${cfg.jsonPath}` : ''}) → $${cfg.variableName || 'parsedData'}`,
+  },
+
+  get_file_metadata: {
+    type: 'get_file_metadata',
+    label: 'Get File Metadata',
+    shortLabel: 'File Meta',
+    description: 'Inspects filename, extension, MIME type, byte size, lastModified timestamp, empty state, and format classification.',
+    category: 'file_reading',
+    icon: 'FileSearch',
+    color: {
+      bg: 'bg-violet-500/10 dark:bg-violet-500/20',
+      border: 'border-violet-500/30 dark:border-violet-500/40',
+      accent: 'text-violet-600 dark:text-violet-400',
+      text: 'text-violet-950 dark:text-violet-100',
+      badge: 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'selectedFile',
+      acceptedTypes: ['.csv', '.json', '.txt'],
+      variableName: 'fileMetadata',
+    } as GetFileMetadataConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: GetFileMetadataConfig) =>
+      `Meta($${cfg.sourceVariable || 'selectedFile'}) → $${cfg.variableName || 'fileMetadata'}`,
+  },
+
+  validate_file: {
+    type: 'validate_file',
+    label: 'Validate File',
+    shortLabel: 'Validate',
+    description: 'Verifies extension, MIME type, size bounds, encoding, CSV headers, and JSON required keys before reading.',
+    category: 'file_reading',
+    icon: 'FileCheck2',
+    color: {
+      bg: 'bg-violet-500/10 dark:bg-violet-500/20',
+      border: 'border-violet-500/30 dark:border-violet-500/40',
+      accent: 'text-violet-600 dark:text-violet-400',
+      text: 'text-violet-950 dark:text-violet-100',
+      badge: 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'selectedFile',
+      acceptedExtensions: ['.csv', '.json', '.txt'],
+      acceptedMimeTypes: [],
+      expectedFormat: 'auto',
+      minSizeBytes: 0,
+      maxFileSizeMb: 20,
+      allowEmpty: false,
+      requiredCsvColumns: [],
+      requiredJsonKeys: [],
+      delimiter: ',',
+      customDelimiter: '',
+      encoding: 'utf-8',
+      failOnInvalid: false,
+      variableName: 'validationResult',
+    } as ValidateFileConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ValidateFileConfig) =>
+      `Validate($${cfg.sourceVariable || 'selectedFile'}, ${cfg.expectedFormat || 'auto'}) → $${cfg.variableName || 'validationResult'}`,
+  },
+
+  read_downloaded_file: {
+    type: 'read_downloaded_file',
+    label: 'Read Downloaded File',
+    shortLabel: 'Re-import DL',
+    description: 'Matches a QuickFlow download record and reads contents safely after explicit user local file selection.',
+    category: 'file_reading',
+    icon: 'FileDown',
+    color: {
+      bg: 'bg-violet-500/10 dark:bg-violet-500/20',
+      border: 'border-violet-500/30 dark:border-violet-500/40',
+      accent: 'text-violet-600 dark:text-violet-400',
+      text: 'text-violet-950 dark:text-violet-100',
+      badge: 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300',
+    },
+    defaultConfig: {
+      downloadId: '',
+      expectedFilename: '',
+      parseMode: 'auto',
+      delimiter: ',',
+      customDelimiter: '',
+      firstRowHeaders: true,
+      jsonPath: '',
+      encoding: 'utf-8',
+      failOnMismatch: false,
+      required: true,
+      variableName: 'selectedFile',
+      dataVariableName: 'downloadedFileData',
+      metadataVariableName: 'fileMetadata',
+      matchVariableName: 'downloadMatchReport',
+    } as ReadDownloadedFileConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ReadDownloadedFileConfig) =>
+      `Re-import(${cfg.expectedFilename || cfg.downloadId || 'latest'}) → $${cfg.dataVariableName || 'downloadedFileData'}`,
   },
 };
 
