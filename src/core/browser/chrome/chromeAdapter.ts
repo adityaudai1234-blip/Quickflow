@@ -15,6 +15,7 @@ import {
 import { ChromePermissionsAdapter } from './chromePermissions';
 import { ChromeStorageArea } from './chromeStorage';
 import { ChromeTabsAdapter } from './chromeTabs';
+import { ChromeDownloadsAdapter } from './chromeDownloads';
 
 export function createChromeAdapter(customChromeNs?: any): IBrowserCompatibilityAdapter {
   const chromeNs = customChromeNs ?? (globalThis as any).chrome;
@@ -27,6 +28,7 @@ export function createChromeAdapter(customChromeNs?: any): IBrowserCompatibility
 
   const tabs = new ChromeTabsAdapter(chromeNs);
   const permissions = new ChromePermissionsAdapter(chromeNs);
+  const downloads = new ChromeDownloadsAdapter(chromeNs);
 
   const scripting: IBrowserScripting = {
     async executeScript<T = unknown>(injection: {
@@ -397,6 +399,7 @@ export function createChromeAdapter(customChromeNs?: any): IBrowserCompatibility
     commands,
     runtime,
     notifications,
+    downloads,
 
     getBrowserInfo(): BrowserInfo {
       const manifest = runtime.getManifest();
@@ -423,6 +426,7 @@ export function createChromeAdapter(customChromeNs?: any): IBrowserCompatibility
           commands: Boolean(chromeNs?.commands),
           alarms: Boolean(chromeNs?.alarms),
           notifications: Boolean(chromeNs?.notifications),
+          downloads: Boolean(chromeNs?.downloads),
         },
       };
     },
@@ -437,7 +441,7 @@ export function createChromeAdapter(customChromeNs?: any): IBrowserCompatibility
           : ['storage', 'activeTab', 'contextMenus'],
         optionalPermissions: Array.isArray(manifest?.optional_permissions)
           ? (manifest.optional_permissions as string[])
-          : ['tabs', 'scripting', 'notifications'],
+          : ['tabs', 'scripting', 'notifications', 'downloads'],
         optionalHostPermissions: Array.isArray(manifest?.optional_host_permissions)
           ? (manifest.optional_host_permissions as string[])
           : ['https://*/*', 'http://*/*'],

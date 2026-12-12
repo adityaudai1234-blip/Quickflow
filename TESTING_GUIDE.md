@@ -48,6 +48,7 @@ Expected outputs:
 - [ ] Running a live workflow (New Tab -> Navigate -> Type Text -> Click -> Get Text -> Condition -> Loop) executes against a real webpage.
 - [ ] Running multi-page extraction (`extract_across_pages` / `pagination_loop`), infinite scroll, result combining, and duplicate removal completes within `maxPages`/`maxRecords` limits cleanly.
 - [ ] Running a Phase 14 template (**Product Data Cleaner**, **Product Data Mapping**, **Filter and Sort Products**, **Generate CSV Export**, or **Generate JSON Report**) cleans/transforms records without mutating raw extracted variables and produces valid `GeneratedFileData` payloads (`csvContent`, `jsonContent`, `generatedFile`) cleanly in local memory.
+- [ ] Requesting optional `downloads` permission in Settings -> Permissions or the **Downloads** dashboard succeeds and unlocks Phase 15 templates (**Extract Products & Download CSV**, **Download URL & Wait for Completion**, **Batch Download Images**), verifying files save cleanly inside `Downloads/quickflow/*` via Base64 `data:` fallback in Chrome SW without deleting disk files on **Clear History**.
 - [ ] Clicking **Stop** mid-run cancels cleanly; breakpoints & Step Over pause and inspect live variables.
 - [ ] Terminating the Service Worker mid-run in `chrome://extensions` ("Inspect views: service worker" -> close/restart) marks the interrupted run as `failed` cleanly on restart without auto-replaying clicks.
 - [ ] Exporting a workflow containing a `sensitive: true` variable replaces its value with `""`; importing previews collisions and rejects malformed JSON.
@@ -56,8 +57,8 @@ Expected outputs:
 - [ ] Toolbar icon opens popup (`popup/index.html`) cleanly with no console errors.
 - [ ] `Open Full Editor` and global commands work cleanly.
 - [ ] Context menu entries appear and launch workflows/editor cleanly.
-- [ ] Optional permissions prompt appears when granting `tabs` / `scripting` / `notifications` / host permissions in Settings -> Permissions.
-- [ ] Live DOM automation, structured extraction, and multi-page pagination complete on `https://` pages and report clear errors on `about:*` restricted pages.
+- [ ] Optional permissions prompt appears when granting `tabs` / `scripting` / `notifications` / `downloads` / host permissions in Settings -> Permissions.
+- [ ] Live DOM automation, structured extraction, multi-page pagination, and Phase 15 file downloads (`download_file`, `download_generated_file`, `download_multiple_files`, `on_download_completed`) complete cleanly on `https://` pages and report clear errors on `about:*` restricted pages.
 - [ ] Desktop notifications display `icons/icon-48.png` properly when `notifications` permission is granted.
 - [ ] Exporting and importing `.json` files works via file picker and drag-and-drop.
 

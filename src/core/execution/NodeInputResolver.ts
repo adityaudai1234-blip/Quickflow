@@ -449,6 +449,77 @@ export function resolveSafeNodeInputs(
         targetVariable: cfg.variableName,
         fileVariableName: cfg.fileVariableName || 'generatedFile',
       };
+    case 'download_file':
+      return {
+        url: safeResolveString(cfg.url || ''),
+        filename: cfg.filename ? safeResolveString(cfg.filename) : undefined,
+        subfolder: cfg.subfolder ? safeResolveString(cfg.subfolder) : undefined,
+        conflictAction: cfg.conflictAction || 'uniquify',
+        waitForCompletion: cfg.waitForCompletion !== false,
+        targetVariable: cfg.variableName || 'downloadResult',
+      };
+    case 'download_generated_file':
+      return {
+        sourceMode: cfg.sourceMode || 'generated_file',
+        fileVariableName: cfg.fileVariableName || 'generatedFile',
+        contentVariableName: cfg.contentVariableName || undefined,
+        filename: cfg.filename ? safeResolveString(cfg.filename) : undefined,
+        subfolder: cfg.subfolder ? safeResolveString(cfg.subfolder) : undefined,
+        waitForCompletion: cfg.waitForCompletion !== false,
+        targetVariable: cfg.variableName || 'downloadResult',
+      };
+    case 'download_multiple_files':
+      return {
+        sourceVariable: cfg.sourceVariable,
+        urlField: cfg.urlField || undefined,
+        subfolder: cfg.subfolder ? safeResolveString(cfg.subfolder) : undefined,
+        maxConcurrency: cfg.maxConcurrency ?? 2,
+        failurePolicy: cfg.failurePolicy || 'continue',
+        targetVariable: cfg.variableName || 'multipleDownloadResults',
+      };
+    case 'wait_for_download':
+      return {
+        downloadId: safeResolveString(cfg.downloadId || ''),
+        timeoutMs: cfg.timeoutMs ?? 60000,
+        failOnError: cfg.failOnError !== false,
+        targetVariable: cfg.variableName || 'downloadResult',
+      };
+    case 'cancel_download':
+      return {
+        downloadId: safeResolveString(cfg.downloadId || ''),
+        ignoreIfCompleted: cfg.ignoreIfCompleted !== false,
+        targetVariable: cfg.variableName,
+      };
+    case 'get_download_info':
+      return {
+        downloadId: safeResolveString(cfg.downloadId || ''),
+        targetVariable: cfg.variableName || 'downloadInfo',
+      };
+    case 'list_recent_downloads':
+      return {
+        limit: cfg.limit ?? 20,
+        stateFilter: cfg.stateFilter || 'all',
+        workflowOnly: Boolean(cfg.workflowOnly),
+        includeBrowserHistory: Boolean(cfg.includeBrowserHistory),
+        targetVariable: cfg.variableName || 'downloadHistory',
+      };
+    case 'delete_download_history':
+      return {
+        scope: cfg.scope || 'completed',
+        downloadId: cfg.downloadId ? safeResolveString(cfg.downloadId) : undefined,
+        olderThanHours: cfg.olderThanHours,
+        eraseBrowserHistory: Boolean(cfg.eraseBrowserHistory),
+      };
+    case 'on_download_started':
+    case 'on_download_completed':
+    case 'on_download_failed':
+      return {
+        enabled: cfg.enabled !== false,
+        filenameFilter: cfg.filenameFilter ? safeResolveString(cfg.filenameFilter) : undefined,
+        urlFilter: cfg.urlFilter ? safeResolveString(cfg.urlFilter) : undefined,
+        onlyQuickFlowDownloads: cfg.onlyQuickFlowDownloads !== false,
+        outputVariable: cfg.outputVariable || 'downloadEvent',
+      };
     case 'set_variable': {
       const isSensitive = Boolean(cfg.sensitive);
       let previewValue: unknown = cfg.value;
@@ -542,6 +613,13 @@ export function getVariablesReferencedByNode(node: WorkflowNode | null): Set<str
     cfg.sourceVariable,
     cfg.statsVariableName,
     cfg.fileVariableName,
+    cfg.idVariableName,
+    cfg.statusVariableName,
+    cfg.progressVariableName,
+    cfg.completedVariableName,
+    cfg.failedVariableName,
+    cfg.contentVariableName,
+    cfg.outputVariable,
   ];
   for (const field of directFields) {
     if (typeof field === 'string' && field.trim()) {

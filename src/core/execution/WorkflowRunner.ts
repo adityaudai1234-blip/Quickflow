@@ -7,6 +7,7 @@ import {
   WorkflowEdge,
   WorkflowNode,
 } from '../workflow/schema';
+import { isEntryTriggerNode } from '../workflow/validation';
 import { BreakpointManager } from './BreakpointManager';
 import { ExecutionActionError } from './ContentScriptBridge';
 import { DebugController } from './DebugController';
@@ -1494,7 +1495,7 @@ export class WorkflowRunner {
 
   async run(): Promise<ExecutionSnapshot> {
     const { workflow, registry, signal } = this.options;
-    const triggerNode = workflow.nodes.find((n) => n.data?.nodeType === 'trigger');
+    const triggerNode = workflow.nodes.find((n) => isEntryTriggerNode(n, workflow.edges));
 
     if (!this.options.startFromNodeId && !triggerNode) {
       throw new ExecutionActionError('MISSING_TRIGGER', 'Workflow does not contain a Trigger block.');
@@ -1566,7 +1567,7 @@ export class WorkflowRunner {
           nodeId: node.id,
           loopDepth: this.context.loopStack.length,
           hasActiveBreakpoint,
-          isTriggerStart: stepCounter === 0 && node.data?.nodeType === 'trigger',
+          isTriggerStart: stepCounter === 0 && isEntryTriggerNode(node, workflow.edges),
         });
 
         if (pauseDecision.shouldPause && pauseDecision.reason) {

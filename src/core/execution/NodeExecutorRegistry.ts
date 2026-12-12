@@ -73,6 +73,17 @@ import {
   executeSortRecordsNode,
   executeSplitDataNode,
 } from './executors/transformationExecutors';
+import {
+  createCancelDownloadExecutor,
+  createDeleteDownloadHistoryExecutor,
+  createDownloadEventNodeExecutor,
+  createDownloadFileExecutor,
+  createDownloadGeneratedFileExecutor,
+  createDownloadMultipleFilesExecutor,
+  createGetDownloadInfoExecutor,
+  createListRecentDownloadsExecutor,
+  createWaitForDownloadExecutor,
+} from './executors/fileOperationsExecutors';
 import { NodeExecutorFn } from './types';
 
 export const PHASE5_SUPPORTED_NODE_TYPES = new Set<NodeType>([
@@ -151,6 +162,17 @@ export const SUPPORTED_EXECUTION_NODE_TYPES = new Set<NodeType>([
   'generate_csv',
   'generate_json',
   'generate_text_file',
+  'download_file',
+  'download_generated_file',
+  'download_multiple_files',
+  'wait_for_download',
+  'cancel_download',
+  'get_download_info',
+  'list_recent_downloads',
+  'delete_download_history',
+  'on_download_started',
+  'on_download_completed',
+  'on_download_failed',
 ]);
 
 export class NodeExecutorRegistry {
@@ -215,6 +237,17 @@ export class NodeExecutorRegistry {
     this.executors.set('generate_csv', executeGenerateCsvNode);
     this.executors.set('generate_json', executeGenerateJsonNode);
     this.executors.set('generate_text_file', executeGenerateTextFileNode);
+    this.executors.set('download_file', createDownloadFileExecutor(actions));
+    this.executors.set('download_generated_file', createDownloadGeneratedFileExecutor(actions));
+    this.executors.set('download_multiple_files', createDownloadMultipleFilesExecutor(actions));
+    this.executors.set('wait_for_download', createWaitForDownloadExecutor(actions));
+    this.executors.set('cancel_download', createCancelDownloadExecutor(actions));
+    this.executors.set('get_download_info', createGetDownloadInfoExecutor(actions));
+    this.executors.set('list_recent_downloads', createListRecentDownloadsExecutor(actions));
+    this.executors.set('delete_download_history', createDeleteDownloadHistoryExecutor(actions));
+    this.executors.set('on_download_started', createDownloadEventNodeExecutor(actions, 'download_started'));
+    this.executors.set('on_download_completed', createDownloadEventNodeExecutor(actions, 'download_completed'));
+    this.executors.set('on_download_failed', createDownloadEventNodeExecutor(actions, 'download_failed'));
   }
 
   hasExecutor(nodeType: NodeType): boolean {

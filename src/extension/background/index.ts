@@ -8,6 +8,8 @@ import { WorkflowEngine } from '../../core/execution/WorkflowEngine';
 import { preferencesManager } from '../../core/settings/preferences';
 import { workflowStorage } from '../../core/storage/adapter';
 import { validateWorkflow } from '../../core/workflow/validation';
+import { matchesDownloadEventFilter } from '../../services/downloads/DownloadEventManager';
+import { DownloadEventRecord, DownloadEventType } from '../../services/downloads/DownloadTypes';
 import {
   CONTEXT_MENU_CREATE_FOR_PAGE_ID,
   CONTEXT_MENU_DASHBOARD_ID,
@@ -141,9 +143,90 @@ async function notifySafely(title: string, message: string): Promise<void> {
   }
 }
 
+async function handleDownloadWorkflowTrigger(
+  eventType: DownloadEventType,
+  evt: DownloadEventRecord
+): Promise<void> {
+  const triggerNodeType =
+    eventType === 'download_started'
+      ? 'on_download_started'
+      : eventType === 'download_completed'
+      ? 'on_download_completed'
+      : 'on_download_failed';
+
+  try {
+    const workflows = await workflowStorage.listWorkflows();
+    for (const wf of workflows) {
+      const triggerNode = wf.nodes.find((n) => n.data?.nodeType === triggerNodeType);
+      if (!triggerNode) continue;
+
+      const cfg = (triggerNode.data?.config || {}) as Record<string, unknown>;
+      if (cfg.enabled === false) continue;
+
+      if (
+        !matchesDownloadEventFilter(evt, {
+          filenameContains:
+            typeof cfg.filenameFilter === 'string' ? cfg.filenameFilter : undefined,
+          urlContains: typeof cfg.urlFilter === 'string' ? cfg.urlFilter : undefined,
+          onlyQuickFlowDownloads: Boolean(cfg.onlyQuickFlowDownloads),
+        })
+      ) {
+        continue;
+      }
+
+      if (
+        evt.workflowId === wf.id ||
+        workflowEngine.downloads.events.isTriggerGuarded(wf.id, evt.browserDownloadId)
+      ) {
+        continue;
+      }
+
+      if (workflowEngine.isRunning() || workflowEngine.isPaused()) {
+        continue;
+      }
+
+      const releaseGuard = workflowEngine.downloads.events.markTriggerGuard(
+        wf.id,
+        evt.browserDownloadId
+      );
+      const outputVar =
+        typeof cfg.outputVariable === 'string' && cfg.outputVariable.trim()
+          ? cfg.outputVariable.trim()
+          : 'downloadEvent';
+
+      try {
+        await workflowEngine.startExecution(wf, {
+          mode: 'normal',
+          initialVariables: {
+            [outputVar]: {
+              eventType: evt.eventType,
+              downloadId: evt.quickFlowId || evt.browserDownloadId,
+              browserDownloadId: evt.browserDownloadId,
+              url: evt.url,
+              filename: evt.filename,
+              state: evt.state,
+              bytesReceived: evt.bytesReceived,
+              totalBytes: evt.totalBytes,
+              mimeType: evt.mimeType,
+              error: evt.error,
+              timestamp: evt.timestamp,
+            },
+            downloadId: evt.quickFlowId || evt.browserDownloadId,
+          },
+        });
+      } finally {
+        releaseGuard();
+      }
+    }
+  } catch {
+    // Isolate background trigger evaluation errors
+  }
+}
+
 async function initializeBackgroundInfrastructure(): Promise<void> {
   await updatePersistedState({ initializedAt: Date.now() });
   await ensureContextMenus();
+  await workflowEngine.downloads.init();
   await workflowEngine.recoverInterruptedExecution();
 
   try {
@@ -193,12 +276,46 @@ workflowEngine.subscribe((snapshot) => {
   }
 });
 
+// Broadcast live download queue & progress updates and optional desktop notifications
+workflowEngine.downloads.queue.subscribe((queue) => {
+  const envelope = createMessageEnvelope('DOWNLOAD_STATE_UPDATED', { queue });
+  void browserAdapter.runtime.sendMessage(envelope).catch(() => {
+    // Ignore when no UI view is open
+  });
+});
+
+workflowEngine.downloads.onNotification((evt) => {
+  void preferencesManager.load().then((prefs) => {
+    if (!prefs.notifications.browserNotificationsEnabled) return;
+    if (evt.kind === 'started' && !prefs.notifications.notifyOnDownloadStarted) return;
+    if (evt.kind === 'completed' && !prefs.notifications.notifyOnDownloadCompleted) return;
+    if (evt.kind === 'failed' && !prefs.notifications.notifyOnDownloadFailed) return;
+    if (evt.kind === 'batch_summary' && !prefs.notifications.downloadSummaryNotifications) return;
+
+    void browserAdapter.notifications?.show({
+      title: evt.title,
+      message: evt.message,
+    });
+  });
+});
+
+workflowEngine.downloads.events.subscribe('download_started', (evt) => {
+  void handleDownloadWorkflowTrigger('download_started', evt);
+});
+workflowEngine.downloads.events.subscribe('download_completed', (evt) => {
+  void handleDownloadWorkflowTrigger('download_completed', evt);
+});
+workflowEngine.downloads.events.subscribe('download_failed', (evt) => {
+  void handleDownloadWorkflowTrigger('download_failed', evt);
+});
+
 // 1. Register runtime message listener at top level (required for MV3 Service Worker wakeup)
 const handleMessage = createBackgroundMessageHandler({
   adapter: browserAdapter,
   storage: workflowStorage,
   getPersistedState,
   engine: workflowEngine,
+  downloadManager: workflowEngine.downloads,
 });
 
 browserAdapter.runtime.onMessage((message) => {

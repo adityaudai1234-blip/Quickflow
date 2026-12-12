@@ -52,6 +52,13 @@ export const EXTENSION_PERMISSION_CATALOG: PermissionDefinition[] = [
     featureImpact: 'Enables optional completion and error notifications in extension settings.',
   },
   {
+    name: 'downloads',
+    required: false,
+    kind: 'api',
+    description: 'Start, monitor, cancel, and manage browser downloads initiated by workflows.',
+    featureImpact: 'Required for File Operations download blocks, progress tracking, and download events.',
+  },
+  {
     name: 'https://*/*',
     required: false,
     kind: 'host',

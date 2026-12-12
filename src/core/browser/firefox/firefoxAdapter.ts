@@ -15,6 +15,7 @@ import {
 import { FirefoxPermissionsAdapter } from './firefoxPermissions';
 import { FirefoxStorageArea } from './firefoxStorage';
 import { FirefoxTabsAdapter } from './firefoxTabs';
+import { FirefoxDownloadsAdapter } from './firefoxDownloads';
 
 export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibilityAdapter {
   const browserNs = customBrowserNs ?? (globalThis as any).browser ?? (globalThis as any).chrome;
@@ -27,6 +28,7 @@ export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibili
 
   const tabs = new FirefoxTabsAdapter(browserNs);
   const permissions = new FirefoxPermissionsAdapter(browserNs);
+  const downloads = new FirefoxDownloadsAdapter(browserNs);
 
   const scripting: IBrowserScripting = {
     async executeScript<T = unknown>(injection: {
@@ -322,6 +324,7 @@ export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibili
     commands,
     runtime,
     notifications,
+    downloads,
 
     getBrowserInfo(): BrowserInfo {
       const manifest = runtime.getManifest();
@@ -348,6 +351,7 @@ export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibili
           commands: Boolean(browserNs?.commands),
           alarms: Boolean(browserNs?.alarms),
           notifications: Boolean(browserNs?.notifications),
+          downloads: Boolean(browserNs?.downloads),
         },
       };
     },
@@ -362,7 +366,7 @@ export function createFirefoxAdapter(customBrowserNs?: any): IBrowserCompatibili
           : ['storage', 'activeTab', 'contextMenus'],
         optionalPermissions: Array.isArray(manifest?.optional_permissions)
           ? (manifest.optional_permissions as string[])
-          : ['tabs', 'scripting', 'notifications'],
+          : ['tabs', 'scripting', 'notifications', 'downloads'],
         optionalHostPermissions: Array.isArray(manifest?.optional_host_permissions)
           ? (manifest.optional_host_permissions as string[])
           : ['https://*/*', 'http://*/*'],

@@ -50,6 +50,12 @@ const READ_ONLY_SAFE_TYPES = new Set<NodeType>([
   'generate_csv',
   'generate_json',
   'generate_text_file',
+  'wait_for_download',
+  'get_download_info',
+  'list_recent_downloads',
+  'on_download_started',
+  'on_download_completed',
+  'on_download_failed',
   'set_variable',
   'condition',
   'trigger',
@@ -151,6 +157,25 @@ export function assessNodeRetrySafety(
           ? 'Clicking an element or pagination control may trigger UI transitions or advance to the next page.'
           : 'Re-running navigation or multi-page pagination may reload or re-advance pages.',
       warning: 'Review the active tab page state before confirming retry.',
+    };
+  }
+
+  if (
+    nodeType === 'download_file' ||
+    nodeType === 'download_generated_file' ||
+    nodeType === 'download_multiple_files' ||
+    nodeType === 'cancel_download' ||
+    nodeType === 'delete_download_history'
+  ) {
+    return {
+      tier: 'conditional',
+      canRetry: true,
+      requiresConfirmation: true,
+      reason:
+        nodeType === 'cancel_download' || nodeType === 'delete_download_history'
+          ? 'Retrying this download management operation may modify active transfers or QuickFlow download history.'
+          : 'Retrying a file download may create an additional downloaded file in your Downloads folder depending on conflictAction.',
+      warning: 'Confirm before re-downloading or modifying transfer state.',
     };
   }
 
@@ -343,6 +368,28 @@ export function getErrorTroubleshootingSteps(code: ExecutionErrorCode): string[]
     case 'DATA_CONFLICT':
       return [
         'Conflicting field values were encountered while conflict strategy is set to "error". Choose keep_first, keep_last, or prefer_non_empty.',
+      ];
+    case 'DOWNLOAD_FAILED':
+    case 'DOWNLOAD_INTERRUPTED':
+      return [
+        'Verify the download URL is reachable (HTTP 200) and requires no missing browser session cookies.',
+        'Check network connectivity and target host permissions.',
+      ];
+    case 'DOWNLOAD_CANCELLED':
+      return [
+        'The download was cancelled by the user or a Cancel Download block.',
+      ];
+    case 'DOWNLOAD_TIMEOUT':
+      return [
+        'Increase timeoutMs in Download File / Wait for Download or disable waitForCompletion for very large files.',
+      ];
+    case 'FILE_SIZE_LIMIT_EXCEEDED':
+      return [
+        'Generated file exceeds QuickFlow’s 10 MB safety limit. Filter or split records before exporting.',
+      ];
+    case 'UNSUPPORTED_URL_SCHEME':
+      return [
+        'Only http:// and https:// URLs are permitted for Download File. Use Download Generated File for generated CSV/JSON/TXT exports.',
       ];
     default:
       return [

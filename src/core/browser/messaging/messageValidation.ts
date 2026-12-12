@@ -68,6 +68,13 @@ const VALID_MESSAGE_TYPES = new Set<QuickFlowMessageType>([
   'EXECUTE_RESOLVE_NEXT_PAGE_URL',
   'EXECUTE_WAIT_FOR_PAGE_CHANGE',
   'EXECUTE_INFINITE_SCROLL_STEP',
+  'GET_DOWNLOADS_STATE',
+  'CANCEL_DOWNLOAD',
+  'RETRY_DOWNLOAD',
+  'PAUSE_DOWNLOAD_QUEUE',
+  'RESUME_DOWNLOAD_QUEUE',
+  'CLEAR_DOWNLOAD_HISTORY',
+  'DOWNLOAD_STATE_UPDATED',
 ]);
 
 const FORBIDDEN_URL_PROTOCOLS = ['javascript:', 'data:', 'vbscript:', 'file:'];
@@ -204,7 +211,7 @@ export function validateMessagePayload(
       const view = (payload as { view?: unknown }).view;
       if (
         view !== undefined &&
-        !['canvas', 'workflows', 'templates', 'settings', 'logs', 'running', 'history'].includes(String(view))
+        !['canvas', 'workflows', 'templates', 'settings', 'logs', 'running', 'history', 'downloads'].includes(String(view))
       ) {
         return { valid: false, error: 'Invalid editor view specified' };
       }
@@ -1290,6 +1297,95 @@ export function validateMessagePayload(
               : 500,
         },
       };
+    }
+
+    case 'PAUSE_DOWNLOAD_QUEUE':
+    case 'RESUME_DOWNLOAD_QUEUE': {
+      return { valid: true, data: undefined };
+    }
+
+    case 'GET_DOWNLOADS_STATE': {
+      if (payload === undefined || payload === null) {
+        return { valid: true, data: {} };
+      }
+      if (typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'GET_DOWNLOADS_STATE payload must be an object' };
+      }
+      const p = payload as Record<string, unknown>;
+      return {
+        valid: true,
+        data: {
+          state:
+            p.state === 'in_progress' ||
+            p.state === 'completed' ||
+            p.state === 'failed' ||
+            p.state === 'cancelled'
+              ? p.state
+              : 'all',
+          limit: typeof p.limit === 'number' ? Math.min(Math.max(Math.floor(p.limit), 1), 250) : 100,
+          includeBrowserHistory: Boolean(p.includeBrowserHistory),
+        },
+      };
+    }
+
+    case 'CANCEL_DOWNLOAD': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'CANCEL_DOWNLOAD requires downloadId' };
+      }
+      const id = (payload as { downloadId?: unknown }).downloadId;
+      if (
+        (typeof id !== 'string' || !id.trim()) &&
+        (typeof id !== 'number' || !Number.isInteger(id) || id < 0)
+      ) {
+        return { valid: false, error: 'CANCEL_DOWNLOAD requires a valid string or numeric downloadId' };
+      }
+      return { valid: true, data: { downloadId: typeof id === 'string' ? id.trim() : id } };
+    }
+
+    case 'RETRY_DOWNLOAD': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'RETRY_DOWNLOAD requires downloadId' };
+      }
+      const id = (payload as { downloadId?: unknown }).downloadId;
+      if (typeof id !== 'string' || !id.trim()) {
+        return { valid: false, error: 'RETRY_DOWNLOAD requires a valid string downloadId' };
+      }
+      return { valid: true, data: { downloadId: id.trim() } };
+    }
+
+    case 'CLEAR_DOWNLOAD_HISTORY': {
+      if (payload === undefined || payload === null) {
+        return { valid: true, data: {} };
+      }
+      if (typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'CLEAR_DOWNLOAD_HISTORY payload must be an object' };
+      }
+      const p = payload as Record<string, unknown>;
+      return {
+        valid: true,
+        data: {
+          downloadId:
+            typeof p.downloadId === 'string' || typeof p.downloadId === 'number'
+              ? p.downloadId
+              : undefined,
+          status:
+            p.status === 'completed' || p.status === 'failed' || p.status === 'cancelled'
+              ? p.status
+              : undefined,
+          eraseBrowserHistory: Boolean(p.eraseBrowserHistory),
+        },
+      };
+    }
+
+    case 'DOWNLOAD_STATE_UPDATED': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'DOWNLOAD_STATE_UPDATED requires a queue snapshot' };
+      }
+      const q = (payload as { queue?: unknown }).queue;
+      if (!q || typeof q !== 'object') {
+        return { valid: false, error: 'DOWNLOAD_STATE_UPDATED missing queue snapshot' };
+      }
+      return { valid: true, data: payload };
     }
 
     default:

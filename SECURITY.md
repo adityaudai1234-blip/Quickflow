@@ -10,7 +10,7 @@ QuickFlow is designed as a **local-first, privacy-respecting browser extension**
 ## Permission Model (Least Privilege)
 
 - **Required Install Permissions**: Only `storage`, `activeTab`, and `contextMenus` are requested at install time.
-- **Optional Permissions**: `tabs`, `scripting`, `notifications`, and `https://*/*` / `http://*/*` host access are declared as optional permissions and requested only when enabled or required by the user.
+- **Optional Permissions**: `tabs`, `scripting`, `notifications`, `downloads`, and `https://*/*` / `http://*/*` host access are declared as optional permissions and requested only when enabled or required by the user.
 
 ## Safe Execution & Input Hardening
 
@@ -33,6 +33,11 @@ QuickFlow is designed as a **local-first, privacy-respecting browser extension**
   - **ReDoS & Prototype-Pollution Guards**: `validateSafeRegex()` blocks catastrophic nested quantifiers and long backreferences in custom regex rules (`clean_text`, `replace_text`, `extract_text_patterns`, `filter_records`), while `SafePathAndRegex` blocks `__proto__`, `constructor`, and `prototype` keys across nested dot-path reads/writes and grouping keys.
   - **Strict Date & Filename Validation**: `format_dates` requires an explicit input format and rejects impossible calendar dates rather than guessing ambiguous `DD/MM/YYYY` vs `MM/DD/YYYY` strings; export generators reject path separators (`/`, `\`), `..` traversal, and control characters in filenames (`INVALID_FILENAME`).
   - **Bounded Memory & Log Hygiene**: Transformation arrays are bounded (25,000 records max; preview truncated at 20 items; generated export content capped cleanly) and export nodes log only compact file metadata (`filename`, `mimeType`, `size`, `format`) rather than dumping multi-megabyte CSV/JSON payloads into logs.
+- **Safe File Operations & Downloads (Phase 15)**:
+  - **Least-Privilege Downloads Access**: Browser download operations require explicit user grant of the optional `downloads` permission (`optional_permissions: ["downloads"]`). History queries never scan browser-wide downloads silently unless `includeBrowserHistory: true` is opted into.
+  - **URL Scheme & Path Traversal Blocking**: Remote URL downloads permit only `http://` and `https://` URLs (rejecting `file:`, `javascript:`, `data:`, and `blob:` schemes). Subfolders and filenames stay strictly relative inside the browser's Downloads directory; absolute paths, `..` traversal segments, Windows reserved filenames (`CON`, `NUL`, etc.), control characters, and oversized (>200 chars) paths are rejected.
+  - **No Disk File Deletion or Auto-Opening**: QuickFlow never calls `downloads.removeFile()` or `downloads.open()`—downloaded files on disk are never deleted or auto-executed, and `delete_download_history` removes metadata records only.
+  - **Bounded Payloads & Recursion Guards**: Generated CSV/JSON/TXT download payloads are capped at 10 MB, and `DownloadEventManager` attaches a recursion guard to prevent download trigger workflows from re-triggering themselves infinitely.
 
 ## Reporting Security Issues
 

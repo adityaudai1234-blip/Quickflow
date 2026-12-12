@@ -1105,6 +1105,51 @@ function classifyLegacyTemplate(id: string): {
         expectedBehavior:
           'Converts extracted product prices, groups records by category, aggregates totals/averages, and generates product-report.json.',
       };
+    case 'tmpl_phase15_extract_products_download_csv':
+      return {
+        category: 'Productivity',
+        icon: 'FileDown',
+        featured: true,
+        popularityScore: 99,
+        expectedBehavior:
+          'Extracts products, cleans text spacing, formats products.csv, and saves the file into Downloads/quickflow/exports.',
+      };
+    case 'tmpl_phase15_extract_records_download_json':
+      return {
+        category: 'Productivity',
+        icon: 'FileDown',
+        featured: true,
+        popularityScore: 97,
+        expectedBehavior:
+          'Extracts structured records, generates report.json, and downloads it safely into Downloads/quickflow/reports.',
+      };
+    case 'tmpl_phase15_extract_images_batch_download':
+      return {
+        category: 'Data Extraction',
+        icon: 'FolderDown',
+        featured: true,
+        popularityScore: 98,
+        expectedBehavior:
+          'Extracts webpage image URLs and batch-downloads unique files with bounded concurrency.',
+      };
+    case 'tmpl_phase15_download_url_wait_check':
+      return {
+        category: 'Conditional Automation',
+        icon: 'Download',
+        featured: true,
+        popularityScore: 95,
+        expectedBehavior:
+          'Starts an async file download, waits for completion, and branches based on the final download status.',
+      };
+    case 'tmpl_phase15_download_completed_trigger':
+      return {
+        category: 'Conditional Automation',
+        icon: 'BellRing',
+        featured: false,
+        popularityScore: 92,
+        expectedBehavior:
+          'Triggers when a matching QuickFlow download completes and inspects recent completed download records.',
+      };
     default:
       return {
         category: 'Productivity',

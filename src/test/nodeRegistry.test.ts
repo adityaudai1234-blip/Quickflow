@@ -63,6 +63,17 @@ describe('Node Registry', () => {
     'generate_csv',
     'generate_json',
     'generate_text_file',
+    'download_file',
+    'download_generated_file',
+    'download_multiple_files',
+    'wait_for_download',
+    'cancel_download',
+    'get_download_info',
+    'list_recent_downloads',
+    'delete_download_history',
+    'on_download_started',
+    'on_download_completed',
+    'on_download_failed',
     'set_variable',
     'condition',
     'loop',
@@ -71,9 +82,9 @@ describe('Node Registry', () => {
     'end',
   ];
 
-  it('contains all 60 node types registered through Phase 14', () => {
+  it('contains all 71 node types registered through Phase 15', () => {
     const registeredTypes = Object.keys(NODE_REGISTRY);
-    expect(registeredTypes).toHaveLength(60);
+    expect(registeredTypes).toHaveLength(71);
     expectedTypes.forEach((type) => {
       expect(registeredTypes).toContain(type);
       expect(isValidNodeType(type)).toBe(true);
@@ -116,7 +127,7 @@ describe('Node Registry', () => {
     expect(paginationLoopDef.handles.outputs.map((h) => h.id)).toEqual(['body', 'complete']);
   });
 
-  it('has functional summary formatters for all 60 node types', () => {
+  it('has functional summary formatters for all 71 node types', () => {
     getAllNodeDefinitions().forEach((def) => {
       expect(typeof def.summaryFormatter).toBe('function');
       const summary = def.summaryFormatter(def.defaultConfig);
@@ -192,6 +203,23 @@ describe('Node Registry', () => {
     ];
     phase14Types.forEach((t) => {
       expect(getNodeDefinition(t).category).toBe('data_transformation');
+    });
+
+    const phase15Types: NodeType[] = [
+      'download_file',
+      'download_generated_file',
+      'download_multiple_files',
+      'wait_for_download',
+      'cancel_download',
+      'get_download_info',
+      'list_recent_downloads',
+      'delete_download_history',
+      'on_download_started',
+      'on_download_completed',
+      'on_download_failed',
+    ];
+    phase15Types.forEach((t) => {
+      expect(getNodeDefinition(t).category).toBe('file_operations');
     });
 
     expect(getNodeDefinition('condition').category).toBe('logic');

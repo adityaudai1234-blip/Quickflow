@@ -15,6 +15,7 @@ import { LogsView } from './features/logs/LogsView';
 import { RunningView } from './features/running/RunningView';
 import { WorkflowsDashboard } from './features/workflows/WorkflowsDashboard';
 import { HistoryView } from './features/history/HistoryView';
+import { DownloadsDashboardView } from './features/downloads/DownloadsDashboardView';
 import { DebuggerPanel } from './components/debugger/DebuggerPanel';
 import { TemplatesLibraryView } from './components/templates/TemplatesLibraryView';
 
@@ -45,6 +46,7 @@ import { useExecutionStore } from './state/executionStore';
 import { useDebugStore } from './state/debugStore';
 import { usePreferencesStore } from './state/preferencesStore';
 import { useTemplateStore } from './state/templateStore';
+import { useDownloadsStore } from './state/downloadsStore';
 import {
   SHORTCUT_DEFINITIONS,
   ShortcutActionId,
@@ -88,6 +90,8 @@ export default function App() {
           setActiveNav('templates');
         } else if (requestedView === 'history') {
           setActiveNav('history');
+        } else if (requestedView === 'downloads') {
+          setActiveNav('downloads');
         } else if (requestedView === 'logs') {
           setActiveNav('canvas');
           setActiveTab('logs');
@@ -124,15 +128,21 @@ export default function App() {
     initWorkflow();
   }, [loadWorkflow, setActiveNav, setActiveTab, setSettingsModalOpen, setBrowserTarget]);
 
-  // Synchronize live workflow execution updates and initialize preferences/templates/debug state
+  // Synchronize live workflow execution & download updates and initialize preferences/templates/debug state
   useEffect(() => {
     const { subscribeToRuntimeUpdates, syncFromBackground } = useExecutionStore.getState();
-    const unsubscribe = subscribeToRuntimeUpdates();
+    const unsubscribeExec = subscribeToRuntimeUpdates();
+    const downloadsStore = useDownloadsStore.getState();
+    const unsubscribeDownloads = downloadsStore.subscribeToRuntimeUpdates();
     void syncFromBackground();
+    void downloadsStore.refreshState();
     void useDebugStore.getState().initDebugState();
     void usePreferencesStore.getState().initPreferences();
     void useTemplateStore.getState().initTemplates();
-    return () => unsubscribe();
+    return () => {
+      unsubscribeExec();
+      unsubscribeDownloads();
+    };
   }, []);
 
   // Synchronize dark mode class to html element
@@ -326,6 +336,8 @@ export default function App() {
                 <TemplatesLibraryView />
               ) : activeNav === 'history' ? (
                 <HistoryView />
+              ) : activeNav === 'downloads' ? (
+                <DownloadsDashboardView />
               ) : (
                 <>
                   {activeTab === 'editor' && (

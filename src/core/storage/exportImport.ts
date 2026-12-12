@@ -116,6 +116,27 @@ export function inferRequiredPermissionsFromNodes(nodes: WorkflowNode[]): string
       perms.add('activeTab');
       perms.add('scripting');
     }
+
+    if (
+      nodeType === 'download_file' ||
+      nodeType === 'download_generated_file' ||
+      nodeType === 'download_multiple_files' ||
+      nodeType === 'wait_for_download' ||
+      nodeType === 'cancel_download' ||
+      nodeType === 'get_download_info' ||
+      nodeType === 'list_recent_downloads' ||
+      nodeType === 'delete_download_history' ||
+      nodeType === 'on_download_started' ||
+      nodeType === 'on_download_completed' ||
+      nodeType === 'on_download_failed'
+    ) {
+      perms.add('downloads');
+      if (nodeType === 'download_file' || nodeType === 'download_multiple_files') {
+        const rawUrl = String(cfg.url || '').trim().toLowerCase();
+        if (rawUrl.startsWith('http://')) perms.add('http://*/*');
+        else if (rawUrl.startsWith('https://') || rawUrl.includes('{{')) perms.add('https://*/*');
+      }
+    }
   }
 
   return Array.from(perms);

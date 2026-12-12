@@ -55,6 +55,15 @@ import {
   GenerateCsvConfig,
   GenerateJsonConfig,
   GenerateTextFileConfig,
+  DownloadFileConfig,
+  DownloadGeneratedFileConfig,
+  DownloadMultipleFilesConfig,
+  WaitForDownloadConfig,
+  CancelDownloadConfig,
+  GetDownloadInfoConfig,
+  ListRecentDownloadsConfig,
+  DeleteDownloadHistoryConfig,
+  DownloadEventTriggerConfig,
   SetVariableConfig,
   ConditionConfig,
   LoopConfig,
@@ -106,6 +115,7 @@ export function normalizeCategory(
   | 'structured_data'
   | 'pagination'
   | 'data_transformation'
+  | 'file_operations'
   | 'logic' {
   switch (category) {
     case 'flow':
@@ -125,6 +135,8 @@ export function normalizeCategory(
       return 'pagination';
     case 'data_transformation':
       return 'data_transformation';
+    case 'file_operations':
+      return 'file_operations';
     case 'logic':
     case 'control':
       return 'logic';
@@ -141,6 +153,7 @@ export const CATEGORY_METADATA: Record<
   | 'structured_data'
   | 'pagination'
   | 'data_transformation'
+  | 'file_operations'
   | 'logic',
   { label: string; description: string; color: string; badge: string }
 > = {
@@ -185,6 +198,12 @@ export const CATEGORY_METADATA: Record<
     description: 'Clean, filter, sort, reshape, format, map columns, and generate CSV/JSON/TXT exports locally',
     color: 'cyan',
     badge: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950/70 dark:text-cyan-300',
+  },
+  file_operations: {
+    label: 'File Operations',
+    description: 'Download files and generated exports, manage queue concurrency, monitor completion, and react to download events',
+    color: 'blue',
+    badge: 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300',
   },
   logic: {
     label: 'Logic',
@@ -2383,6 +2402,350 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     },
     summaryFormatter: (cfg: GenerateTextFileConfig) =>
       `TXT(${cfg.filename || 'export.txt'}) → $${cfg.variableName || 'textContent'}`,
+  },
+
+  // File Operations Category (Phase 15)
+  download_file: {
+    type: 'download_file',
+    label: 'Download File',
+    shortLabel: 'Download',
+    description: 'Downloads a file from a validated HTTP/HTTPS URL into browser Downloads with optional subfolder and completion waiting.',
+    category: 'file_operations',
+    icon: 'Download',
+    color: {
+      bg: 'bg-blue-500/10 dark:bg-blue-500/20',
+      border: 'border-blue-500/30 dark:border-blue-500/40',
+      accent: 'text-blue-600 dark:text-blue-400',
+      text: 'text-blue-950 dark:text-blue-100',
+      badge: 'bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300',
+    },
+    defaultConfig: {
+      url: 'https://example.com/report.pdf',
+      filename: '',
+      subfolder: '',
+      conflictAction: 'uniquify',
+      saveAs: false,
+      waitForCompletion: true,
+      timeoutMs: 60000,
+      variableName: 'downloadResult',
+      idVariableName: 'downloadId',
+    } as DownloadFileConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: DownloadFileConfig) => {
+      const target = cfg.filename || (cfg.url ? cfg.url.replace(/^https?:\/\//, '') : 'URL');
+      const short = target.length > 22 ? `${target.slice(0, 19)}...` : target;
+      return `DL(${short}) → $${cfg.variableName || 'downloadResult'}`;
+    },
+  },
+
+  download_generated_file: {
+    type: 'download_generated_file',
+    label: 'Download Generated File',
+    shortLabel: 'Save Export',
+    description: 'Downloads Phase 14 GeneratedFileData (CSV, JSON, TXT) or text variables safely with automatic resource cleanup.',
+    category: 'file_operations',
+    icon: 'FileDown',
+    color: {
+      bg: 'bg-blue-500/10 dark:bg-blue-500/20',
+      border: 'border-blue-500/30 dark:border-blue-500/40',
+      accent: 'text-blue-600 dark:text-blue-400',
+      text: 'text-blue-950 dark:text-blue-100',
+      badge: 'bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300',
+    },
+    defaultConfig: {
+      sourceMode: 'generated_file',
+      fileVariableName: 'generatedFile',
+      contentVariableName: '',
+      format: 'csv',
+      filename: '',
+      subfolder: '',
+      includeBom: false,
+      conflictAction: 'uniquify',
+      saveAs: false,
+      waitForCompletion: true,
+      timeoutMs: 60000,
+      variableName: 'downloadResult',
+      idVariableName: 'downloadId',
+    } as DownloadGeneratedFileConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: DownloadGeneratedFileConfig) => {
+      const src = cfg.sourceMode === 'variable_content' ? cfg.contentVariableName || 'content' : cfg.fileVariableName || 'generatedFile';
+      return `Save $${src}${cfg.filename ? ` (${cfg.filename})` : ''} → $${cfg.variableName || 'downloadResult'}`;
+    },
+  },
+
+  download_multiple_files: {
+    type: 'download_multiple_files',
+    label: 'Download Multiple Files',
+    shortLabel: 'Batch DL',
+    description: 'Queues and downloads an array of extracted URLs or record objects with bounded concurrency and per-item failure policy.',
+    category: 'file_operations',
+    icon: 'Files',
+    color: {
+      bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
+      border: 'border-indigo-500/30 dark:border-indigo-500/40',
+      accent: 'text-indigo-600 dark:text-indigo-400',
+      text: 'text-indigo-950 dark:text-indigo-100',
+      badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'extractedImages',
+      urlField: 'src',
+      filenameField: '',
+      subfolder: 'quickflow-batch',
+      conflictAction: 'uniquify',
+      maxConcurrency: 2,
+      waitForAll: true,
+      timeoutMs: 60000,
+      failurePolicy: 'continue',
+      deduplicateUrls: true,
+      variableName: 'multipleDownloadResults',
+      completedVariableName: 'completedDownloads',
+      failedVariableName: 'failedDownloads',
+    } as DownloadMultipleFilesConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: DownloadMultipleFilesConfig) =>
+      `Batch($${cfg.sourceVariable || 'items'}, x${cfg.maxConcurrency || 2}) → $${cfg.variableName || 'multipleDownloadResults'}`,
+  },
+
+  wait_for_download: {
+    type: 'wait_for_download',
+    label: 'Wait for Download',
+    shortLabel: 'Wait DL',
+    description: 'Waits for an asynchronous or queued download to complete, fail, or cancel within a timeout.',
+    category: 'file_operations',
+    icon: 'Clock',
+    color: {
+      bg: 'bg-amber-500/10 dark:bg-amber-500/20',
+      border: 'border-amber-500/30 dark:border-amber-500/40',
+      accent: 'text-amber-600 dark:text-amber-400',
+      text: 'text-amber-950 dark:text-amber-100',
+      badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300',
+    },
+    defaultConfig: {
+      downloadId: '{{downloadId}}',
+      timeoutMs: 60000,
+      failOnError: true,
+      variableName: 'downloadResult',
+      statusVariableName: 'downloadStatus',
+    } as WaitForDownloadConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: WaitForDownloadConfig) =>
+      `Wait(${cfg.downloadId || '{{downloadId}}'}) → $${cfg.variableName || 'downloadResult'}`,
+  },
+
+  cancel_download: {
+    type: 'cancel_download',
+    label: 'Cancel Download',
+    shortLabel: 'Cancel DL',
+    description: 'Cancels a queued or active download without deleting completed files already saved on disk.',
+    category: 'file_operations',
+    icon: 'XCircle',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      downloadId: '{{downloadId}}',
+      variableName: 'cancelResult',
+      ignoreIfCompleted: true,
+    } as CancelDownloadConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: CancelDownloadConfig) => `Cancel(${cfg.downloadId || '{{downloadId}}'})`,
+  },
+
+  get_download_info: {
+    type: 'get_download_info',
+    label: 'Get Download Info',
+    shortLabel: 'DL Info',
+    description: 'Reads live byte progress, transfer speed, ETA, filename, and status for a tracked download ID.',
+    category: 'file_operations',
+    icon: 'Info',
+    color: {
+      bg: 'bg-sky-500/10 dark:bg-sky-500/20',
+      border: 'border-sky-500/30 dark:border-sky-500/40',
+      accent: 'text-sky-600 dark:text-sky-400',
+      text: 'text-sky-950 dark:text-sky-100',
+      badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+    },
+    defaultConfig: {
+      downloadId: '{{downloadId}}',
+      variableName: 'downloadInfo',
+      progressVariableName: 'downloadProgress',
+      statusVariableName: 'downloadStatus',
+    } as GetDownloadInfoConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: GetDownloadInfoConfig) =>
+      `Info(${cfg.downloadId || '{{downloadId}}'}) → $${cfg.variableName || 'downloadInfo'}`,
+  },
+
+  list_recent_downloads: {
+    type: 'list_recent_downloads',
+    label: 'List Recent Downloads',
+    shortLabel: 'List DL',
+    description: 'Queries recent QuickFlow download records (or opt-in browser download history) into a variable array.',
+    category: 'file_operations',
+    icon: 'History',
+    color: {
+      bg: 'bg-teal-500/10 dark:bg-teal-500/20',
+      border: 'border-teal-500/30 dark:border-teal-500/40',
+      accent: 'text-teal-600 dark:text-teal-400',
+      text: 'text-teal-950 dark:text-teal-100',
+      badge: 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300',
+    },
+    defaultConfig: {
+      limit: 20,
+      stateFilter: 'all',
+      workflowOnly: false,
+      includeBrowserHistory: false,
+      variableName: 'downloadHistory',
+    } as ListRecentDownloadsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ListRecentDownloadsConfig) =>
+      `Recent(${cfg.stateFilter || 'all'}, max ${cfg.limit ?? 20}) → $${cfg.variableName || 'downloadHistory'}`,
+  },
+
+  delete_download_history: {
+    type: 'delete_download_history',
+    label: 'Delete Download History',
+    shortLabel: 'Clear History',
+    description: 'Removes QuickFlow download history entries (or browser history metadata when opted in). Never deletes files on disk.',
+    category: 'file_operations',
+    icon: 'Trash2',
+    color: {
+      bg: 'bg-slate-500/10 dark:bg-slate-500/20',
+      border: 'border-slate-500/30 dark:border-slate-500/40',
+      accent: 'text-slate-600 dark:text-slate-400',
+      text: 'text-slate-950 dark:text-slate-100',
+      badge: 'bg-slate-100 text-slate-800 dark:bg-slate-900/60 dark:text-slate-300',
+    },
+    defaultConfig: {
+      scope: 'completed',
+      downloadId: '',
+      olderThanHours: 24,
+      eraseBrowserHistory: false,
+      variableName: 'historyCleanupResult',
+    } as DeleteDownloadHistoryConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: DeleteDownloadHistoryConfig) =>
+      `Clear history (${cfg.scope || 'completed'})`,
+  },
+
+  on_download_started: {
+    type: 'on_download_started',
+    label: 'On Download Started',
+    shortLabel: 'On DL Start',
+    description: 'Triggers when a download starts (or waits mid-workflow) matching optional filename/URL filters.',
+    category: 'file_operations',
+    icon: 'Play',
+    color: {
+      bg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
+      border: 'border-emerald-500/30 dark:border-emerald-500/40',
+      accent: 'text-emerald-600 dark:text-emerald-400',
+      text: 'text-emerald-950 dark:text-emerald-100',
+      badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
+    },
+    defaultConfig: {
+      enabled: true,
+      filenameFilter: '',
+      urlFilter: '',
+      onlyQuickFlowDownloads: true,
+      timeoutMs: 30000,
+      outputVariable: 'downloadEvent',
+    } as DownloadEventTriggerConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: DownloadEventTriggerConfig) =>
+      `On Started${cfg.filenameFilter ? ` (${cfg.filenameFilter})` : ''} → $${cfg.outputVariable || 'downloadEvent'}`,
+  },
+
+  on_download_completed: {
+    type: 'on_download_completed',
+    label: 'On Download Completed',
+    shortLabel: 'On DL Done',
+    description: 'Triggers when a download finishes cleanly (or waits mid-workflow) matching optional filename/URL filters.',
+    category: 'file_operations',
+    icon: 'CheckCircle2',
+    color: {
+      bg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
+      border: 'border-emerald-500/30 dark:border-emerald-500/40',
+      accent: 'text-emerald-600 dark:text-emerald-400',
+      text: 'text-emerald-950 dark:text-emerald-100',
+      badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
+    },
+    defaultConfig: {
+      enabled: true,
+      filenameFilter: '',
+      urlFilter: '',
+      onlyQuickFlowDownloads: true,
+      timeoutMs: 30000,
+      outputVariable: 'downloadEvent',
+    } as DownloadEventTriggerConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: DownloadEventTriggerConfig) =>
+      `On Completed${cfg.filenameFilter ? ` (${cfg.filenameFilter})` : ''} → $${cfg.outputVariable || 'downloadEvent'}`,
+  },
+
+  on_download_failed: {
+    type: 'on_download_failed',
+    label: 'On Download Failed',
+    shortLabel: 'On DL Fail',
+    description: 'Triggers when a download is interrupted or cancelled matching optional filename/URL filters.',
+    category: 'file_operations',
+    icon: 'AlertTriangle',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      enabled: true,
+      filenameFilter: '',
+      urlFilter: '',
+      onlyQuickFlowDownloads: true,
+      timeoutMs: 30000,
+      outputVariable: 'downloadEvent',
+    } as DownloadEventTriggerConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: DownloadEventTriggerConfig) =>
+      `On Failed${cfg.filenameFilter ? ` (${cfg.filenameFilter})` : ''} → $${cfg.outputVariable || 'downloadEvent'}`,
   },
 };
 

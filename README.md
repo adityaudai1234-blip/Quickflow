@@ -31,7 +31,7 @@
 
 - [Overview](#overview)
 - [Core Capabilities](#core-capabilities)
-- [Supported Automation Nodes (60 Blocks)](#supported-automation-nodes-60-blocks)
+- [Supported Automation Nodes (71 Blocks)](#supported-automation-nodes-71-blocks)
 - [Prerequisites](#prerequisites)
 - [Local Development Setup](#local-development-setup)
 - [Build Commands & Artifacts](#build-commands--artifacts)
@@ -72,11 +72,12 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 - **Dynamic Variables & Control Flow**: Typed workflow variables, `{{variable}}` template interpolation across URLs/selectors/text, expression & multi-rule `AND`/`OR` conditions, `count` / `while` / `for_each` / `elements` loops, plus `Break Loop` and `Continue Loop` signals.
 - **Step-by-Step Debugger & Recovery**: Breakpoints on individual nodes, step-over execution, pause/resume/stop controls, single-node testing, live variable & node I/O inspection, execution history timeline, and checkpoint snapshot recovery if a Service Worker restarts mid-run.
 - **Templates, Productivity & Organization**: Pre-built reusable template library with category filtering & search, folders/tags/favorites, workflow duplication, versioned schema JSON import/export with integrity checks, and configurable user settings.
-- **Cross-Browser Extension Infrastructure**: Separate Chrome MV3 (`chrome-dist/`) and Firefox MV3 (`firefox-dist/`) production distributions, optional permission prompts (`tabs`, `scripting`, `notifications`, hosts), popup launcher, context menus, and global browser shortcuts.
+- **File Operations & Download Management (Phase 15)**: Download URLs or local CSV/JSON/TXT `GeneratedFileData` files cleanly into the user's Downloads directory via `optional_permissions: ["downloads"]`, run bounded-concurrency batch downloads, monitor live transfer progress in the **Downloads** dashboard, pause/resume queues, cancel or retry transfers, listen for `on_download_started` / `on_download_completed` / `on_download_failed` events, and clean history metadata without ever touching files on disk.
+- **Cross-Browser Extension Infrastructure**: Separate Chrome MV3 (`chrome-dist/`) and Firefox MV3 (`firefox-dist/`) production distributions, optional permission prompts (`tabs`, `scripting`, `notifications`, `downloads`, hosts), popup launcher, context menus, and global browser shortcuts.
 
 ---
 
-## Supported Automation Nodes (60 Blocks)
+## Supported Automation Nodes (71 Blocks)
 
 | Category | Node Type | Key | Summary |
 | :--- | :--- | :--- | :--- |
@@ -136,6 +137,17 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 | **Data Transformation** | **Generate CSV** | `generate_csv` | Generates RFC-4180 CSV content + `GeneratedFileData` metadata with custom delimiter, quoting, BOM, and flattening. |
 | **Data Transformation** | **Generate JSON** | `generate_json` | Serializes filtered/flattened JSON payloads (pretty or compact) + `GeneratedFileData` metadata locally. |
 | **Data Transformation** | **Generate Text File** | `generate_text_file` | Generates UTF-8 text reports from static text, variables, templates, or `{{field}}` record layouts. |
+| **File Operations** | **Download File** | `download_file` | Downloads a static or `{{var}}` URL safely inside the browser's Downloads directory with optional completion wait. |
+| **File Operations** | **Download Generated File** | `download_generated_file` | Downloads Phase 14 `GeneratedFileData` (CSV/JSON/TXT) or raw variable text (Chrome SW uses Base64 `data:` fallback cleanly). |
+| **File Operations** | **Download Multiple Files** | `download_multiple_files` | Batch-downloads extracted URL arrays with bounded concurrency (1–5), URL deduplication, and `continue`/`stop`/`fail_workflow` policies. |
+| **File Operations** | **Wait For Download** | `wait_for_download` | Waits for an active or queued download ID to settle cleanly with configurable timeout. |
+| **File Operations** | **Cancel Download** | `cancel_download` | Cancels an active or queued workflow download by ID cleanly. |
+| **File Operations** | **Get Download Info** | `get_download_info` | Inspects current status, bytes received, total bytes, speed, ETA, and error metadata for a download ID. |
+| **File Operations** | **List Recent Downloads** | `list_recent_downloads` | Lists recent QuickFlow-tracked downloads (with explicit opt-in for browser-wide history). |
+| **File Operations** | **Delete Download History** | `delete_download_history` | Removes download history metadata only — downloaded files on disk are never deleted. |
+| **File Operations** | **On Download Started** | `on_download_started` | Triggers a workflow or waits mid-flow when a matching download starts. |
+| **File Operations** | **On Download Completed** | `on_download_completed` | Triggers a workflow or waits mid-flow when a matching download completes cleanly. |
+| **File Operations** | **On Download Failed** | `on_download_failed` | Triggers a workflow or waits mid-flow when a matching download fails or is interrupted. |
 | **Logic** | **Condition** | `condition` | Branches execution into `True` or `False` handles using single rules, `AND`/`OR` rule groups, or safe expressions. |
 | **Logic** | **Loop** | `loop` | Iterates `Body` -> `Exit` across fixed `count`, `while` rules, `for_each` arrays, or live DOM element collections. |
 | **Logic** | **Break Loop** | `break` | Immediately exits the nearest enclosing `Loop` or `Pagination Loop` block and continues from its `Exit` handle. |

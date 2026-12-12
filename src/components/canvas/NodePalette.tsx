@@ -26,6 +26,7 @@ type PaletteFilter =
   | 'structured_data'
   | 'pagination'
   | 'data_transformation'
+  | 'file_operations'
   | 'variables'
   | 'logic'
   | 'loops'
@@ -108,6 +109,23 @@ const PALETTE_FILTERS: Array<{ id: PaletteFilter; label: string; types?: NodeTyp
       'generate_csv',
       'generate_json',
       'generate_text_file',
+    ],
+  },
+  {
+    id: 'file_operations',
+    label: 'File Operations',
+    types: [
+      'download_file',
+      'download_generated_file',
+      'download_multiple_files',
+      'wait_for_download',
+      'cancel_download',
+      'get_download_info',
+      'list_recent_downloads',
+      'delete_download_history',
+      'on_download_started',
+      'on_download_completed',
+      'on_download_failed',
     ],
   },
   { id: 'variables', label: 'Variables', types: ['set_variable'] },

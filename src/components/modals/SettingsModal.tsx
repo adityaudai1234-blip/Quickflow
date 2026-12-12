@@ -405,6 +405,26 @@ export const SettingsModal: React.FC = () => {
                     label: 'Notify on Workflow Errors',
                     desc: 'Alert when an action block fails or times out',
                   },
+                  {
+                    key: 'notifyOnDownloadStarted' as const,
+                    label: 'Notify on Download Started',
+                    desc: 'Alert when a workflow starts a file download',
+                  },
+                  {
+                    key: 'notifyOnDownloadCompleted' as const,
+                    label: 'Notify on Download Completed',
+                    desc: 'Alert when a workflow download completes successfully',
+                  },
+                  {
+                    key: 'notifyOnDownloadFailed' as const,
+                    label: 'Notify on Download Failed',
+                    desc: 'Alert when a file download is interrupted or fails',
+                  },
+                  {
+                    key: 'downloadSummaryNotifications' as const,
+                    label: 'Batch Download Summary Alerts',
+                    desc: 'Show a consolidated summary notification for multi-file batches',
+                  },
                 ].map((item) => (
                   <label key={item.key} className="flex items-center justify-between gap-3 cursor-pointer">
                     <div>
@@ -793,8 +813,13 @@ export const SettingsModal: React.FC = () => {
 
           {activeTab === 'privacy' && (
             <div className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-[11px] text-emerald-900 dark:text-emerald-200">
-                QuickFlow operates strictly locally inside your browser storage—no external analytics, telemetry, or cloud sync.
+              <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-[11px] text-emerald-900 dark:text-emerald-200 space-y-1">
+                <div>
+                  QuickFlow operates strictly locally inside your browser storage—no external analytics, telemetry, or cloud sync.
+                </div>
+                <div>
+                  File operations use only the optional <code className="font-mono">downloads</code> permission inside your Downloads folder and never delete files from disk.
+                </div>
               </div>
 
               <div className="space-y-2.5">

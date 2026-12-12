@@ -37,6 +37,10 @@ export interface QuickFlowPreferences {
     notifyOnSuccess: boolean;
     notifyOnFailure: boolean;
     notifyOnPermissionNeeded: boolean;
+    notifyOnDownloadStarted: boolean;
+    notifyOnDownloadCompleted: boolean;
+    notifyOnDownloadFailed: boolean;
+    downloadSummaryNotifications: boolean;
   };
   onboarding: {
     completed: boolean;
@@ -83,6 +87,10 @@ export function createDefaultPreferences(
       notifyOnSuccess: true,
       notifyOnFailure: true,
       notifyOnPermissionNeeded: true,
+      notifyOnDownloadStarted: false,
+      notifyOnDownloadCompleted: true,
+      notifyOnDownloadFailed: true,
+      downloadSummaryNotifications: true,
     },
     onboarding: {
       completed: false,

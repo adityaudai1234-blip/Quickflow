@@ -34,6 +34,10 @@ import {
   DataTransformationProperties,
   isDataTransformationNodeType,
 } from './DataTransformationProperties';
+import {
+  FileOperationsProperties,
+  isFileOperationsNodeType,
+} from './FileOperationsProperties';
 
 export const PropertiesPanel: React.FC = () => {
   const {
@@ -1017,6 +1021,15 @@ export const PropertiesPanel: React.FC = () => {
           {/* Phase 14 Data Transformation & Export Nodes */}
           {isDataTransformationNodeType(selectedNode.data.nodeType) && (
             <DataTransformationProperties
+              selectedNode={selectedNode}
+              workflow={workflow}
+              updateNodeConfig={updateNodeConfig}
+            />
+          )}
+
+          {/* Phase 15 File Operations Nodes */}
+          {isFileOperationsNodeType(selectedNode.data.nodeType) && (
+            <FileOperationsProperties
               selectedNode={selectedNode}
               workflow={workflow}
               updateNodeConfig={updateNodeConfig}

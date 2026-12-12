@@ -13,6 +13,7 @@ import { WorkflowEngine } from '../../core/execution/WorkflowEngine';
 import { WorkflowStorageAdapter } from '../../core/storage/adapter';
 import { SCHEMA_VERSION, Workflow } from '../../core/workflow/schema';
 import { validateWorkflow } from '../../core/workflow/validation';
+import { DownloadManager } from '../../services/downloads/DownloadManager';
 
 export const CONTEXT_MENU_OPEN_ID = 'quickflow-open-editor';
 export const CONTEXT_MENU_DASHBOARD_ID = 'quickflow-open-dashboard';
@@ -35,6 +36,7 @@ export interface BackgroundRouterDeps {
   storage: WorkflowStorageAdapter;
   getPersistedState: () => Promise<PersistedBackgroundState>;
   engine?: WorkflowEngine;
+  downloadManager?: DownloadManager;
 }
 
 export function successResponse<T>(data: T, requestId?: string): QuickFlowResponse<T> {
@@ -223,7 +225,8 @@ async function resolveAccessiblePreviewTabId(
  */
 export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
   const { adapter, storage, getPersistedState } = deps;
-  const engine = deps.engine ?? new WorkflowEngine(adapter);
+  const engine = deps.engine ?? new WorkflowEngine(adapter, deps.downloadManager);
+  const downloads = deps.downloadManager ?? engine.downloads;
 
   return async function handleBackgroundMessage(
     rawMessage: unknown
@@ -708,6 +711,66 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
             containerSelectorHint: payload.containerSelectorHint,
           });
           return successResponse(result, reqId);
+        }
+
+        case 'GET_DOWNLOADS_STATE': {
+          await downloads.init();
+          const payload = (msg.payload || {}) as {
+            state?: 'all' | 'in_progress' | 'completed' | 'failed' | 'cancelled';
+            limit?: number;
+            includeBrowserHistory?: boolean;
+          };
+          const filtered = await downloads.listRecentDownloads({
+            state: payload.state || 'all',
+            limit: payload.limit ?? 100,
+            includeBrowserHistory: Boolean(payload.includeBrowserHistory),
+          });
+          const queue = downloads.getQueueSnapshot();
+          const permissionGranted = await downloads.hasDownloadsPermission();
+          return successResponse(
+            {
+              queue: {
+                ...queue,
+                downloads: payload.state && payload.state !== 'all' ? filtered : queue.downloads,
+              },
+              permissionGranted,
+            },
+            reqId
+          );
+        }
+
+        case 'CANCEL_DOWNLOAD': {
+          const payload = msg.payload as { downloadId: string | number };
+          const result = await downloads.cancelDownload(payload.downloadId);
+          return successResponse(result, reqId);
+        }
+
+        case 'RETRY_DOWNLOAD': {
+          const payload = msg.payload as { downloadId: string };
+          const retried = await downloads.retryDownload(payload.downloadId);
+          return successResponse({ retried: true, download: retried }, reqId);
+        }
+
+        case 'PAUSE_DOWNLOAD_QUEUE': {
+          await downloads.init();
+          downloads.queue.pauseQueue();
+          return successResponse({ isPaused: true }, reqId);
+        }
+
+        case 'RESUME_DOWNLOAD_QUEUE': {
+          await downloads.init();
+          downloads.queue.resumeQueue();
+          return successResponse({ isPaused: false }, reqId);
+        }
+
+        case 'CLEAR_DOWNLOAD_HISTORY': {
+          const payload = (msg.payload || {}) as {
+            downloadId?: string | number;
+            status?: 'completed' | 'failed' | 'cancelled';
+            eraseBrowserHistory?: boolean;
+          };
+          const cleared = await downloads.deleteDownloadHistory(payload);
+          return successResponse(cleared, reqId);
         }
 
         default:

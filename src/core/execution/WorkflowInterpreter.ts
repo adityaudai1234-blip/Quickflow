@@ -1,5 +1,5 @@
 import { Workflow, WorkflowEdge, WorkflowNode } from '../workflow/schema';
-import { computeLoopBodyNodeIds, validateWorkflow } from '../workflow/validation';
+import { computeLoopBodyNodeIds, isEntryTriggerNode, validateWorkflow } from '../workflow/validation';
 import { SUPPORTED_EXECUTION_NODE_TYPES } from './NodeExecutorRegistry';
 import {
   DEFAULT_EXECUTION_LIMITS,
@@ -160,7 +160,7 @@ export function validateWorkflowForExecution(
     }
   }
 
-  const triggers = workflow.nodes.filter((n) => n.data?.nodeType === 'trigger');
+  const triggers = workflow.nodes.filter((n) => isEntryTriggerNode(n, workflow.edges));
   const ends = workflow.nodes.filter((n) => n.data?.nodeType === 'end');
 
   if (triggers.length === 0) {

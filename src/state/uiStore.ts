@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { BrowserTarget, Workflow } from '../core/workflow/schema';
 
 export type MainTab = 'editor' | 'logs' | 'running';
-export type NavItem = 'canvas' | 'workflows' | 'templates' | 'history' | 'settings' | 'help';
+export type NavItem = 'canvas' | 'workflows' | 'templates' | 'history' | 'downloads' | 'settings' | 'help';
 export type ThemeMode = 'light' | 'dark';
 
 export interface UIState {

@@ -31,6 +31,11 @@ Open QuickFlow from the browser toolbar popup (`Open Full Editor`) or via keyboa
    - **Formatting & Visual Column Mapping (`format_numbers`, `format_dates`, `replace_text`, `extract_text_patterns`, `convert_data_types`, `map_columns`)**: Format locale numbers/currencies/percentages, parse explicit calendar dates strictly without guessing ambiguous formats, extract regex/preset patterns safely, convert explicit field types, and drag/reorder columns interactively in the **Map Columns** properties editor.
    - **Local Export Content Generation (`generate_csv`, `generate_json`, `generate_text_file`)**: Generate RFC-4180 CSV (custom delimiter, quotes, UTF-8 BOM, nested flattening), compact or pretty-printed JSON, and UTF-8 `.txt` reports entirely in local memory, storing formatted text in your target variable and `GeneratedFileData` metadata in `generatedFile` without invoking browser downloads.
    - **Live Transformation Previews**: Use **Preview Result** on any Data Transformation block to inspect bounded live output tables, JSON payloads, or file metadata against your sample or active workflow variables.
+5. **File Operations & Downloads Dashboard (Phase 15)**:
+   - **Downloading Files & Exports (`download_file`, `download_generated_file`, `download_multiple_files`)**: Save remote `http/https` URLs or Phase 14 `GeneratedFileData` CSV/JSON/TXT payloads directly into your browser's Downloads directory (with optional safe relative subfolder like `quickflow/exports`, `uniquify`/`overwrite`/`prompt` conflict policies, and bounded 1–5 concurrency for batch downloads).
+   - **Lifecycle Controls (`wait_for_download`, `cancel_download`, `get_download_info`, `list_recent_downloads`, `delete_download_history`)**: Track active downloads, wait asynchronously, cancel running or queued transfers, inspect live percentages and transfer speeds, and clear QuickFlow history metadata (downloaded files on disk are **never** deleted).
+   - **Download Event Triggers (`on_download_started`, `on_download_completed`, `on_download_failed`)**: Use at the root of a workflow to react automatically when matching downloads start/complete/fail in the background, or mid-workflow to await the next matching download event.
+   - **Downloads View**: Open **Downloads** in the left sidebar to pause/resume the queue, filter by status, cancel or retry URL transfers, and inspect transfer metadata.
 
 ## 3. Variables, Conditions & Loops
 
@@ -49,4 +54,5 @@ Open QuickFlow from the browser toolbar popup (`Open Full Editor`) or via keyboa
 
 - **Export**: Sensitive variable values and temporary UI selection flags are automatically stripped from exported JSON files.
 - **Import Preview**: Before saving an imported `.json` file, QuickFlow previews its schema version, required permissions, validation status, and ID collisions, allowing you to copy or explicitly confirm overwriting.
-- **Permissions**: Optional permissions (`tabs`, `scripting`, `notifications`, and `http/https` host access) can be requested or revoked anytime in **Settings -> Permissions**.
+- **Permissions**: Optional permissions (`tabs`, `scripting`, `notifications`, `downloads`, and `http/https` host access) can be requested or revoked anytime in **Settings -> Permissions**.
+

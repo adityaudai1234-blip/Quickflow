@@ -4,13 +4,19 @@ import {
   IBrowserCompatibilityAdapter,
   NormalizedTab,
 } from '../browser/types';
+import { DownloadManager } from '../../services/downloads/DownloadManager';
 import { ContentScriptBridge, ExecutionActionError } from './ContentScriptBridge';
 
 export class BrowserActionService {
   public readonly contentBridge: ContentScriptBridge;
+  public readonly downloads: DownloadManager;
 
-  constructor(private readonly adapter: IBrowserCompatibilityAdapter) {
+  constructor(
+    private readonly adapter: IBrowserCompatibilityAdapter,
+    downloadManager?: DownloadManager
+  ) {
     this.contentBridge = new ContentScriptBridge(adapter);
+    this.downloads = downloadManager ?? new DownloadManager(adapter);
   }
 
   private assertNotAborted(signal?: AbortSignal): void {
@@ -251,6 +257,16 @@ export class BrowserActionService {
       await this.adapter.tabs.closeTab(tabId);
     } catch {
       // Ignore if tab was already closed by user
+    }
+  }
+
+  async getTabUrlIfOpen(tabId: number | null): Promise<string | undefined> {
+    if (tabId === null) return undefined;
+    try {
+      const tab = await this.adapter.tabs.getTabInfo(tabId);
+      return tab.url || undefined;
+    } catch {
+      return undefined;
     }
   }
 }

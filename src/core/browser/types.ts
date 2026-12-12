@@ -61,6 +61,7 @@ export interface BrowserInfo {
     commands: boolean;
     alarms: boolean;
     notifications: boolean;
+    downloads?: boolean;
   };
 }
 
@@ -167,7 +168,8 @@ export type PermissionName =
   | 'contextMenus'
   | 'commands'
   | 'alarms'
-  | 'notifications';
+  | 'notifications'
+  | 'downloads';
 
 export interface PermissionRequest {
   permissions?: string[];
@@ -220,6 +222,92 @@ export interface IBrowserContextMenus {
 
 export interface IBrowserNotifications {
   show(options: { id?: string; title: string; message: string }): Promise<boolean>;
+}
+
+export type DownloadConflictAction = 'uniquify' | 'overwrite' | 'prompt';
+
+export type NormalizedDownloadState = 'in_progress' | 'interrupted' | 'completed' | 'cancelled';
+
+export interface BrowserDownloadOptions {
+  url: string;
+  filename?: string;
+  saveAs?: boolean;
+  conflictAction?: DownloadConflictAction;
+  headers?: Array<{ name: string; value: string }>;
+  method?: 'GET' | 'POST';
+  body?: string;
+}
+
+export interface NormalizedDownloadItem {
+  id: number;
+  url: string;
+  finalUrl?: string;
+  filename: string;
+  mime?: string;
+  state: NormalizedDownloadState;
+  rawState: 'in_progress' | 'interrupted' | 'complete';
+  paused: boolean;
+  canResume?: boolean;
+  bytesReceived: number;
+  totalBytes: number;
+  startTime: string;
+  endTime?: string;
+  estimatedEndTime?: string;
+  error?: string;
+  danger?: string;
+  incognito?: boolean;
+  byExtensionId?: string;
+  byExtensionName?: string;
+  exists?: boolean;
+}
+
+export interface DownloadQuery {
+  id?: number;
+  url?: string;
+  filename?: string;
+  filenameRegex?: string;
+  query?: string[];
+  state?: 'in_progress' | 'interrupted' | 'complete';
+  paused?: boolean;
+  exists?: boolean;
+  limit?: number;
+  orderBy?: string[];
+  startedAfter?: string;
+  startedBefore?: string;
+}
+
+export interface DownloadDeltaField<T = unknown> {
+  previous?: T;
+  current?: T;
+}
+
+export interface NormalizedDownloadDelta {
+  id: number;
+  state?: DownloadDeltaField<'in_progress' | 'interrupted' | 'complete'>;
+  filename?: DownloadDeltaField<string>;
+  url?: DownloadDeltaField<string>;
+  finalUrl?: DownloadDeltaField<string>;
+  mime?: DownloadDeltaField<string>;
+  paused?: DownloadDeltaField<boolean>;
+  canResume?: DownloadDeltaField<boolean>;
+  error?: DownloadDeltaField<string>;
+  totalBytes?: DownloadDeltaField<number>;
+  exists?: DownloadDeltaField<boolean>;
+  endTime?: DownloadDeltaField<string>;
+  danger?: DownloadDeltaField<string>;
+}
+
+export interface IBrowserDownloads {
+  download(options: BrowserDownloadOptions): Promise<number>;
+  search(query?: DownloadQuery): Promise<NormalizedDownloadItem[]>;
+  get(downloadId: number): Promise<NormalizedDownloadItem | null>;
+  cancel(downloadId: number): Promise<void>;
+  pause?(downloadId: number): Promise<void>;
+  resume?(downloadId: number): Promise<void>;
+  erase(query: DownloadQuery): Promise<number[]>;
+  onCreated(callback: (item: NormalizedDownloadItem) => void): () => void;
+  onChanged(callback: (delta: NormalizedDownloadDelta) => void): () => void;
+  onErased?(callback: (downloadId: number) => void): () => void;
 }
 
 export interface BrowserCommandInfo {
@@ -288,6 +376,7 @@ export interface IBrowserCompatibilityAdapter {
   commands: IBrowserCommands;
   runtime: IBrowserRuntime;
   notifications?: IBrowserNotifications;
+  downloads?: IBrowserDownloads;
   getBrowserInfo(): BrowserInfo;
   getManifestSummary(): ExtensionManifestSummary;
 }

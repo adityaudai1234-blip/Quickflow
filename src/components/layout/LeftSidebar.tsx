@@ -10,10 +10,12 @@ import {
   PanelLeftOpen,
   Sun,
   Moon,
+  Download,
 } from 'lucide-react';
 import { useUIStore, NavItem } from '../../state/uiStore';
 import { useTemplateStore } from '../../state/templateStore';
 import { usePreferencesStore } from '../../state/preferencesStore';
+import { useDownloadsStore } from '../../state/downloadsStore';
 
 interface NavButtonProps {
   icon: React.ComponentType<{ className?: string }>;
@@ -78,6 +80,9 @@ export const LeftSidebar: React.FC = () => {
 
   const builtInCount = useTemplateStore((s) => s.builtInTemplates.length);
   const customCount = useTemplateStore((s) => s.customTemplates.length);
+  const activeDownloadCount = useDownloadsStore(
+    (s) => s.snapshot.counts.inProgress + s.snapshot.counts.queued
+  );
   const persistTheme = usePreferencesStore((s) => s.setTheme);
 
   const handleNavClick = (nav: NavItem) => {
@@ -131,6 +136,14 @@ export const LeftSidebar: React.FC = () => {
           isActive={activeNav === 'history'}
           onClick={() => handleNavClick('history')}
           collapsed={isLeftSidebarCollapsed}
+        />
+        <NavButton
+          icon={Download}
+          label="Downloads"
+          isActive={activeNav === 'downloads'}
+          onClick={() => handleNavClick('downloads')}
+          collapsed={isLeftSidebarCollapsed}
+          badge={activeDownloadCount > 0 ? activeDownloadCount : undefined}
         />
       </div>
 

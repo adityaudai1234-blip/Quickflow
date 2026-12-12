@@ -16,6 +16,7 @@ export type NodeCategory =
   | 'structured_data'
   | 'pagination'
   | 'data_transformation'
+  | 'file_operations'
   | 'logic'
   | 'trigger'
   | 'actions'
@@ -77,6 +78,17 @@ export type NodeType =
   | 'generate_csv'
   | 'generate_json'
   | 'generate_text_file'
+  | 'download_file'
+  | 'download_generated_file'
+  | 'download_multiple_files'
+  | 'wait_for_download'
+  | 'cancel_download'
+  | 'get_download_info'
+  | 'list_recent_downloads'
+  | 'delete_download_history'
+  | 'on_download_started'
+  | 'on_download_completed'
+  | 'on_download_failed'
   | 'set_variable'
   | 'condition'
   | 'loop'
@@ -953,6 +965,98 @@ export interface GenerateTextFileConfig {
   lineEnding: '\n' | '\r\n';
 }
 
+export type DownloadConflictActionConfig = 'uniquify' | 'overwrite' | 'prompt';
+
+export interface DownloadFileConfig {
+  url: string;
+  filename?: string;
+  subfolder?: string;
+  conflictAction: DownloadConflictActionConfig;
+  saveAs: boolean;
+  waitForCompletion: boolean;
+  timeoutMs?: number;
+  variableName: string;
+  idVariableName?: string;
+}
+
+export interface DownloadGeneratedFileConfig {
+  sourceMode: 'generated_file' | 'variable_content';
+  fileVariableName: string;
+  contentVariableName?: string;
+  format?: 'csv' | 'json' | 'txt';
+  filename?: string;
+  subfolder?: string;
+  includeBom?: boolean;
+  conflictAction: DownloadConflictActionConfig;
+  saveAs: boolean;
+  waitForCompletion: boolean;
+  timeoutMs?: number;
+  variableName: string;
+  idVariableName?: string;
+}
+
+export interface DownloadMultipleFilesConfig {
+  sourceVariable: string;
+  urlField?: string;
+  filenameField?: string;
+  subfolder?: string;
+  conflictAction: DownloadConflictActionConfig;
+  maxConcurrency: number;
+  waitForAll: boolean;
+  timeoutMs?: number;
+  failurePolicy: 'continue' | 'stop' | 'fail_workflow';
+  deduplicateUrls?: boolean;
+  variableName: string;
+  completedVariableName?: string;
+  failedVariableName?: string;
+}
+
+export interface WaitForDownloadConfig {
+  downloadId: string;
+  timeoutMs: number;
+  failOnError: boolean;
+  variableName: string;
+  statusVariableName?: string;
+}
+
+export interface CancelDownloadConfig {
+  downloadId: string;
+  variableName?: string;
+  ignoreIfCompleted?: boolean;
+}
+
+export interface GetDownloadInfoConfig {
+  downloadId: string;
+  variableName: string;
+  progressVariableName?: string;
+  statusVariableName?: string;
+}
+
+export interface ListRecentDownloadsConfig {
+  limit: number;
+  stateFilter: 'all' | 'in_progress' | 'completed' | 'failed' | 'cancelled';
+  workflowOnly: boolean;
+  includeBrowserHistory?: boolean;
+  variableName: string;
+}
+
+export interface DeleteDownloadHistoryConfig {
+  scope: 'single' | 'completed' | 'older_than' | 'all_quickflow';
+  downloadId?: string;
+  olderThanHours?: number;
+  eraseBrowserHistory?: boolean;
+  variableName?: string;
+}
+
+export interface DownloadEventTriggerConfig {
+  enabled: boolean;
+  filenameFilter?: string;
+  urlFilter?: string;
+  onlyQuickFlowDownloads: boolean;
+  timeoutMs?: number;
+  outputVariable: string;
+}
+
 export interface SetVariableConfig {
   variableName: string;
   variableType: VariableType;
@@ -1097,6 +1201,17 @@ export type NodeConfiguration =
   | { type: 'generate_csv'; data: GenerateCsvConfig }
   | { type: 'generate_json'; data: GenerateJsonConfig }
   | { type: 'generate_text_file'; data: GenerateTextFileConfig }
+  | { type: 'download_file'; data: DownloadFileConfig }
+  | { type: 'download_generated_file'; data: DownloadGeneratedFileConfig }
+  | { type: 'download_multiple_files'; data: DownloadMultipleFilesConfig }
+  | { type: 'wait_for_download'; data: WaitForDownloadConfig }
+  | { type: 'cancel_download'; data: CancelDownloadConfig }
+  | { type: 'get_download_info'; data: GetDownloadInfoConfig }
+  | { type: 'list_recent_downloads'; data: ListRecentDownloadsConfig }
+  | { type: 'delete_download_history'; data: DeleteDownloadHistoryConfig }
+  | { type: 'on_download_started'; data: DownloadEventTriggerConfig }
+  | { type: 'on_download_completed'; data: DownloadEventTriggerConfig }
+  | { type: 'on_download_failed'; data: DownloadEventTriggerConfig }
   | { type: 'set_variable'; data: SetVariableConfig }
   | { type: 'condition'; data: ConditionConfig }
   | { type: 'loop'; data: LoopConfig }

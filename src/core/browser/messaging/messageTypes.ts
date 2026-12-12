@@ -81,7 +81,15 @@ export type QuickFlowMessageType =
   | 'EXECUTE_CLICK_NEXT_PAGE'
   | 'EXECUTE_RESOLVE_NEXT_PAGE_URL'
   | 'EXECUTE_WAIT_FOR_PAGE_CHANGE'
-  | 'EXECUTE_INFINITE_SCROLL_STEP';
+  | 'EXECUTE_INFINITE_SCROLL_STEP'
+  // Phase 15 File Operations & Download Management Messages
+  | 'GET_DOWNLOADS_STATE'
+  | 'CANCEL_DOWNLOAD'
+  | 'RETRY_DOWNLOAD'
+  | 'PAUSE_DOWNLOAD_QUEUE'
+  | 'RESUME_DOWNLOAD_QUEUE'
+  | 'CLEAR_DOWNLOAD_HISTORY'
+  | 'DOWNLOAD_STATE_UPDATED';
 
 export interface ExecuteClickPayload {
   selector: string;
@@ -485,7 +493,9 @@ export interface MessagePayloadMap {
   GET_EXTENSION_STATUS: undefined;
   GET_BROWSER_INFO: undefined;
   GET_WORKFLOWS: { limit?: number } | undefined;
-  OPEN_EDITOR: { view?: 'canvas' | 'workflows' | 'templates' | 'settings' | 'logs' | 'running' | 'history' } | undefined;
+  OPEN_EDITOR: {
+    view?: 'canvas' | 'workflows' | 'templates' | 'settings' | 'logs' | 'running' | 'history' | 'downloads';
+  } | undefined;
   OPEN_WORKFLOW: { workflowId: string };
   GET_ACTIVE_TAB: undefined;
   GET_TAB_INFORMATION: { tabId: number };
@@ -569,6 +579,13 @@ export interface MessagePayloadMap {
   EXECUTE_RESOLVE_NEXT_PAGE_URL: ExecuteResolveNextPageUrlPayload;
   EXECUTE_WAIT_FOR_PAGE_CHANGE: ExecuteWaitForPageChangePayload;
   EXECUTE_INFINITE_SCROLL_STEP: ExecuteInfiniteScrollStepPayload;
+  GET_DOWNLOADS_STATE: { state?: 'all' | 'in_progress' | 'completed' | 'failed' | 'cancelled'; limit?: number; includeBrowserHistory?: boolean } | undefined;
+  CANCEL_DOWNLOAD: { downloadId: string | number };
+  RETRY_DOWNLOAD: { downloadId: string };
+  PAUSE_DOWNLOAD_QUEUE: undefined;
+  RESUME_DOWNLOAD_QUEUE: undefined;
+  CLEAR_DOWNLOAD_HISTORY: { downloadId?: string | number; status?: 'completed' | 'failed' | 'cancelled'; eraseBrowserHistory?: boolean } | undefined;
+  DOWNLOAD_STATE_UPDATED: { queue: import('../../../services/downloads/DownloadTypes').DownloadQueueSnapshot };
 }
 
 export interface WorkflowSummaryItem {
@@ -779,6 +796,22 @@ export interface MessageResponseMap {
   EXECUTE_RESOLVE_NEXT_PAGE_URL: ResolveNextPageUrlResultData;
   EXECUTE_WAIT_FOR_PAGE_CHANGE: WaitForPageChangeResultData;
   EXECUTE_INFINITE_SCROLL_STEP: InfiniteScrollStepResultData;
+  GET_DOWNLOADS_STATE: {
+    queue: import('../../../services/downloads/DownloadTypes').DownloadQueueSnapshot;
+    permissionGranted: boolean;
+  };
+  CANCEL_DOWNLOAD: {
+    cancelled: boolean;
+    download?: import('../../../services/downloads/DownloadTypes').QuickFlowDownload;
+  };
+  RETRY_DOWNLOAD: {
+    retried: boolean;
+    download: import('../../../services/downloads/DownloadTypes').QuickFlowDownload;
+  };
+  PAUSE_DOWNLOAD_QUEUE: { isPaused: boolean };
+  RESUME_DOWNLOAD_QUEUE: { isPaused: boolean };
+  CLEAR_DOWNLOAD_HISTORY: { removedQuickFlowCount: number; erasedBrowserIds: number[] };
+  DOWNLOAD_STATE_UPDATED: { received: boolean };
 }
 
 export interface QuickFlowMessageEnvelope<K extends QuickFlowMessageType = QuickFlowMessageType> {

@@ -47,6 +47,7 @@ const LOG_CATEGORIES: Array<'all' | ExecutionLogCategory> = [
   'pagination',
   'transformation',
   'export',
+  'download',
   'variable',
   'condition',
   'loop',

@@ -7,6 +7,7 @@ import {
   IBrowserCommands,
   IBrowserCompatibilityAdapter,
   IBrowserContextMenus,
+  IBrowserDownloads,
   IBrowserPermissions,
   IBrowserRuntime,
   IBrowserScripting,
@@ -265,6 +266,30 @@ export function createPreviewAdapter(): IBrowserCompatibilityAdapter {
     },
   };
 
+  const downloads: IBrowserDownloads = {
+    async download() {
+      throw unavailableError('downloads.download');
+    },
+    async search() {
+      return [];
+    },
+    async get() {
+      return null;
+    },
+    async cancel() {
+      throw unavailableError('downloads.cancel');
+    },
+    async erase() {
+      return [];
+    },
+    onCreated() {
+      return () => {};
+    },
+    onChanged() {
+      return () => {};
+    },
+  };
+
   return {
     platform: 'browser-preview',
     target: 'universal',
@@ -279,6 +304,7 @@ export function createPreviewAdapter(): IBrowserCompatibilityAdapter {
     commands,
     runtime,
     notifications,
+    downloads,
 
     getBrowserInfo(): BrowserInfo {
       return {
@@ -303,6 +329,7 @@ export function createPreviewAdapter(): IBrowserCompatibilityAdapter {
           commands: false,
           alarms: false,
           notifications: false,
+          downloads: false,
         },
       };
     },
@@ -312,7 +339,7 @@ export function createPreviewAdapter(): IBrowserCompatibilityAdapter {
         manifestVersion: 3,
         targetBrowser: 'universal',
         permissions: ['storage', 'activeTab', 'contextMenus'],
-        optionalPermissions: ['tabs', 'scripting', 'notifications'],
+        optionalPermissions: ['tabs', 'scripting', 'notifications', 'downloads'],
         optionalHostPermissions: ['https://*/*', 'http://*/*'],
         backgroundType: 'none',
         hasDeclarativeNetRequest: false,

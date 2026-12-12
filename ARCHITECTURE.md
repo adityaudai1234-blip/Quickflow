@@ -19,27 +19,29 @@ src/
 │   │   └── variables/     # VariableManager, DynamicValueResolver, SafeExpressionEvaluator
 │   ├── extraction/        # DuplicateDetectionService & ResultCombinerService (pure local aggregation)
 │   ├── transformation/    # Pure local cleaning, manipulation, formatting, mapping, CSV/JSON/TXT & preview services
-│   ├── workflow/          # Schema v1.1.0, 60-node registry, validation, sampleWorkflow
+│   ├── workflow/          # Schema v1.1.0, 71-node registry, validation, sampleWorkflow
 │   ├── storage/           # Local-first persistence, folders, tags, export/import hardening
-│   ├── templates/         # Built-in templates & categories (including Phases 11–14)
+│   ├── templates/         # Built-in templates & categories (including Phases 11–15)
 │   ├── settings/          # Preferences storage & validation
 │   └── shortcuts/         # In-app customizable keyboard shortcut registry
+├── services/
+│   └── downloads/         # DownloadManager, DownloadQueue, DownloadTracker, DownloadEventManager, DownloadResourceManager, DownloadValidator
 ├── extension/
-│   ├── background/        # MV3 background worker / script, context menus, command routing, preview relay
+│   ├── background/        # MV3 background worker / script, context menus, command routing, download trigger listeners
 │   ├── content/           # DOM actions, Structured & Pagination detection/wait/scroll/click services
 │   └── popup/             # Extension action popup UI
-├── components/            # Shared React UI (Canvas, Toolbar, Panels, StructuredData/PaginationProperties, Modals)
-├── features/              # Feature views (Dashboard, Templates, Logs, History)
-└── state/                 # Zustand stores (workflow, execution, debug, UI, preferences, toast)
+├── components/            # Shared React UI (Canvas, Toolbar, Panels, FileOperationsProperties, Modals)
+├── features/              # Feature views (Dashboard, Downloads, Templates, Logs, History)
+└── state/                 # Zustand stores (workflow, execution, downloads, debug, UI, preferences, toast)
 ```
 
 ## Cross-Browser Adapter Boundary
 
-- Shared UI (`src/components`, `src/features`, `src/state`) and `WorkflowEngine` depend exclusively on `IBrowserCompatibilityAdapter` (`src/core/browser/types.ts`). All UI selector tests, structured previews, and pagination scans dispatch validated runtime messages (`TEST_EXTRACTION_SELECTOR`, `PREVIEW_STRUCTURED_EXTRACTION`, `PREVIEW_PAGINATION_DETECTION`) rather than accessing browser APIs directly.
+- Shared UI (`src/components`, `src/features`, `src/state`) and `WorkflowEngine` depend exclusively on `IBrowserCompatibilityAdapter` (`src/core/browser/types.ts`). All UI selector tests, structured previews, pagination scans, and Downloads dashboard actions dispatch validated runtime messages rather than accessing browser APIs directly.
 - `browserDetector.ts` and `browserAdapter.ts` select `createChromeAdapter()`, `createFirefoxAdapter()`, or `createPreviewAdapter()` at runtime based on build target (`__QUICKFLOW_TARGET__`) and namespace capability checks.
-- **Chrome MV3** (`extension/chrome/manifest.json`) runs `background/background.js` as an ESM Service Worker (`type: "module"`).
-- **Firefox WebExtensions MV3** (`extension/firefox/manifest.json`) runs `background/background.js` as an IIFE entry under `background.scripts` with `browser_specific_settings.gecko`.
-- Both Chrome and Firefox share identical DOM, structured data, and pagination services inside `extension/content/`, subject to browser restrictions on internal pages (`chrome://`, `about:`, `moz-extension://`) and optional host permissions (`https://*/*`).
+- **Chrome MV3** (`extension/chrome/manifest.json`) runs `background/background.js` as an ESM Service Worker (`type: "module"`). Because Chrome Service Workers lack `URL.createObjectURL`, `DownloadResourceManager` encodes `GeneratedFileData` payloads as UTF-8 Base64 `data:` URLs safely (capped at 10 MB), while Firefox/page contexts create Blob URLs revoked only after terminal download states (`complete` / `interrupted` / `cancelled`).
+- **Firefox WebExtensions MV3** (`extension/firefox/manifest.json`) runs `background/background.js` as an IIFE entry under `background.scripts` with `browser_specific_settings.gecko` and Promise-first `browser.downloads` APIs.
+- Both Chrome and Firefox share identical DOM, structured data, pagination, and download queue services, subject to browser restrictions on internal pages (`chrome://`, `about:`, `moz-extension://`) and optional permissions (`downloads`, `https://*/*`).
 
 ## Execution Engine & MV3 Lifecycle
 

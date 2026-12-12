@@ -1,4 +1,5 @@
 import { IBrowserCompatibilityAdapter, IBrowserStorageArea } from '../browser/types';
+import { DownloadManager } from '../../services/downloads/DownloadManager';
 import { Workflow } from '../workflow/schema';
 import { BreakpointManager } from './BreakpointManager';
 import { BrowserActionService } from './BrowserActionService';
@@ -65,6 +66,7 @@ export class WorkflowEngine {
   public readonly breakpoints: BreakpointManager;
   public readonly snapshots: ExecutionSnapshotManager;
   public readonly history: ExecutionHistoryManager;
+  public readonly downloads: DownloadManager;
 
   private retentionSettings: RetentionSettings = { ...DEFAULT_RETENTION_SETTINGS };
   private activeDebugController: DebugController | null = null;
@@ -73,8 +75,12 @@ export class WorkflowEngine {
   private lastSnapshot: ExecutionSnapshot | null = null;
   private activeRunPromise: Promise<ExecutionSnapshot> | null = null;
 
-  constructor(private readonly adapter: IBrowserCompatibilityAdapter) {
-    this.actions = new BrowserActionService(adapter);
+  constructor(
+    private readonly adapter: IBrowserCompatibilityAdapter,
+    downloadManager?: DownloadManager
+  ) {
+    this.actions = new BrowserActionService(adapter, downloadManager);
+    this.downloads = this.actions.downloads;
     this.registry = new NodeExecutorRegistry(this.actions);
     const persistentStorage = adapter.storage.local;
     this.breakpoints = new BreakpointManager(persistentStorage);

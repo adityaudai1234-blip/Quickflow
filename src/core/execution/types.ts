@@ -25,6 +25,7 @@ export type ExecutionLogCategory =
   | 'pagination'
   | 'transformation'
   | 'export'
+  | 'download'
   | 'variable'
   | 'condition'
   | 'loop'
@@ -206,7 +207,14 @@ export type ExecutionErrorCode =
   | 'JSON_SERIALIZATION_ERROR'
   | 'CIRCULAR_REFERENCE'
   | 'INVALID_FILENAME'
-  | 'DATA_CONFLICT';
+  | 'DATA_CONFLICT'
+  // Phase 15 File Operations & Downloads error codes
+  | 'DOWNLOAD_FAILED'
+  | 'DOWNLOAD_CANCELLED'
+  | 'DOWNLOAD_INTERRUPTED'
+  | 'DOWNLOAD_TIMEOUT'
+  | 'FILE_SIZE_LIMIT_EXCEEDED'
+  | 'UNSUPPORTED_URL_SCHEME';
 
 export interface ExecutionLimits {
   maxExecutionSteps: number;
