@@ -144,6 +144,14 @@ function main() {
     `[QuickFlow] Packaged ${files.length} files from ${TARGET_DIST_DIRS[target]}/ -> dist/${zipName} (${kb} KB)`
   );
 
+  const releaseDir = path.join(rootDir, 'release');
+  const releaseZipName = target === 'chrome' ? 'QuickFlow-Chrome.zip' : 'QuickFlow-Firefox.zip';
+  const releaseZipPath = path.join(releaseDir, releaseZipName);
+  fs.mkdirSync(releaseDir, { recursive: true });
+  fs.rmSync(releaseZipPath, { force: true });
+  fs.copyFileSync(zipPath, releaseZipPath);
+  console.log(`[QuickFlow] Packaged release archive -> release/${releaseZipName} (${kb} KB)`);
+
   if (target === 'firefox') {
     const xpiName = `quickflow-firefox-v${pkgVersion}.xpi`;
     const xpiPath = path.join(distDir, xpiName);

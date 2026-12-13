@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Version-1.0.0-4F46E5?style=for-the-badge" alt="Version 1.0.0" />
   <img src="https://img.shields.io/badge/Chrome-MV3%20(116%2B)-0EA5E9?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
   <img src="https://img.shields.io/badge/Firefox-MV3%20%2B%20.xpi%20(128%2B)-EA580C?style=for-the-badge&logo=firefox&logoColor=white" alt="Firefox MV3" />
-  <img src="https://img.shields.io/badge/Tests-210%20Passing-10B981?style=for-the-badge" alt="210 Vitest Tests Passing" />
+  <img src="https://img.shields.io/badge/Phases%201--18-90%20Nodes%20Verified-10B981?style=for-the-badge" alt="90 Nodes Verified" />
 </p>
 <p>
   <img src="https://img.shields.io/badge/React-19-06B6D4?style=flat-square&logo=react&logoColor=white" alt="React 19" />
@@ -218,10 +218,10 @@ All build, clean, verification, and packaging scripts live in `scripts/`:
 | `npm run build` | Cleans both distribution folders, builds both `chrome-dist/` and `firefox-dist/`, and verifies both targets | `chrome-dist/` & `firefox-dist/` |
 | `npm run verify:builds` | Validates both Chrome & Firefox manifests, assets, HTML links, and production hygiene rules | Console output |
 | `npm run build:web` | Builds the standalone web preview bundle via Vite | `dist/` |
-| `npm run package:chrome` | Builds & verifies `chrome-dist/`, then creates the Chrome Web Store archive | `dist/quickflow-chrome-v1.0.0.zip` |
-| `npm run package:firefox` | Builds & verifies `firefox-dist/`, then creates both Firefox `.zip` and `.xpi` | `dist/quickflow-firefox-v1.0.0.zip` & `dist/quickflow-firefox-v1.0.0.xpi` |
+| `npm run package:chrome` | Builds & verifies `chrome-dist/`, then creates the Chrome Web Store archive | `release/QuickFlow-Chrome.zip` & `dist/quickflow-chrome-v1.0.0.zip` |
+| `npm run package:firefox` | Builds & verifies `firefox-dist/`, then creates both Firefox `.zip` and `.xpi` | `release/QuickFlow-Firefox.zip`, `dist/quickflow-firefox-v1.0.0.zip` & `.xpi` |
 | `npm run package:xpi` | Alias for `package:firefox` focused on generating the `.xpi` package | `dist/quickflow-firefox-v1.0.0.xpi` |
-| `npm run package:all` | Builds and packages Chrome `.zip`, Firefox `.zip`, and Firefox `.xpi` | `dist/quickflow-*.{zip,xpi}` |
+| `npm run package:all` | Builds and packages Chrome `.zip`, Firefox `.zip`, and Firefox `.xpi` | `release/QuickFlow-*.zip` & `dist/quickflow-*.{zip,xpi}` |
 | `npm run typecheck` / `npm run lint` | Runs strict TypeScript typechecking (`tsc --noEmit`) | Console output |
 | `npm test` | Runs the complete Vitest suite (`vitest run`) | Console output |
 
@@ -247,7 +247,10 @@ QuickFlow/
 │   ├── background/background.js # Self-contained IIFE background script
 │   ├── content/content.js       # Self-contained IIFE content script
 │   └── icons/
-└── dist/                        # Optional web preview & release archives
+├── release/                     # Clean store-ready release ZIP archives
+│   ├── QuickFlow-Chrome.zip
+│   └── QuickFlow-Firefox.zip
+└── dist/                        # Optional web preview & versioned archives
     ├── quickflow-chrome-v1.0.0.zip
     ├── quickflow-firefox-v1.0.0.zip
     └── quickflow-firefox-v1.0.0.xpi
@@ -538,7 +541,7 @@ quickflow/
 │   ├── features/                  # Dashboard, Canvas Editor, Debugger, Downloads, Logs, Templates
 │   ├── file-operations/           # Local-only Phase 16 readers & Phase 17 naming, organization, search & cleanup services
 │   ├── state/                     # Zustand stores (workflow, execution, downloads, debug, UI)
-│   └── test/                      # Vitest test suites covering core modules through Phase 17
+│   └── test/                      # Vitest test suites covering core modules through Phase 18
 ├── .github/workflows/ci.yml       # CI pipeline building Chrome .zip + Firefox .zip/.xpi
 ├── ARCHITECTURE.md
 ├── USER_GUIDE.md
@@ -559,4 +562,4 @@ quickflow/
 | [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) | Automated Vitest matrix plus manual Chrome & Firefox QA procedures. |
 | [`SECURITY.md`](./SECURITY.md) | CSP rules, JSON import sanitization, sensitive variable masking, and permission boundaries. |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Development guidelines, branch hygiene, and adding new automation nodes. |
-| [`CHANGELOG.md`](./CHANGELOG.md) | Full release notes from Phase 1 through v1.0.0. |
+| [`CHANGELOG.md`](./CHANGELOG.md) | Full release notes from Phase 1 through Phase 18. |

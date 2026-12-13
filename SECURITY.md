@@ -47,7 +47,12 @@ QuickFlow is designed as a **local-first, privacy-respecting browser extension**
   - **No Code Execution in Filename Templates**: `FilenameTemplateEngine` resolves only deterministic built-in tokens and workflow variables—blocking `eval`, function calls, path traversal (`..`), drive-qualified paths, control characters, and Windows reserved filenames.
   - **Strict History vs Disk Separation**: `delete_download_history_entry` and default `clean_download_history` remove QuickFlow metadata records only and never invoke `downloads.removeFile()`.
   - **Explicit Authorization for Disk Deletion**: `remove_downloaded_file` (and destructive cleanup/batch actions) requires a completed download with a valid browser download ID, browser adapter `removeDownloadedFile` support, and interactive user confirmation before invoking `downloads.removeFile()`.
+- **Storage Integrity, Resource Cleanup & Extension Isolation (Phase 18)**:
+  - **Resilient Schema Migration**: `migrateWorkflow` rejects non-object/array payloads and prototype-pollution keys (`__proto__`, `constructor`, `prototype`), sanitizes finite coordinates and valid node/edge shapes, and preserves clean state when corrupted records are encountered.
+  - **Deterministic Resource & Listener Teardown**: UI export downloads defer `URL.revokeObjectURL` cleanly after triggering download, DOM wait observers disconnect cleanly on abort signals, pagination tracking maps clear in `try/finally`, and `DownloadResourceManager` revokes temporary Blob URLs deterministically.
+  - **Build & Dependency Isolation**: Both `chrome-dist/` and `firefox-dist/` bundles exclude source maps, TypeScript sources, tests, and `node_modules/`. Server/SDK dependencies (`express`, `@google/genai`) remain unused in `src/` and never enter extension bundles.
 
 ## Reporting Security Issues
 
 If you discover a security concern, please open a private report with reproduction details rather than posting live exploit payloads publicly.
+

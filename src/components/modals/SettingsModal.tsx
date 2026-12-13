@@ -225,7 +225,7 @@ export const SettingsModal: React.FC = () => {
     a.href = url;
     a.download = `quickflow_preferences_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     notify.success('Preferences Exported', 'Settings backup downloaded.');
   };
 

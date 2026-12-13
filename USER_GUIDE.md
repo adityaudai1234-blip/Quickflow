@@ -69,3 +69,9 @@ Open QuickFlow from the browser toolbar popup (`Open Full Editor`) or via keyboa
 - **Import Preview**: Before saving an imported `.json` file, QuickFlow previews its schema version, required permissions, validation status, and ID collisions, allowing you to copy or explicitly confirm overwriting.
 - **Permissions**: Optional permissions (`tabs`, `scripting`, `notifications`, `downloads`, and `http/https` host access) can be requested or revoked anytime in **Settings -> Permissions**.
 
+## 6. Keyboard Accessibility & Workspace Polish
+
+- Press **Escape** to close open modals, drawers, or the canvas context menu cleanly.
+- All toolbar controls, inspector tabs, download actions, and modals expose accessible ARIA labels and focus-visible rings (`Tab` / `Shift+Tab`), respecting `prefers-reduced-motion` system settings automatically.
+
+

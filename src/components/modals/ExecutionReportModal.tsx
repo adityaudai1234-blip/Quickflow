@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -24,6 +24,15 @@ export const ExecutionReportModal: React.FC = () => {
   const { setActiveNav, setActiveTab } = useUIStore();
   const { selectNode, workflow } = useWorkflowStore();
   const [selectedRecordNode, setSelectedRecordNode] = useState<NodeExecutionRecord | null>(null);
+
+  useEffect(() => {
+    if (!selectedReportRecord) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedReportRecord(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedReportRecord, setSelectedReportRecord]);
 
   if (!selectedReportRecord) return null;
 
@@ -52,11 +61,16 @@ export const ExecutionReportModal: React.FC = () => {
     link.href = url;
     link.download = `quickflow-report-${r.executionId}.json`;
     link.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs select-none">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="execution-report-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs select-none"
+    >
       <div className="w-full max-w-4xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[88vh]">
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -66,7 +80,10 @@ export const ExecutionReportModal: React.FC = () => {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                <h3
+                  id="execution-report-modal-title"
+                  className="text-sm font-bold text-slate-900 dark:text-white truncate"
+                >
                   Execution Report: {r.workflowName}
                 </h3>
                 <span

@@ -121,7 +121,7 @@ export const TemplatesLibraryView: React.FC<TemplatesLibraryViewProps> = ({
     a.href = url;
     a.download = `${tmpl.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}.template.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     notify.success('Template Exported', `Downloaded "${tmpl.name}" JSON.`);
   };
 

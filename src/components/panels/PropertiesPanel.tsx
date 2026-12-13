@@ -76,6 +76,7 @@ export const PropertiesPanel: React.FC = () => {
           onClick={() => setPropertiesPanelOpen(true)}
           className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-md text-slate-600 dark:text-slate-300 hover:text-indigo-600 transition"
           title="Open Properties Panel"
+          aria-label="Open Properties Panel"
         >
           <Sliders className="w-4 h-4" />
         </button>
@@ -95,6 +96,7 @@ export const PropertiesPanel: React.FC = () => {
             </h3>
             <button
               onClick={() => setPropertiesPanelOpen(false)}
+              aria-label="Close Properties Panel"
               className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
             >
               <X className="w-4 h-4" />
@@ -160,6 +162,7 @@ export const PropertiesPanel: React.FC = () => {
             onClick={() => setPropertiesPanelOpen(false)}
             className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
             title="Close panel"
+            aria-label="Close Properties Panel"
           >
             <X className="w-4 h-4" />
           </button>
@@ -216,6 +219,7 @@ export const PropertiesPanel: React.FC = () => {
                       onClick={() => handleRemoveWorkflowVariable(v.name)}
                       className="p-1 text-slate-400 hover:text-rose-600 transition shrink-0"
                       title="Remove variable"
+                      aria-label={`Remove variable ${v.name}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -345,6 +349,7 @@ export const PropertiesPanel: React.FC = () => {
             onClick={() => resetNodeToDefault(selectedNode.id)}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             title="Reset configuration to defaults"
+            aria-label="Reset configuration to defaults"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -352,6 +357,7 @@ export const PropertiesPanel: React.FC = () => {
             onClick={() => duplicateNode(selectedNode.id)}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             title="Duplicate Block (Ctrl+C / Ctrl+V)"
+            aria-label="Duplicate block"
           >
             <Copy className="w-3.5 h-3.5" />
           </button>
@@ -359,6 +365,7 @@ export const PropertiesPanel: React.FC = () => {
             onClick={() => removeNode(selectedNode.id)}
             className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
             title="Delete Block (Delete / Backspace)"
+            aria-label="Delete block"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -369,6 +376,7 @@ export const PropertiesPanel: React.FC = () => {
             }}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
             title="Close Panel"
+            aria-label="Close Properties Panel"
           >
             <X className="w-4 h-4" />
           </button>

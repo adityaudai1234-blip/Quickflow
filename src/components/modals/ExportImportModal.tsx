@@ -160,7 +160,7 @@ export const ExportImportModal: React.FC = () => {
     a.href = url;
     a.download = filename;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     notify.success('Downloaded', `Saved ${filename}.`);
   };
 

@@ -250,7 +250,7 @@ export const WorkflowsDashboard: React.FC = () => {
     a.href = url;
     a.download = `${wf.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}.quickflow.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     notify.success('Export Complete', `Exported "${wf.name}".`);
   };
 

@@ -230,7 +230,7 @@ export const LogsView: React.FC = () => {
     link.href = url;
     link.download = `quickflow-logs-${activeRunMeta.executionId}.json`;
     link.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const levelBadge = (level: ExecutionLogEntry['level']) => {
@@ -407,6 +407,7 @@ export const LogsView: React.FC = () => {
             disabled={filteredLogs.length === 0}
             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition"
             title="Copy filtered logs as JSON"
+            aria-label="Copy filtered logs as JSON"
           >
             {copiedId === 'all' ? (
               <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -420,6 +421,7 @@ export const LogsView: React.FC = () => {
             disabled={filteredLogs.length === 0}
             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition"
             title="Export execution logs as JSON"
+            aria-label="Export execution logs as JSON"
           >
             <Download className="w-3.5 h-3.5" />
           </button>
@@ -433,6 +435,7 @@ export const LogsView: React.FC = () => {
               disabled={logs.length === 0}
               className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-40 transition"
               title="Clear live execution logs"
+              aria-label="Clear live execution logs"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -576,6 +579,7 @@ export const LogsView: React.FC = () => {
                           );
                         }}
                         title="Copy log entry JSON"
+                        aria-label="Copy log entry JSON"
                         className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded shrink-0"
                       >
                         {copiedId === entry.id ? (
@@ -617,6 +621,7 @@ export const LogsView: React.FC = () => {
                 </span>
                 <button
                   onClick={() => setSelectedLog(null)}
+                  aria-label="Close log details drawer"
                   className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   <X className="w-3.5 h-3.5" />

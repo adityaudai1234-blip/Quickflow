@@ -59,4 +59,4 @@ src/
 - `scripts/clean-builds.mjs`: Safely removes `chrome-dist/` and/or `firefox-dist/` without touching source files or the other browser target during single-browser builds.
 - `scripts/build-extension.mjs`: Cleans the selected target directory, runs the Vite UI build, bundles background and content scripts with `esbuild`, copies target `manifest.json` and icons, and calls `verifyExtensionBuild()`.
 - `scripts/verify-builds.mjs`: Validates Chrome and Firefox MV3 manifests, background/content/popup/options/icon entries, relative HTML asset references, and production hygiene rules.
-- `scripts/package-extension.mjs`: Runs a verified target build and creates `dist/quickflow-<target>-v1.0.0.zip` (plus `dist/quickflow-firefox-v1.0.0.xpi` for Firefox).
+- `scripts/package-extension.mjs`: Runs a verified target build and writes clean archives to `release/QuickFlow-Chrome.zip`, `release/QuickFlow-Firefox.zip`, and `dist/quickflow-<target>-v1.0.0.{zip,xpi}`.

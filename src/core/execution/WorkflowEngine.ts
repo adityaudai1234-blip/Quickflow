@@ -23,6 +23,7 @@ import {
   ExecutionCheckpoint,
   ExecutionError,
   ExecutionHistoryRecord,
+  ExecutionLimits,
   ExecutionSnapshot,
   ExecutionStatus,
   NodeBreakpoint,
@@ -48,6 +49,7 @@ export interface StartExecutionOptions {
   retryOfExecutionId?: string;
   retryAttemptCount?: number;
   resumeSnapshot?: VersionedExecutionSnapshot;
+  limits?: Partial<ExecutionLimits>;
 }
 
 export interface StartExecutionResult {
@@ -567,6 +569,7 @@ export class WorkflowEngine {
       orderedNodes: pathResult.orderedNodes,
       registry: this.registry,
       signal,
+      limits: options.limits,
       checkpointStorage: this.getStateStorage(),
       checkpointStorageKey: EXECUTION_CHECKPOINT_STORAGE_KEY,
       debugController: this.activeDebugController,

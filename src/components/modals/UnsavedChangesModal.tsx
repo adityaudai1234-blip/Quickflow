@@ -1,5 +1,5 @@
-import React from 'react';
-import { AlertCircle, Save, X, ArrowRight } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { AlertCircle, Save } from 'lucide-react';
 import { useUIStore } from '../../state/uiStore';
 import { useWorkflowStore } from '../../state/workflowStore';
 import { workflowStorage } from '../../core/storage/adapter';
@@ -19,6 +19,15 @@ export const UnsavedChangesModal: React.FC = () => {
     saveCurrentWorkflow,
     loadWorkflow,
   } = useWorkflowStore();
+
+  useEffect(() => {
+    if (!isUnsavedChangesModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setUnsavedChangesModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isUnsavedChangesModalOpen, setUnsavedChangesModalOpen]);
 
   if (!isUnsavedChangesModalOpen || !unsavedPendingWorkflow) return null;
 
@@ -46,13 +55,20 @@ export const UnsavedChangesModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs select-none animate-in fade-in duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="unsaved-changes-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs select-none animate-in fade-in duration-150"
+    >
       <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-amber-200 dark:border-amber-900/60 overflow-hidden">
         <div className="p-5 text-center">
           <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-3 shadow-xs">
             <AlertCircle className="w-6 h-6" />
           </div>
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">Unsaved Changes</h3>
+          <h3 id="unsaved-changes-modal-title" className="text-sm font-bold text-slate-900 dark:text-white">
+            Unsaved Changes
+          </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
             You have unsaved changes in{' '}
             <span className="font-semibold text-slate-800 dark:text-slate-200">

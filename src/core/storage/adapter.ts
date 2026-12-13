@@ -57,10 +57,11 @@ const DEFAULT_FOLDERS: WorkflowFolder[] = [
 ];
 
 /**
- * Migration helper to ensure workflow definitions match current schema
+ * Migration helper to ensure workflow definitions match current schema (e.g. v1.0.0 -> v1.1.0)
+ * and remain resilient to malformed or partially corrupted stored records.
  */
 export function migrateWorkflow(wf: any): Workflow {
-  if (!wf || typeof wf !== 'object') {
+  if (!wf || typeof wf !== 'object' || Array.isArray(wf) || hasPrototypePollutionKeys(wf)) {
     throw new Error('Invalid workflow object');
   }
 
@@ -84,15 +85,86 @@ export function migrateWorkflow(wf: any): Workflow {
       ? wf.metadata.author.trim().slice(0, 120)
       : 'QuickFlow User';
 
+  const safeNodes = Array.isArray(wf.nodes)
+    ? wf.nodes
+        .filter(
+          (n: any) =>
+            n &&
+            typeof n === 'object' &&
+            !hasPrototypePollutionKeys(n) &&
+            typeof n.id === 'string' &&
+            n.id.trim().length > 0 &&
+            n.data &&
+            typeof n.data === 'object'
+        )
+        .map((n: any, idx: number) => {
+          const safeNodeType =
+            typeof n.data.nodeType === 'string' && n.data.nodeType.trim()
+              ? n.data.nodeType
+              : 'trigger';
+          return {
+            ...n,
+            type: typeof n.type === 'string' && n.type ? n.type : 'quickflowNode',
+            position: {
+              x: typeof n.position?.x === 'number' && Number.isFinite(n.position.x) ? n.position.x : idx * 40,
+              y: typeof n.position?.y === 'number' && Number.isFinite(n.position.y) ? n.position.y : idx * 40,
+            },
+            data: {
+              ...n.data,
+              ...(typeof n.data.nodeType === 'string' ? {} : { nodeType: safeNodeType }),
+              label: typeof n.data.label === 'string' && n.data.label.trim() ? n.data.label : safeNodeType,
+              config:
+                n.data.config && typeof n.data.config === 'object' && !Array.isArray(n.data.config)
+                  ? { ...n.data.config }
+                  : {},
+            },
+          };
+        })
+    : [];
+
+  const nodeIdSet = new Set(safeNodes.map((n: any) => n.id));
+  const safeEdges = Array.isArray(wf.edges)
+    ? wf.edges
+        .filter(
+          (e: any) =>
+            e &&
+            typeof e === 'object' &&
+            typeof e.source === 'string' &&
+            typeof e.target === 'string' &&
+            nodeIdSet.has(e.source) &&
+            nodeIdSet.has(e.target)
+        )
+        .map((e: any, idx: number) => ({
+          ...e,
+          id: typeof e.id === 'string' && e.id ? e.id : `edge_mig_${idx + 1}`,
+        }))
+    : [];
+
+  const rawViewport = wf.viewport;
+  const safeViewport =
+    rawViewport &&
+    typeof rawViewport === 'object' &&
+    typeof rawViewport.x === 'number' &&
+    Number.isFinite(rawViewport.x) &&
+    typeof rawViewport.y === 'number' &&
+    Number.isFinite(rawViewport.y) &&
+    typeof rawViewport.zoom === 'number' &&
+    Number.isFinite(rawViewport.zoom)
+      ? rawViewport
+      : { x: 0, y: 0, zoom: 1 };
+
   const migrated: Workflow = {
-    id: wf.id || `wf_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+    id:
+      typeof wf.id === 'string' && wf.id.trim()
+        ? wf.id.trim()
+        : `wf_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
     name: safeName,
     description: safeDesc,
     schemaVersion: SCHEMA_VERSION,
-    folderId: wf.folderId || null,
+    folderId: typeof wf.folderId === 'string' && wf.folderId ? wf.folderId : null,
     tags: migratedTags,
     isFavorite: Boolean(wf.isFavorite),
-    executionCount: typeof wf.executionCount === 'number' ? wf.executionCount : 0,
+    executionCount: typeof wf.executionCount === 'number' && wf.executionCount >= 0 ? wf.executionCount : 0,
     lastExecutedAt: typeof wf.lastExecutedAt === 'number' ? wf.lastExecutedAt : undefined,
     lastExecutionStatus:
       wf.lastExecutionStatus === 'completed' ||
@@ -115,9 +187,9 @@ export function migrateWorkflow(wf: any): Workflow {
         : migratedTags,
       isTemplate: Boolean(wf.metadata?.isTemplate),
     },
-    nodes: Array.isArray(wf.nodes) ? wf.nodes : [],
-    edges: Array.isArray(wf.edges) ? wf.edges : [],
-    viewport: wf.viewport || { x: 0, y: 0, zoom: 1 },
+    nodes: safeNodes,
+    edges: safeEdges,
+    viewport: safeViewport,
   };
 
   return migrated;

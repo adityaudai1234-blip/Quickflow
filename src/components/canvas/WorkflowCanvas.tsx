@@ -175,6 +175,22 @@ export const WorkflowCanvasInner: React.FC = () => {
     return () => window.removeEventListener('quickflow:fit-view', onFitEvent);
   }, [handleFitView]);
 
+  const onMoveEnd = useCallback(
+    (_: unknown, viewport: { zoom: number }) => {
+      setZoomLevel(viewport.zoom);
+    },
+    [setZoomLevel]
+  );
+
+  useEffect(() => {
+    if (!contextMenu.isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setContextMenu({ isOpen: false, x: 0, y: 0 });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [contextMenu.isOpen]);
+
   const handleCenterWorkflow = useCallback(() => {
     if (workflow.nodes.length === 0) return;
     const avgX = workflow.nodes.reduce((sum, n) => sum + n.position.x, 0) / workflow.nodes.length;
@@ -244,7 +260,7 @@ export const WorkflowCanvasInner: React.FC = () => {
         onNodeContextMenu={onNodeContextMenu}
         onEdgeContextMenu={onEdgeContextMenu}
         onPaneContextMenu={onPaneContextMenu}
-        onMoveEnd={(_, viewport) => setZoomLevel(viewport.zoom)}
+        onMoveEnd={onMoveEnd}
         defaultEdgeOptions={defaultEdgeOptions}
         connectionLineType={ConnectionLineType.Bezier}
         connectionLineStyle={{

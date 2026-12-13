@@ -1494,6 +1494,15 @@ export class WorkflowRunner {
   }
 
   async run(): Promise<ExecutionSnapshot> {
+    try {
+      return await this.runInternal();
+    } finally {
+      this.paginationStartTimes.clear();
+      this.paginationPreviousSignatures.clear();
+    }
+  }
+
+  private async runInternal(): Promise<ExecutionSnapshot> {
     const { workflow, registry, signal } = this.options;
     const triggerNode = workflow.nodes.find((n) => isEntryTriggerNode(n, workflow.edges));
 

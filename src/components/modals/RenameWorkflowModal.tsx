@@ -18,6 +18,15 @@ export const RenameWorkflowModal: React.FC = () => {
     }
   }, [renameTarget]);
 
+  useEffect(() => {
+    if (!isRenameModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setRenameModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isRenameModalOpen, setRenameModalOpen]);
+
   if (!isRenameModalOpen || !renameTarget) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -49,16 +58,26 @@ export const RenameWorkflowModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs select-none animate-in fade-in duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rename-workflow-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs select-none animate-in fade-in duration-150"
+    >
       <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Edit2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+            <h3
+              id="rename-workflow-modal-title"
+              className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider"
+            >
               Rename Workflow
             </h3>
           </div>
           <button
+            type="button"
+            aria-label="Close rename modal"
             onClick={() => setRenameModalOpen(false)}
             className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
           >

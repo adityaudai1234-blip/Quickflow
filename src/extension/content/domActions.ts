@@ -112,8 +112,17 @@ function queryAllElements(
 export async function waitForDomElement(
   doc: Document,
   selector: string,
-  options: { waitForElement?: boolean; timeoutMs?: number; selectorType?: 'css' | 'xpath' } = {}
+  options: {
+    waitForElement?: boolean;
+    timeoutMs?: number;
+    selectorType?: 'css' | 'xpath';
+    signal?: AbortSignal;
+  } = {}
 ): Promise<HTMLElement> {
+  if (options.signal?.aborted) {
+    throw new ContentActionError('EXECUTION_CANCELLED', 'DOM element wait cancelled.');
+  }
+
   const selectorType = options.selectorType || 'css';
   const immediate = querySingleElement(doc, selector, selectorType);
   if (immediate) return immediate;
@@ -136,6 +145,7 @@ export async function waitForDomElement(
 
     const cleanup = () => {
       finished = true;
+      options.signal?.removeEventListener('abort', onAbort);
       if (observer) {
         observer.disconnect();
         observer = null;
@@ -148,6 +158,12 @@ export async function waitForDomElement(
         clearTimeout(timeoutId);
         timeoutId = null;
       }
+    };
+
+    const onAbort = () => {
+      if (finished) return;
+      cleanup();
+      reject(new ContentActionError('EXECUTION_CANCELLED', 'DOM element wait cancelled.'));
     };
 
     const checkNow = () => {
@@ -163,6 +179,8 @@ export async function waitForDomElement(
         reject(err);
       }
     };
+
+    options.signal?.addEventListener('abort', onAbort, { once: true });
 
     if (typeof MutationObserver !== 'undefined' && doc.documentElement) {
       observer = new MutationObserver(() => checkNow());
