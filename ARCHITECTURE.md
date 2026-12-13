@@ -19,13 +19,14 @@ src/
 │   │   └── variables/     # VariableManager, DynamicValueResolver, SafeExpressionEvaluator
 │   ├── extraction/        # DuplicateDetectionService & ResultCombinerService (pure local aggregation)
 │   ├── transformation/    # Pure local cleaning, manipulation, formatting, mapping, CSV/JSON/TXT & preview services
-│   ├── workflow/          # Schema v1.1.0, 80-node registry, validation, sampleWorkflow
+│   ├── workflow/          # Schema v1.1.0, 90-node registry, validation, sampleWorkflow
 │   ├── storage/           # Local-first persistence, folders, tags, export/import hardening
-│   ├── templates/         # Built-in templates & categories (including Phases 11–16)
+│   ├── templates/         # Built-in templates & categories (including Phases 11–17)
 │   ├── settings/          # Preferences storage & validation
 │   └── shortcuts/         # In-app customizable keyboard shortcut registry
 ├── file-operations/
-│   └── reading/           # Local-only FileReaderService, FilePickerService, Text/CSV/JSON readers, FileValidationService, FilePreviewService
+│   ├── reading/           # Local-only FileReaderService, FilePickerService, Text/CSV/JSON readers, FileValidationService, FilePreviewService
+│   └── management/        # Phase 17 FilenameTemplateEngine, FileConflictResolver, DownloadOrganizationService, DownloadSearchService, DownloadCleanupService & FileManagementService
 ├── services/
 │   └── downloads/         # DownloadManager, DownloadQueue, DownloadTracker, DownloadEventManager, DownloadResourceManager, DownloadValidator
 ├── extension/

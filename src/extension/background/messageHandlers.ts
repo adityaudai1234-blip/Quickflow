@@ -727,6 +727,7 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
           });
           const queue = downloads.getQueueSnapshot();
           const permissionGranted = await downloads.hasDownloadsPermission();
+          const capabilities = downloads.getAdapterCapabilities();
           return successResponse(
             {
               queue: {
@@ -734,6 +735,7 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
                 downloads: payload.state && payload.state !== 'all' ? filtered : queue.downloads,
               },
               permissionGranted,
+              capabilities,
             },
             reqId
           );
@@ -771,6 +773,41 @@ export function createBackgroundMessageHandler(deps: BackgroundRouterDeps) {
           };
           const cleared = await downloads.deleteDownloadHistory(payload);
           return successResponse(cleared, reqId);
+        }
+
+        case 'GET_DOWNLOAD_CAPABILITIES': {
+          const permissionGranted = await downloads.hasDownloadsPermission();
+          const capabilities = downloads.getAdapterCapabilities();
+          return successResponse({ capabilities, permissionGranted }, reqId);
+        }
+
+        case 'SHOW_DOWNLOAD_LOCATION': {
+          const payload = (msg.payload || {}) as {
+            downloadId?: string | number;
+            openDefaultFolder?: boolean;
+          };
+          const targetId = payload.openDefaultFolder ? undefined : payload.downloadId;
+          const result = await downloads.showDownloadLocation(targetId);
+          return successResponse(result, reqId);
+        }
+
+        case 'OPEN_DOWNLOAD_ITEM': {
+          const payload = msg.payload as { downloadId: string | number };
+          const result = await downloads.openDownloadItem(payload.downloadId);
+          return successResponse(result, reqId);
+        }
+
+        case 'REMOVE_DOWNLOAD_FILE': {
+          const payload = msg.payload as { downloadId: string | number; confirmed: boolean };
+          if (!payload.confirmed) {
+            return errorResponse(
+              'CONFIRMATION_REQUIRED',
+              'Explicit user confirmation is required before removing a downloaded file from disk.',
+              reqId
+            );
+          }
+          const result = await downloads.removeDownloadedFile(payload.downloadId);
+          return successResponse(result, reqId);
         }
 
         default:

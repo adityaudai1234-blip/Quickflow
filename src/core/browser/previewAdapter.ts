@@ -282,6 +282,29 @@ export function createPreviewAdapter(): IBrowserCompatibilityAdapter {
     async erase() {
       return [];
     },
+    async show() {
+      throw unavailableError('downloads.show');
+    },
+    async showDefaultFolder() {
+      throw unavailableError('downloads.showDefaultFolder');
+    },
+    async open() {
+      throw unavailableError('downloads.open');
+    },
+    async removeFile() {
+      throw unavailableError('downloads.removeFile');
+    },
+    getCapabilities() {
+      return {
+        show: false,
+        showDefaultFolder: false,
+        open: false,
+        removeFile: false,
+        erase: false,
+        renameCompletedFile: false,
+        platformNote: 'Browser preview mode does not have native WebExtensions downloads API access.',
+      };
+    },
     onCreated() {
       return () => {};
     },

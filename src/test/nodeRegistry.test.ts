@@ -83,6 +83,16 @@ describe('Node Registry', () => {
     'get_file_metadata',
     'validate_file',
     'read_downloaded_file',
+    'rename_download',
+    'generate_filename',
+    'resolve_filename_conflict',
+    'organize_download_records',
+    'search_downloads',
+    'delete_download_history_entry',
+    'remove_downloaded_file',
+    'clean_download_history',
+    'get_download_statistics',
+    'batch_manage_downloads',
     'set_variable',
     'condition',
     'loop',
@@ -91,9 +101,9 @@ describe('Node Registry', () => {
     'end',
   ];
 
-  it('contains all 80 node types registered through Phase 16', () => {
+  it('contains all 90 node types registered through Phase 17', () => {
     const registeredTypes = Object.keys(NODE_REGISTRY);
-    expect(registeredTypes).toHaveLength(80);
+    expect(registeredTypes).toHaveLength(90);
     expectedTypes.forEach((type) => {
       expect(registeredTypes).toContain(type);
       expect(isValidNodeType(type)).toBe(true);
@@ -136,7 +146,7 @@ describe('Node Registry', () => {
     expect(paginationLoopDef.handles.outputs.map((h) => h.id)).toEqual(['body', 'complete']);
   });
 
-  it('has functional summary formatters for all 80 node types', () => {
+  it('has functional summary formatters for all 90 node types', () => {
     getAllNodeDefinitions().forEach((def) => {
       expect(typeof def.summaryFormatter).toBe('function');
       const summary = def.summaryFormatter(def.defaultConfig);
@@ -244,6 +254,22 @@ describe('Node Registry', () => {
     ];
     phase16Types.forEach((t) => {
       expect(getNodeDefinition(t).category).toBe('file_reading');
+    });
+
+    const phase17Types: NodeType[] = [
+      'rename_download',
+      'generate_filename',
+      'resolve_filename_conflict',
+      'organize_download_records',
+      'search_downloads',
+      'delete_download_history_entry',
+      'remove_downloaded_file',
+      'clean_download_history',
+      'get_download_statistics',
+      'batch_manage_downloads',
+    ];
+    phase17Types.forEach((t) => {
+      expect(getNodeDefinition(t).category).toBe('advanced_file_management');
     });
 
     expect(getNodeDefinition('condition').category).toBe('logic');

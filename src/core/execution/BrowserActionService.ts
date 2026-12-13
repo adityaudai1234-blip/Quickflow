@@ -6,21 +6,26 @@ import {
 } from '../browser/types';
 import { DownloadManager } from '../../services/downloads/DownloadManager';
 import { FileReaderService, filePickerService } from '../../file-operations/reading';
+import { FileManagementService } from '../../file-operations/management';
 import { ContentScriptBridge, ExecutionActionError } from './ContentScriptBridge';
 
 export class BrowserActionService {
   public readonly contentBridge: ContentScriptBridge;
   public readonly downloads: DownloadManager;
   public readonly fileReader: FileReaderService;
+  public readonly fileManagement: FileManagementService;
 
   constructor(
     private readonly adapter: IBrowserCompatibilityAdapter,
     downloadManager?: DownloadManager,
-    fileReader?: FileReaderService
+    fileReader?: FileReaderService,
+    fileManagement?: FileManagementService
   ) {
     this.contentBridge = new ContentScriptBridge(adapter);
     this.downloads = downloadManager ?? new DownloadManager(adapter);
     this.fileReader = fileReader ?? new FileReaderService(filePickerService, this.downloads);
+    this.fileManagement =
+      fileManagement ?? new FileManagementService(this.downloads, adapter);
   }
 
   private assertNotAborted(signal?: AbortSignal): void {

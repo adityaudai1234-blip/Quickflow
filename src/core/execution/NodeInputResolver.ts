@@ -591,6 +591,77 @@ export function resolveSafeNodeInputs(
         targetVariable: cfg.variableName || 'selectedFile',
         dataVariableName: cfg.dataVariableName || 'downloadedFileData',
       };
+    case 'rename_download':
+      return {
+        downloadId: safeResolveString(cfg.downloadId || ''),
+        newFilename: safeResolveString(cfg.newFilename || ''),
+        strategy: cfg.strategy || 'attempt_browser_rename',
+        targetVariable: cfg.variableName || 'renameResult',
+      };
+    case 'generate_filename':
+      return {
+        template: cfg.template || '',
+        baseFilename: cfg.baseFilename ? safeResolveString(cfg.baseFilename) : undefined,
+        extension: cfg.extension ? safeResolveString(cfg.extension) : undefined,
+        subfolder: cfg.subfolder ? safeResolveString(cfg.subfolder) : undefined,
+        targetVariable: cfg.variableName || 'generatedFilename',
+        relativePathVariableName: cfg.relativePathVariableName || 'generatedRelativePath',
+      };
+    case 'resolve_filename_conflict':
+      return {
+        filename: safeResolveString(cfg.filename || ''),
+        subfolder: cfg.subfolder ? safeResolveString(cfg.subfolder) : undefined,
+        strategy: cfg.strategy || 'numeric_suffix',
+        targetVariable: cfg.variableName || 'resolvedFilename',
+      };
+    case 'organize_download_records':
+      return {
+        downloadId: cfg.downloadId ? safeResolveString(cfg.downloadId) : undefined,
+        downloadIdsVariable: cfg.downloadIdsVariable || undefined,
+        category: cfg.category ? safeResolveString(cfg.category) : undefined,
+        targetVariable: cfg.variableName || 'organizedDownloads',
+      };
+    case 'search_downloads':
+      return {
+        query: cfg.query ? safeResolveString(cfg.query) : undefined,
+        filenamePattern: cfg.filenamePattern ? safeResolveString(cfg.filenamePattern) : undefined,
+        status: cfg.status || 'all',
+        category: cfg.category ? safeResolveString(cfg.category) : undefined,
+        targetVariable: cfg.variableName || 'matchedDownloads',
+      };
+    case 'delete_download_history_entry':
+      return {
+        downloadId: safeResolveString(cfg.downloadId || ''),
+        eraseBrowserHistory: Boolean(cfg.eraseBrowserHistory),
+        targetVariable: cfg.variableName || 'deleteHistoryResult',
+      };
+    case 'remove_downloaded_file':
+      return {
+        downloadId: safeResolveString(cfg.downloadId || ''),
+        alsoDeleteHistoryEntry: Boolean(cfg.alsoDeleteHistoryEntry),
+        targetVariable: cfg.variableName || 'removedFileResult',
+      };
+    case 'clean_download_history':
+      return {
+        olderThanDays: cfg.olderThanDays,
+        keepMostRecent: cfg.keepMostRecent,
+        dryRun: cfg.dryRun !== false,
+        removeFilesFromDisk: Boolean(cfg.removeFilesFromDisk),
+        targetVariable: cfg.variableName || 'cleanupResult',
+      };
+    case 'get_download_statistics':
+      return {
+        status: cfg.status || 'all',
+        category: cfg.category ? safeResolveString(cfg.category) : undefined,
+        targetVariable: cfg.variableName || 'downloadStatistics',
+      };
+    case 'batch_manage_downloads':
+      return {
+        sourceVariable: cfg.sourceVariable || undefined,
+        operation: cfg.operation || 'assign_category',
+        maxConcurrency: cfg.maxConcurrency ?? 5,
+        targetVariable: cfg.variableName || 'batchManageResult',
+      };
     case 'set_variable': {
       const isSensitive = Boolean(cfg.sensitive);
       let previewValue: unknown = cfg.value;
@@ -696,6 +767,10 @@ export function getVariablesReferencedByNode(node: WorkflowNode | null): Set<str
     cfg.headersVariableName,
     cfg.dataVariableName,
     cfg.matchVariableName,
+    cfg.relativePathVariableName,
+    cfg.resultVariableName,
+    cfg.downloadIdsVariable,
+    cfg.countVariableName,
   ];
   for (const field of directFields) {
     if (typeof field === 'string' && field.trim()) {

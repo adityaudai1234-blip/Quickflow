@@ -1,6 +1,7 @@
 import {
   BrowserAdapterError,
   BrowserDownloadOptions,
+  DownloadAdapterCapabilities,
   DownloadQuery,
   IBrowserDownloads,
   NormalizedDownloadDelta,
@@ -223,6 +224,94 @@ export class ChromeDownloadsAdapter implements IBrowserDownloads {
       'Failed to erase Chrome download history entries.'
     );
     return Array.isArray(erasedIds) ? erasedIds : [];
+  }
+
+  getCapabilities(): DownloadAdapterCapabilities {
+    const downloads = this.chromeNs?.downloads;
+    return {
+      show: typeof downloads?.show === 'function',
+      showDefaultFolder: typeof downloads?.showDefaultFolder === 'function',
+      open: typeof downloads?.open === 'function',
+      removeFile: typeof downloads?.removeFile === 'function',
+      erase: typeof downloads?.erase === 'function',
+      renameCompletedFile: false,
+      platformNote:
+        'Chrome MV3 does not provide a downloads.rename() API for completed files. Choose filenames prior to download via templates or conflict rules.',
+    };
+  }
+
+  async show(downloadId: number): Promise<void> {
+    const downloads = this.ensureDownloadsApi();
+    if (typeof downloads.show !== 'function') {
+      throw new BrowserAdapterError(
+        'API_UNAVAILABLE',
+        'chrome.downloads.show is unavailable in this environment.',
+        'chrome-mv3'
+      );
+    }
+    try {
+      const maybePromise = downloads.show(downloadId);
+      if (maybePromise && typeof maybePromise.then === 'function') {
+        await maybePromise;
+      }
+    } catch (err) {
+      throw mapChromeDownloadError(this.chromeNs, err, `Failed to reveal download #${downloadId}.`);
+    }
+  }
+
+  async showDefaultFolder(): Promise<void> {
+    const downloads = this.ensureDownloadsApi();
+    if (typeof downloads.showDefaultFolder !== 'function') {
+      throw new BrowserAdapterError(
+        'API_UNAVAILABLE',
+        'chrome.downloads.showDefaultFolder is unavailable in this environment.',
+        'chrome-mv3'
+      );
+    }
+    try {
+      const maybePromise = downloads.showDefaultFolder();
+      if (maybePromise && typeof maybePromise.then === 'function') {
+        await maybePromise;
+      }
+    } catch (err) {
+      throw mapChromeDownloadError(
+        this.chromeNs,
+        err,
+        'Failed to open default browser downloads folder.'
+      );
+    }
+  }
+
+  async open(downloadId: number): Promise<void> {
+    const downloads = this.ensureDownloadsApi();
+    if (typeof downloads.open !== 'function') {
+      throw new BrowserAdapterError(
+        'API_UNAVAILABLE',
+        'chrome.downloads.open is unavailable in this environment.',
+        'chrome-mv3'
+      );
+    }
+    await invokeChromeDownloads<void>(
+      this.chromeNs,
+      (cb) => downloads.open(downloadId, cb),
+      `Failed to open downloaded file #${downloadId}. Opening files requires a completed download and an active user gesture.`
+    );
+  }
+
+  async removeFile(downloadId: number): Promise<void> {
+    const downloads = this.ensureDownloadsApi();
+    if (typeof downloads.removeFile !== 'function') {
+      throw new BrowserAdapterError(
+        'API_UNAVAILABLE',
+        'chrome.downloads.removeFile is unavailable in this environment.',
+        'chrome-mv3'
+      );
+    }
+    await invokeChromeDownloads<void>(
+      this.chromeNs,
+      (cb) => downloads.removeFile(downloadId, cb),
+      `Failed to remove downloaded file #${downloadId} from disk.`
+    );
   }
 
   onCreated(callback: (item: NormalizedDownloadItem) => void): () => void {

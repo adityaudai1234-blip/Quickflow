@@ -61,6 +61,16 @@ import {
   GetFileMetadataConfig,
   ValidateFileConfig,
   ReadDownloadedFileConfig,
+  RenameDownloadConfig,
+  GenerateFilenameConfig,
+  ResolveFilenameConflictConfig,
+  OrganizeDownloadRecordsConfig,
+  SearchDownloadsConfig,
+  DeleteDownloadHistoryEntryConfig,
+  RemoveDownloadedFileConfig,
+  CleanDownloadHistoryConfig,
+  GetDownloadStatisticsConfig,
+  BatchManageDownloadsConfig,
   ExtractImageUrlConfig,
   ExtractLinkConfig,
   ExtractMultipleConfig,
@@ -97,6 +107,7 @@ import {
   validateDownloadUrl,
   validateSubfolderPath,
 } from '../../services/downloads/DownloadValidator';
+import { validateFilenameTemplate } from '../../file-operations/management';
 
 const DOWNLOAD_EVENT_NODE_TYPES = new Set([
   'on_download_started',
@@ -2980,6 +2991,385 @@ export function validateWorkflow(
         if (rd.downloadId) checkTemplateField(rd.downloadId, node, 'downloadId', errors);
         if (rd.expectedFilename) checkTemplateField(rd.expectedFilename, node, 'expectedFilename', errors);
         if (rd.jsonPath) checkTemplateField(rd.jsonPath, node, 'jsonPath', errors);
+        break;
+      }
+
+      case 'rename_download': {
+        const rn = config as RenameDownloadConfig;
+        const label = node.data.label || 'Rename Download';
+        if (!rn.downloadId || !String(rn.downloadId).trim()) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Target Download ID is required.`,
+            nodeId: node.id,
+            field: 'downloadId',
+            severity: 'error',
+          });
+        } else {
+          checkTemplateField(rn.downloadId, node, 'downloadId', errors);
+        }
+        if (!rn.newFilename || !String(rn.newFilename).trim()) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": New filename is required.`,
+            nodeId: node.id,
+            field: 'newFilename',
+            severity: 'error',
+          });
+        } else {
+          checkTemplateField(rn.newFilename, node, 'newFilename', errors);
+        }
+        if (rn.subfolder) {
+          checkTemplateField(rn.subfolder, node, 'subfolder', errors);
+          const subRes = validateSubfolderPath(rn.subfolder);
+          if (!hasDynamicReferences(rn.subfolder) && !subRes.valid) {
+            errors.push({
+              code: 'INVALID_NODE_CONFIG',
+              message: `Node "${label}": ${subRes.error}`,
+              nodeId: node.id,
+              field: 'subfolder',
+              severity: 'error',
+            });
+          }
+        }
+        if (!rn.variableName || !isValidVariableName(rn.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Result variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'generate_filename': {
+        const gf = config as GenerateFilenameConfig;
+        const label = node.data.label || 'Generate Dynamic Filename';
+        if (!gf.template || !gf.template.trim()) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Filename template cannot be empty.`,
+            nodeId: node.id,
+            field: 'template',
+            severity: 'error',
+          });
+        } else {
+          const tplCheck = validateFilenameTemplate(gf.template);
+          if (!tplCheck.valid) {
+            errors.push({
+              code: 'INVALID_NODE_CONFIG',
+              message: `Node "${label}": ${tplCheck.error || 'Invalid filename template syntax.'}`,
+              nodeId: node.id,
+              field: 'template',
+              severity: 'error',
+            });
+          }
+        }
+        if (gf.subfolder) {
+          const subRes = validateSubfolderPath(gf.subfolder);
+          if (!hasDynamicReferences(gf.subfolder) && !subRes.valid) {
+            errors.push({
+              code: 'INVALID_NODE_CONFIG',
+              message: `Node "${label}": ${subRes.error}`,
+              nodeId: node.id,
+              field: 'subfolder',
+              severity: 'error',
+            });
+          }
+        }
+        if (!gf.variableName || !isValidVariableName(gf.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Output filename variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (gf.relativePathVariableName && !isValidVariableName(gf.relativePathVariableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Relative path variable name is invalid.`,
+            nodeId: node.id,
+            field: 'relativePathVariableName',
+            severity: 'error',
+          });
+        }
+        if (gf.maxLength !== undefined && (gf.maxLength < 16 || gf.maxLength > 240)) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${label}": Max filename length must be between 16 and 240 characters.`,
+            nodeId: node.id,
+            field: 'maxLength',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'resolve_filename_conflict': {
+        const rc = config as ResolveFilenameConflictConfig;
+        const label = node.data.label || 'Resolve Filename Conflict';
+        if (!rc.filename || !rc.filename.trim()) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Filename is required for conflict resolution.`,
+            nodeId: node.id,
+            field: 'filename',
+            severity: 'error',
+          });
+        } else {
+          checkTemplateField(rc.filename, node, 'filename', errors);
+        }
+        if (!rc.variableName || !isValidVariableName(rc.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Output filename variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (rc.resultVariableName && !isValidVariableName(rc.resultVariableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Conflict resolution report variable name is invalid.`,
+            nodeId: node.id,
+            field: 'resultVariableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'organize_download_records': {
+        const org = config as OrganizeDownloadRecordsConfig;
+        const label = node.data.label || 'Organize Download Records';
+        if (
+          (!org.downloadId || !String(org.downloadId).trim()) &&
+          (!org.downloadIdsVariable || !String(org.downloadIdsVariable).trim())
+        ) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Specify a Download ID or Download IDs variable.`,
+            nodeId: node.id,
+            field: 'downloadId',
+            severity: 'error',
+          });
+        }
+        if (org.downloadId) checkTemplateField(org.downloadId, node, 'downloadId', errors);
+        if (org.downloadIdsVariable && !isValidVariableName(org.downloadIdsVariable)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Download IDs variable name is invalid.`,
+            nodeId: node.id,
+            field: 'downloadIdsVariable',
+            severity: 'error',
+          });
+        }
+        if (!org.variableName || !isValidVariableName(org.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Output variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'search_downloads': {
+        const sd = config as SearchDownloadsConfig;
+        const label = node.data.label || 'Search Downloads';
+        if (sd.useRegex && sd.filenamePattern && !hasDynamicReferences(sd.filenamePattern)) {
+          const rxCheck = validateSafeRegex(sd.filenamePattern);
+          if (!rxCheck.valid) {
+            errors.push({
+              code: 'INVALID_REGEX',
+              message: `Node "${label}": ${rxCheck.error}`,
+              nodeId: node.id,
+              field: 'filenamePattern',
+              severity: 'error',
+            });
+          }
+        }
+        if (sd.limit !== undefined && (sd.limit < 1 || sd.limit > 500)) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${label}": Result limit must be between 1 and 500.`,
+            nodeId: node.id,
+            field: 'limit',
+            severity: 'error',
+          });
+        }
+        if (!sd.variableName || !isValidVariableName(sd.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Results variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        if (sd.countVariableName && !isValidVariableName(sd.countVariableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Count variable name is invalid.`,
+            nodeId: node.id,
+            field: 'countVariableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'delete_download_history_entry': {
+        const dh = config as DeleteDownloadHistoryEntryConfig;
+        const label = node.data.label || 'Delete Download History Entry';
+        if (!dh.downloadId || !String(dh.downloadId).trim()) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Download ID is required.`,
+            nodeId: node.id,
+            field: 'downloadId',
+            severity: 'error',
+          });
+        } else {
+          checkTemplateField(dh.downloadId, node, 'downloadId', errors);
+        }
+        if (dh.variableName && !isValidVariableName(dh.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Output variable name is invalid.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'remove_downloaded_file': {
+        const rf = config as RemoveDownloadedFileConfig;
+        const label = node.data.label || 'Remove Downloaded File';
+        if (!rf.downloadId || !String(rf.downloadId).trim()) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Target Download ID is required.`,
+            nodeId: node.id,
+            field: 'downloadId',
+            severity: 'error',
+          });
+        } else {
+          checkTemplateField(rf.downloadId, node, 'downloadId', errors);
+        }
+        if (rf.variableName && !isValidVariableName(rf.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Output variable name is invalid.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'clean_download_history': {
+        const cl = config as CleanDownloadHistoryConfig;
+        const label = node.data.label || 'Clean Download History';
+        if (cl.olderThanDays !== undefined && cl.olderThanDays < 0) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${label}": olderThanDays cannot be negative.`,
+            nodeId: node.id,
+            field: 'olderThanDays',
+            severity: 'error',
+          });
+        }
+        if (cl.keepMostRecent !== undefined && cl.keepMostRecent < 0) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${label}": keepMostRecent cannot be negative.`,
+            nodeId: node.id,
+            field: 'keepMostRecent',
+            severity: 'error',
+          });
+        }
+        if (!cl.variableName || !isValidVariableName(cl.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Output variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'get_download_statistics': {
+        const gs = config as GetDownloadStatisticsConfig;
+        const label = node.data.label || 'Get Download Statistics';
+        if (!gs.variableName || !isValidVariableName(gs.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Statistics output variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
+        break;
+      }
+
+      case 'batch_manage_downloads': {
+        const bm = config as BatchManageDownloadsConfig;
+        const label = node.data.label || 'Batch Manage Downloads';
+        if (
+          (!bm.sourceVariable || !bm.sourceVariable.trim()) &&
+          (!bm.downloadIds ||
+            (typeof bm.downloadIds === 'string' && !bm.downloadIds.trim()) ||
+            (Array.isArray(bm.downloadIds) && bm.downloadIds.length === 0))
+        ) {
+          errors.push({
+            code: 'MISSING_REQUIRED_FIELD',
+            message: `Node "${label}": Provide a sourceVariable array or explicit downloadIds list.`,
+            nodeId: node.id,
+            field: 'sourceVariable',
+            severity: 'error',
+          });
+        }
+        if (bm.sourceVariable && !isValidVariableName(bm.sourceVariable)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Source variable name is invalid.`,
+            nodeId: node.id,
+            field: 'sourceVariable',
+            severity: 'error',
+          });
+        }
+        if (bm.maxConcurrency !== undefined && (bm.maxConcurrency < 1 || bm.maxConcurrency > 10)) {
+          errors.push({
+            code: 'OUT_OF_RANGE_VALUE',
+            message: `Node "${label}": Batch maxConcurrency must be between 1 and 10.`,
+            nodeId: node.id,
+            field: 'maxConcurrency',
+            severity: 'error',
+          });
+        }
+        if (!bm.variableName || !isValidVariableName(bm.variableName)) {
+          errors.push({
+            code: 'INVALID_VARIABLE_NAME',
+            message: `Node "${label}": Batch result variable name is invalid or missing.`,
+            nodeId: node.id,
+            field: 'variableName',
+            severity: 'error',
+          });
+        }
         break;
       }
 

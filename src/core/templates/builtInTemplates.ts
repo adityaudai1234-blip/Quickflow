@@ -1186,6 +1186,42 @@ function classifyLegacyTemplate(id: string): {
         expectedBehavior:
           'Matches a completed QuickFlow download, verifies the user-selected file, parses CSV rows, and normalizes records.',
       };
+    case 'tmpl_phase17_organized_csv_downloads':
+      return {
+        category: 'Productivity',
+        icon: 'FolderCog',
+        featured: true,
+        popularityScore: 99,
+        expectedBehavior:
+          'Generates a dated dynamic filename, checks history conflicts, exports CSV, downloads it cleanly, and assigns category and tags.',
+      };
+    case 'tmpl_phase17_product_download_manager':
+      return {
+        category: 'Productivity',
+        icon: 'BarChart3',
+        featured: true,
+        popularityScore: 98,
+        expectedBehavior:
+          'Searches completed QuickFlow downloads, computes storage/category statistics, and applies batch audit tags safely.',
+      };
+    case 'tmpl_phase17_clean_old_history':
+      return {
+        category: 'Conditional Automation',
+        icon: 'Sparkles',
+        featured: true,
+        popularityScore: 96,
+        expectedBehavior:
+          'Runs a dry-run cleanup preview for unpinned records older than 30 days while keeping the latest 10 and leaving files on disk untouched.',
+      };
+    case 'tmpl_phase17_batch_filename_prep':
+      return {
+        category: 'Productivity',
+        icon: 'FileCheck',
+        featured: true,
+        popularityScore: 95,
+        expectedBehavior:
+          'Generates a standardized snake_case filename with a padded counter, checks conflicts, and categorizes matching CSV exports.',
+      };
     default:
       return {
         category: 'Productivity',

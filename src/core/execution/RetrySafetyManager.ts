@@ -63,6 +63,10 @@ const READ_ONLY_SAFE_TYPES = new Set<NodeType>([
   'parse_json_content',
   'get_file_metadata',
   'validate_file',
+  'generate_filename',
+  'resolve_filename_conflict',
+  'search_downloads',
+  'get_download_statistics',
   'set_variable',
   'condition',
   'trigger',
@@ -194,6 +198,34 @@ export function assessNodeRetrySafety(
       reason:
         'Selecting or re-importing a local file requires explicit user interaction in the browser file picker and cannot be retried automatically.',
       warning: 'Confirm and select the local file again to retry this step.',
+    };
+  }
+
+  if (nodeType === 'remove_downloaded_file') {
+    return {
+      tier: 'unsafe',
+      canRetry: false,
+      requiresConfirmation: false,
+      reason:
+        'Removing a downloaded file from disk is an irreversible filesystem operation. Automatic retry is disabled for safety.',
+      warning: 'Inspect the downloads folder and re-run only if intended.',
+    };
+  }
+
+  if (
+    nodeType === 'rename_download' ||
+    nodeType === 'organize_download_records' ||
+    nodeType === 'delete_download_history_entry' ||
+    nodeType === 'clean_download_history' ||
+    nodeType === 'batch_manage_downloads'
+  ) {
+    return {
+      tier: 'conditional',
+      canRetry: true,
+      requiresConfirmation: true,
+      reason:
+        'Retrying this file management block may modify download metadata, erase history entries, or trigger batch operations.',
+      warning: 'Confirm target download records before retrying.',
     };
   }
 
@@ -447,6 +479,34 @@ export function getErrorTroubleshootingSteps(code: ExecutionErrorCode): string[]
     case 'CONCURRENCY_LIMIT_EXCEEDED':
       return [
         'Wait for any active file selection prompt or concurrent file read to complete before starting another.',
+      ];
+    case 'UNSUPPORTED_OPERATION':
+      return [
+        'Browser extensions (Chrome MV3 and Firefox WebExtensions) do not provide an API to rename completed downloads in place.',
+        'Use Generate Dynamic Filename or Resolve Filename Conflict before starting the download.',
+      ];
+    case 'FILE_CONFLICT':
+      return [
+        'A file with the same name exists in QuickFlow download history while conflict strategy is set to "error".',
+        'Switch the conflict strategy to numeric_suffix, timestamp, unique_id, or skip.',
+      ];
+    case 'INVALID_TEMPLATE':
+      return [
+        'Check {{token}} syntax in the filename template (ensure matching braces and avoid arbitrary JavaScript).',
+        'Supported tokens include {{filename}}, {{extension}}, {{date}}, {{time}}, {{timestamp}}, {{workflowName}}, {{counter}}, and variable names.',
+      ];
+    case 'CONFIRMATION_REQUIRED':
+    case 'CONFIRMATION_CANCELLED':
+      return [
+        'Destructive file removal or cleanup requires explicit confirmation in QuickFlow UI before executing.',
+      ];
+    case 'NOT_FOUND':
+      return [
+        'Verify the referenced download ID exists in QuickFlow download history and has not already been deleted.',
+      ];
+    case 'BATCH_PARTIAL_FAILURE':
+      return [
+        'Inspect batchManageResult.failures in the Node Inspector to review which download IDs failed and switch failurePolicy to "continue" if partial success is acceptable.',
       ];
     default:
       return [

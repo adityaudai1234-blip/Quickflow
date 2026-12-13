@@ -297,6 +297,16 @@ export interface NormalizedDownloadDelta {
   danger?: DownloadDeltaField<string>;
 }
 
+export interface DownloadAdapterCapabilities {
+  show: boolean;
+  showDefaultFolder: boolean;
+  open: boolean;
+  removeFile: boolean;
+  erase: boolean;
+  renameCompletedFile: false;
+  platformNote?: string;
+}
+
 export interface IBrowserDownloads {
   download(options: BrowserDownloadOptions): Promise<number>;
   search(query?: DownloadQuery): Promise<NormalizedDownloadItem[]>;
@@ -305,6 +315,11 @@ export interface IBrowserDownloads {
   pause?(downloadId: number): Promise<void>;
   resume?(downloadId: number): Promise<void>;
   erase(query: DownloadQuery): Promise<number[]>;
+  show?(downloadId: number): Promise<void>;
+  showDefaultFolder?(): Promise<void>;
+  open?(downloadId: number): Promise<void>;
+  removeFile?(downloadId: number): Promise<void>;
+  getCapabilities?(): DownloadAdapterCapabilities;
   onCreated(callback: (item: NormalizedDownloadItem) => void): () => void;
   onChanged(callback: (delta: NormalizedDownloadDelta) => void): () => void;
   onErased?(callback: (downloadId: number) => void): () => void;

@@ -49,6 +49,7 @@ const LOG_CATEGORIES: Array<'all' | ExecutionLogCategory> = [
   'export',
   'download',
   'file_reading',
+  'advanced_file_management',
   'variable',
   'condition',
   'loop',

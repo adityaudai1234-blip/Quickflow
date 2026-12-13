@@ -95,6 +95,18 @@ import {
   createSelectFileExecutor,
   createValidateFileExecutor,
 } from './executors/fileReadingExecutors';
+import {
+  createBatchManageDownloadsExecutor,
+  createCleanDownloadHistoryExecutor,
+  createDeleteDownloadHistoryEntryExecutor,
+  createGenerateFilenameExecutor,
+  createGetDownloadStatisticsExecutor,
+  createOrganizeDownloadRecordsExecutor,
+  createRemoveDownloadedFileExecutor,
+  createRenameDownloadExecutor,
+  createResolveFilenameConflictExecutor,
+  createSearchDownloadsExecutor,
+} from './executors/advancedFileManagementExecutors';
 import { NodeExecutorFn } from './types';
 
 export const PHASE5_SUPPORTED_NODE_TYPES = new Set<NodeType>([
@@ -193,6 +205,16 @@ export const SUPPORTED_EXECUTION_NODE_TYPES = new Set<NodeType>([
   'get_file_metadata',
   'validate_file',
   'read_downloaded_file',
+  'rename_download',
+  'generate_filename',
+  'resolve_filename_conflict',
+  'organize_download_records',
+  'search_downloads',
+  'delete_download_history_entry',
+  'remove_downloaded_file',
+  'clean_download_history',
+  'get_download_statistics',
+  'batch_manage_downloads',
 ]);
 
 export class NodeExecutorRegistry {
@@ -277,6 +299,16 @@ export class NodeExecutorRegistry {
     this.executors.set('get_file_metadata', createGetFileMetadataExecutor(actions));
     this.executors.set('validate_file', createValidateFileExecutor(actions));
     this.executors.set('read_downloaded_file', createReadDownloadedFileExecutor(actions));
+    this.executors.set('rename_download', createRenameDownloadExecutor(actions));
+    this.executors.set('generate_filename', createGenerateFilenameExecutor(actions));
+    this.executors.set('resolve_filename_conflict', createResolveFilenameConflictExecutor(actions));
+    this.executors.set('organize_download_records', createOrganizeDownloadRecordsExecutor(actions));
+    this.executors.set('search_downloads', createSearchDownloadsExecutor(actions));
+    this.executors.set('delete_download_history_entry', createDeleteDownloadHistoryEntryExecutor(actions));
+    this.executors.set('remove_downloaded_file', createRemoveDownloadedFileExecutor(actions));
+    this.executors.set('clean_download_history', createCleanDownloadHistoryExecutor(actions));
+    this.executors.set('get_download_statistics', createGetDownloadStatisticsExecutor(actions));
+    this.executors.set('batch_manage_downloads', createBatchManageDownloadsExecutor(actions));
   }
 
   hasExecutor(nodeType: NodeType): boolean {

@@ -28,6 +28,7 @@ type PaletteFilter =
   | 'data_transformation'
   | 'file_operations'
   | 'file_reading'
+  | 'advanced_file_management'
   | 'variables'
   | 'logic'
   | 'loops'
@@ -142,6 +143,22 @@ const PALETTE_FILTERS: Array<{ id: PaletteFilter; label: string; types?: NodeTyp
       'get_file_metadata',
       'validate_file',
       'read_downloaded_file',
+    ],
+  },
+  {
+    id: 'advanced_file_management',
+    label: 'File Management',
+    types: [
+      'rename_download',
+      'generate_filename',
+      'resolve_filename_conflict',
+      'organize_download_records',
+      'search_downloads',
+      'delete_download_history_entry',
+      'remove_downloaded_file',
+      'clean_download_history',
+      'get_download_statistics',
+      'batch_manage_downloads',
     ],
   },
   { id: 'variables', label: 'Variables', types: ['set_variable'] },

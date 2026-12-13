@@ -31,7 +31,7 @@
 
 - [Overview](#overview)
 - [Core Capabilities](#core-capabilities)
-- [Supported Automation Nodes (80 Blocks)](#supported-automation-nodes-80-blocks)
+- [Supported Automation Nodes (90 Blocks)](#supported-automation-nodes-90-blocks)
 - [Prerequisites](#prerequisites)
 - [Local Development Setup](#local-development-setup)
 - [Build Commands & Artifacts](#build-commands--artifacts)
@@ -74,11 +74,12 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 - **Templates, Productivity & Organization**: Pre-built reusable template library with category filtering & search, folders/tags/favorites, workflow duplication, versioned schema JSON import/export with integrity checks, and configurable user settings.
 - **File Operations & Download Management (Phase 15)**: Download URLs or local CSV/JSON/TXT `GeneratedFileData` files cleanly into the user's Downloads directory via `optional_permissions: ["downloads"]`, run bounded-concurrency batch downloads, monitor live transfer progress in the **Downloads** dashboard, pause/resume queues, cancel or retry transfers, listen for `on_download_started` / `on_download_completed` / `on_download_failed` events, and clean history metadata without ever touching files on disk.
 - **File Reading & Local Parsing (Phase 16)**: Import local `.txt`, `.csv`, `.tsv`, `.json`, and log files strictly via user-initiated browser file pickers (`select_file`, `read_downloaded_file`), decode UTF-8/UTF-16 with BOM & binary checks, parse RFC-4180 CSV/TSV & JSON locally with zero `eval()`, parse Phase 14 `GeneratedFileData` variables directly (`parse_csv_content`, `parse_json_content`), validate schemas (`validate_file`, `get_file_metadata`), inspect bounded live tables/JSON trees in the UI, and verify downloaded files safely.
+- **Advanced File Management & Organization (Phase 17)**: Build collision-safe filenames with token templates (`generate_filename`, `resolve_filename_conflict`), organize downloads into custom categories, tags, notes, and pins (`organize_download_records`), query and aggregate download metrics (`search_downloads`, `get_download_statistics`), batch-manage records (`batch_manage_downloads`), preview and clean old history metadata (`clean_download_history`, `delete_download_history_entry`), and remove completed files from disk only when explicitly supported and confirmed (`remove_downloaded_file`), while honestly reporting WebExtensions MV3 `rename_download` limitations.
 - **Cross-Browser Extension Infrastructure**: Separate Chrome MV3 (`chrome-dist/`) and Firefox MV3 (`firefox-dist/`) production distributions, optional permission prompts (`tabs`, `scripting`, `notifications`, `downloads`, hosts), popup launcher, context menus, and global browser shortcuts.
 
 ---
 
-## Supported Automation Nodes (80 Blocks)
+## Supported Automation Nodes (90 Blocks)
 
 | Category | Node Type | Key | Summary |
 | :--- | :--- | :--- | :--- |
@@ -158,6 +159,16 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 | **File Reading** | **Get File Metadata** | `get_file_metadata` | Inspects filename basename, extension, MIME type, byte size, `lastModified`, empty status, and detected format. |
 | **File Reading** | **Validate File** | `validate_file` | Validates extension, MIME, size limits, encoding, required CSV headers, and required JSON keys before parsing. |
 | **File Reading** | **Read Downloaded File** | `read_downloaded_file` | Matches a QuickFlow download record and verifies/parses the file only after explicit user local selection. |
+| **File Management** | **Rename Download** | `rename_download` | Handles MV3 rename limitations honestly (no browser disk rename API): reports unsupported, fails cleanly, or re-downloads with a new filename. |
+| **File Management** | **Generate Dynamic Filename** | `generate_filename` | Evaluates safe token templates (`{{filename}}`, `{{date}}`, `{{counter:3}}`, `{{var}}`) with sanitization & traversal protection. |
+| **File Management** | **Resolve Filename Conflict** | `resolve_filename_conflict` | Checks tracked download history to resolve duplicate names (`numeric_suffix`, `timestamp`, `unique_id`, `replace`, `skip`, `error`). |
+| **File Management** | **Organize Download Records** | `organize_download_records` | Assigns QuickFlow categories, tags, notes, display labels, and pin protection to download records cleanly. |
+| **File Management** | **Search Downloads** | `search_downloads` | Filters download records by text, glob/regex filename pattern, status, category, tags, size, age, and sort order. |
+| **File Management** | **Delete Download History Entry** | `delete_download_history_entry` | Removes a download history metadata entry only (downloaded files on disk remain completely untouched). |
+| **File Management** | **Remove Downloaded File** | `remove_downloaded_file` | Permanently removes a completed download from disk via browser `downloads.removeFile()` only after explicit user confirmation. |
+| **File Management** | **Clean Download History** | `clean_download_history` | Runs a safe dry-run preview or age/count/pinned-aware cleanup of expired history metadata (and optional confirmed disk deletion). |
+| **File Management** | **Get Download Statistics** | `get_download_statistics` | Computes download totals, category/tag/extension breakdowns, and known byte counts alongside explicit unknown-size counts. |
+| **File Management** | **Batch Manage Downloads** | `batch_manage_downloads` | Runs bounded-concurrency (1–10) batch categorization, tagging, pinning, conflict resolution, or cleanup across download IDs. |
 | **Logic** | **Condition** | `condition` | Branches execution into `True` or `False` handles using single rules, `AND`/`OR` rule groups, or safe expressions. |
 | **Logic** | **Loop** | `loop` | Iterates `Body` -> `Exit` across fixed `count`, `while` rules, `for_each` arrays, or live DOM element collections. |
 | **Logic** | **Break Loop** | `break` | Immediately exits the nearest enclosing `Loop` or `Pagination Loop` block and continues from its `Exit` handle. |
@@ -442,13 +453,13 @@ To test permanent `.xpi` installation:
 
 ## Automated Test Suite & Code Quality
 
-QuickFlow ships with **27 Vitest test suites (210 tests)** covering the workflow engine, variable resolver, expression/condition evaluator, loops (`count`/`while`/`for_each`/`elements`/`pagination_loop`/`break`/`continue`), Phase 11 DOM extraction, Phase 12 structured data & table extraction, Phase 13 multi-page pagination, infinite scroll & deduplication, Phase 14 data transformation, formatting & local export generation, Phase 15 file downloading & queue lifecycle, Phase 16 local file reading, CSV/JSON/TXT parsing & download verification, debugger breakpoints & snapshots, template cloning, storage persistence, browser adapters, manifest invariants, import security limits, and error recovery:
+QuickFlow ships with **Vitest test suites** covering the workflow engine, variable resolver, expression/condition evaluator, loops (`count`/`while`/`for_each`/`elements`/`pagination_loop`/`break`/`continue`), Phase 11 DOM extraction, Phase 12 structured data & table extraction, Phase 13 multi-page pagination, infinite scroll & deduplication, Phase 14 data transformation, formatting & local export generation, Phase 15 file downloading & queue lifecycle, Phase 16 local file reading, CSV/JSON/TXT parsing & download verification, Phase 17 advanced file management, naming & cleanup, debugger breakpoints & snapshots, template cloning, storage persistence, browser adapters, manifest invariants, import security limits, and error recovery:
 
 ```bash
 # Run TypeScript strict typecheck
 npm run typecheck
 
-# Run all 27 Vitest suites (210 tests)
+# Run full Vitest test suite
 npm test
 
 # Clean build + verify both Chrome & Firefox packages
@@ -519,15 +530,15 @@ quickflow/
 │   │   ├── storage/               # Local-first storage repository & import/export safety
 │   │   ├── templates/             # Reusable workflow templates & categories
 │   │   ├── transformation/        # Local data cleaning, manipulation, formatting & export generators
-│   │   └── workflow/              # Schema, validation, 80-node registry
+│   │   └── workflow/              # Schema, validation, 90-node registry
 │   ├── extension/
 │   │   ├── background/            # MV3 background service worker / event script
 │   │   ├── content/               # DOM, structured data & pagination content script services
 │   │   └── popup/                 # Compact popup UI
 │   ├── features/                  # Dashboard, Canvas Editor, Debugger, Downloads, Logs, Templates
-│   ├── file-operations/           # Local-only Phase 16 FilePickerService, Text/CSV/JSON readers, validator & preview
+│   ├── file-operations/           # Local-only Phase 16 readers & Phase 17 naming, organization, search & cleanup services
 │   ├── state/                     # Zustand stores (workflow, execution, downloads, debug, UI)
-│   └── test/                      # Vitest test suites covering core modules through Phase 16
+│   └── test/                      # Vitest test suites covering core modules through Phase 17
 ├── .github/workflows/ci.yml       # CI pipeline building Chrome .zip + Firefox .zip/.xpi
 ├── ARCHITECTURE.md
 ├── USER_GUIDE.md

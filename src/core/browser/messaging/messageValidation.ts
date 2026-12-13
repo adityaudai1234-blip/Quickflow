@@ -75,6 +75,10 @@ const VALID_MESSAGE_TYPES = new Set<QuickFlowMessageType>([
   'RESUME_DOWNLOAD_QUEUE',
   'CLEAR_DOWNLOAD_HISTORY',
   'DOWNLOAD_STATE_UPDATED',
+  'GET_DOWNLOAD_CAPABILITIES',
+  'SHOW_DOWNLOAD_LOCATION',
+  'OPEN_DOWNLOAD_ITEM',
+  'REMOVE_DOWNLOAD_FILE',
 ]);
 
 const FORBIDDEN_URL_PROTOCOLS = ['javascript:', 'data:', 'vbscript:', 'file:'];
@@ -1386,6 +1390,71 @@ export function validateMessagePayload(
         return { valid: false, error: 'DOWNLOAD_STATE_UPDATED missing queue snapshot' };
       }
       return { valid: true, data: payload };
+    }
+
+    case 'GET_DOWNLOAD_CAPABILITIES': {
+      return { valid: true, data: undefined };
+    }
+
+    case 'SHOW_DOWNLOAD_LOCATION': {
+      if (payload === undefined || payload === null) {
+        return { valid: true, data: {} };
+      }
+      if (typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'SHOW_DOWNLOAD_LOCATION payload must be an object' };
+      }
+      const p = payload as { downloadId?: unknown; openDefaultFolder?: unknown };
+      if (
+        p.downloadId !== undefined &&
+        (typeof p.downloadId !== 'string' || !p.downloadId.trim()) &&
+        (typeof p.downloadId !== 'number' || !Number.isInteger(p.downloadId) || p.downloadId < 0)
+      ) {
+        return { valid: false, error: 'SHOW_DOWNLOAD_LOCATION downloadId must be a valid string or non-negative integer' };
+      }
+      return {
+        valid: true,
+        data: {
+          downloadId: typeof p.downloadId === 'string' ? p.downloadId.trim() : p.downloadId,
+          openDefaultFolder: Boolean(p.openDefaultFolder),
+        },
+      };
+    }
+
+    case 'OPEN_DOWNLOAD_ITEM': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'OPEN_DOWNLOAD_ITEM requires a payload object' };
+      }
+      const id = (payload as { downloadId?: unknown }).downloadId;
+      if (
+        (typeof id !== 'string' || !id.trim()) &&
+        (typeof id !== 'number' || !Number.isInteger(id) || id < 0)
+      ) {
+        return { valid: false, error: 'OPEN_DOWNLOAD_ITEM requires a valid string or numeric downloadId' };
+      }
+      return { valid: true, data: { downloadId: typeof id === 'string' ? id.trim() : id } };
+    }
+
+    case 'REMOVE_DOWNLOAD_FILE': {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return { valid: false, error: 'REMOVE_DOWNLOAD_FILE requires a payload object' };
+      }
+      const p = payload as { downloadId?: unknown; confirmed?: unknown };
+      if (
+        (typeof p.downloadId !== 'string' || !p.downloadId.trim()) &&
+        (typeof p.downloadId !== 'number' || !Number.isInteger(p.downloadId) || p.downloadId < 0)
+      ) {
+        return { valid: false, error: 'REMOVE_DOWNLOAD_FILE requires a valid string or numeric downloadId' };
+      }
+      if (p.confirmed !== true) {
+        return { valid: false, error: 'REMOVE_DOWNLOAD_FILE requires explicit user confirmation (confirmed: true).' };
+      }
+      return {
+        valid: true,
+        data: {
+          downloadId: typeof p.downloadId === 'string' ? p.downloadId.trim() : p.downloadId,
+          confirmed: true,
+        },
+      };
     }
 
     default:

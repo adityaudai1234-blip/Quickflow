@@ -89,7 +89,12 @@ export type QuickFlowMessageType =
   | 'PAUSE_DOWNLOAD_QUEUE'
   | 'RESUME_DOWNLOAD_QUEUE'
   | 'CLEAR_DOWNLOAD_HISTORY'
-  | 'DOWNLOAD_STATE_UPDATED';
+  | 'DOWNLOAD_STATE_UPDATED'
+  // Phase 17 Advanced File Management Messages
+  | 'GET_DOWNLOAD_CAPABILITIES'
+  | 'SHOW_DOWNLOAD_LOCATION'
+  | 'OPEN_DOWNLOAD_ITEM'
+  | 'REMOVE_DOWNLOAD_FILE';
 
 export interface ExecuteClickPayload {
   selector: string;
@@ -586,6 +591,10 @@ export interface MessagePayloadMap {
   RESUME_DOWNLOAD_QUEUE: undefined;
   CLEAR_DOWNLOAD_HISTORY: { downloadId?: string | number; status?: 'completed' | 'failed' | 'cancelled'; eraseBrowserHistory?: boolean } | undefined;
   DOWNLOAD_STATE_UPDATED: { queue: import('../../../services/downloads/DownloadTypes').DownloadQueueSnapshot };
+  GET_DOWNLOAD_CAPABILITIES: undefined;
+  SHOW_DOWNLOAD_LOCATION: { downloadId?: string | number; openDefaultFolder?: boolean } | undefined;
+  OPEN_DOWNLOAD_ITEM: { downloadId: string | number };
+  REMOVE_DOWNLOAD_FILE: { downloadId: string | number; confirmed: boolean };
 }
 
 export interface WorkflowSummaryItem {
@@ -799,6 +808,7 @@ export interface MessageResponseMap {
   GET_DOWNLOADS_STATE: {
     queue: import('../../../services/downloads/DownloadTypes').DownloadQueueSnapshot;
     permissionGranted: boolean;
+    capabilities?: import('../types').DownloadAdapterCapabilities;
   };
   CANCEL_DOWNLOAD: {
     cancelled: boolean;
@@ -812,6 +822,25 @@ export interface MessageResponseMap {
   RESUME_DOWNLOAD_QUEUE: { isPaused: boolean };
   CLEAR_DOWNLOAD_HISTORY: { removedQuickFlowCount: number; erasedBrowserIds: number[] };
   DOWNLOAD_STATE_UPDATED: { received: boolean };
+  GET_DOWNLOAD_CAPABILITIES: {
+    capabilities: import('../types').DownloadAdapterCapabilities;
+    permissionGranted: boolean;
+  };
+  SHOW_DOWNLOAD_LOCATION: {
+    shown: boolean;
+    defaultFolder: boolean;
+    browserDownloadId?: number;
+  };
+  OPEN_DOWNLOAD_ITEM: {
+    opened: boolean;
+    browserDownloadId: number;
+  };
+  REMOVE_DOWNLOAD_FILE: {
+    removed: boolean;
+    browserDownloadId: number;
+    quickFlowId?: string;
+    filename?: string;
+  };
 }
 
 export interface QuickFlowMessageEnvelope<K extends QuickFlowMessageType = QuickFlowMessageType> {

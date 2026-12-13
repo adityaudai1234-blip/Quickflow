@@ -1,5 +1,6 @@
 import {
   BrowserAdapterError,
+  DownloadAdapterCapabilities,
   DownloadQuery,
   IBrowserCompatibilityAdapter,
   IBrowserDownloads,
@@ -993,6 +994,210 @@ export class DownloadManager {
 
     this.queue.emitSnapshot();
     return { removedQuickFlowCount, erasedBrowserIds };
+  }
+
+  getAdapterCapabilities(): DownloadAdapterCapabilities {
+    if (this.downloadsApi?.getCapabilities) {
+      return this.downloadsApi.getCapabilities();
+    }
+    return {
+      show: typeof this.downloadsApi?.show === 'function',
+      showDefaultFolder: typeof this.downloadsApi?.showDefaultFolder === 'function',
+      open: typeof this.downloadsApi?.open === 'function',
+      removeFile: typeof this.downloadsApi?.removeFile === 'function',
+      erase: typeof this.downloadsApi?.erase === 'function',
+      renameCompletedFile: false,
+      platformNote:
+        'Chrome and Firefox MV3 do not support renaming completed files via downloads API.',
+    };
+  }
+
+  private async resolveBrowserDownloadRecord(downloadIdOrQuickFlowId: string | number): Promise<{
+    record?: QuickFlowDownload;
+    browserDownloadId?: number;
+  }> {
+    await this.init();
+    const record = this.tracker.findByAnyId(downloadIdOrQuickFlowId);
+    const numericId =
+      typeof downloadIdOrQuickFlowId === 'number'
+        ? downloadIdOrQuickFlowId
+        : typeof downloadIdOrQuickFlowId === 'string' && /^\d+$/.test(downloadIdOrQuickFlowId.trim())
+        ? Number(downloadIdOrQuickFlowId.trim())
+        : undefined;
+    const browserDownloadId = record?.browserDownloadId ?? numericId;
+    return { record, browserDownloadId };
+  }
+
+  async showDownloadLocation(downloadIdOrQuickFlowId?: string | number): Promise<{
+    shown: boolean;
+    defaultFolder: boolean;
+    browserDownloadId?: number;
+  }> {
+    const downloadsApi = await this.ensureDownloadsAvailable();
+    if (downloadIdOrQuickFlowId === undefined || downloadIdOrQuickFlowId === '') {
+      if (typeof downloadsApi.showDefaultFolder !== 'function') {
+        throw new ExecutionActionError(
+          'UNSUPPORTED_OPERATION',
+          'Browser does not support opening the default downloads folder from this extension.'
+        );
+      }
+      try {
+        await downloadsApi.showDefaultFolder();
+        return { shown: true, defaultFolder: true };
+      } catch (err) {
+        throw this.mapDownloadError(err, 'DOWNLOAD_FAILED');
+      }
+    }
+
+    const { browserDownloadId } = await this.resolveBrowserDownloadRecord(downloadIdOrQuickFlowId);
+    if (typeof browserDownloadId !== 'number') {
+      if (typeof downloadsApi.showDefaultFolder === 'function') {
+        try {
+          await downloadsApi.showDefaultFolder();
+          return { shown: true, defaultFolder: true };
+        } catch (err) {
+          throw this.mapDownloadError(err, 'DOWNLOAD_FAILED');
+        }
+      }
+      throw new ExecutionActionError(
+        'NOT_FOUND',
+        `Download "${String(downloadIdOrQuickFlowId)}" has no browser download ID to locate.`
+      );
+    }
+
+    if (typeof downloadsApi.show !== 'function') {
+      throw new ExecutionActionError(
+        'UNSUPPORTED_OPERATION',
+        'downloads.show is unavailable on this browser adapter.'
+      );
+    }
+
+    try {
+      await downloadsApi.show(browserDownloadId);
+      return { shown: true, defaultFolder: false, browserDownloadId };
+    } catch (err) {
+      throw this.mapDownloadError(err, 'DOWNLOAD_FAILED');
+    }
+  }
+
+  async openDownloadItem(downloadIdOrQuickFlowId: string | number): Promise<{
+    opened: boolean;
+    browserDownloadId: number;
+  }> {
+    const downloadsApi = await this.ensureDownloadsAvailable();
+    if (typeof downloadsApi.open !== 'function') {
+      throw new ExecutionActionError(
+        'UNSUPPORTED_OPERATION',
+        'downloads.open is unavailable on this browser adapter.'
+      );
+    }
+
+    const { record, browserDownloadId } = await this.resolveBrowserDownloadRecord(downloadIdOrQuickFlowId);
+    if (typeof browserDownloadId !== 'number') {
+      throw new ExecutionActionError(
+        'NOT_FOUND',
+        `Download "${String(downloadIdOrQuickFlowId)}" has no associated browser download ID.`
+      );
+    }
+
+    if (record && record.status !== 'completed') {
+      throw new ExecutionActionError(
+        'UNSUPPORTED_OPERATION',
+        `Only completed downloads can be opened (current status: ${record.status}).`
+      );
+    }
+
+    if (record?.exists === false) {
+      throw new ExecutionActionError(
+        'NOT_FOUND',
+        `Downloaded file "${record.filename}" no longer exists on disk.`
+      );
+    }
+
+    try {
+      await downloadsApi.open(browserDownloadId);
+      return { opened: true, browserDownloadId };
+    } catch (err) {
+      if (err instanceof BrowserAdapterError && err.code === 'API_UNAVAILABLE') {
+        throw new ExecutionActionError('UNSUPPORTED_OPERATION', err.message, false);
+      }
+      throw this.mapDownloadError(err, 'DOWNLOAD_FAILED');
+    }
+  }
+
+  async removeDownloadedFile(downloadIdOrQuickFlowId: string | number): Promise<{
+    removed: boolean;
+    browserDownloadId: number;
+    quickFlowId?: string;
+    filename?: string;
+  }> {
+    const downloadsApi = await this.ensureDownloadsAvailable();
+    if (typeof downloadsApi.removeFile !== 'function') {
+      throw new ExecutionActionError(
+        'UNSUPPORTED_OPERATION',
+        'downloads.removeFile is not supported by this browser adapter.'
+      );
+    }
+
+    const { record, browserDownloadId } = await this.resolveBrowserDownloadRecord(downloadIdOrQuickFlowId);
+    if (typeof browserDownloadId !== 'number') {
+      throw new ExecutionActionError(
+        'NOT_FOUND',
+        `Cannot remove file for "${String(downloadIdOrQuickFlowId)}": no browser download ID is associated with this record.`
+      );
+    }
+
+    // Verify completed status from record or live browser item
+    let item = record;
+    if (!item) {
+      const live = await downloadsApi.get(browserDownloadId).catch(() => null);
+      if (live) {
+        if (live.state !== 'completed') {
+          throw new ExecutionActionError(
+            'UNSUPPORTED_OPERATION',
+            `Cannot remove incomplete download #${browserDownloadId} (state: ${live.state}). Only completed downloads can be removed from disk.`
+          );
+        }
+        if (live.exists === false) {
+          throw new ExecutionActionError(
+            'NOT_FOUND',
+            `Downloaded file #${browserDownloadId} is already missing from disk.`
+          );
+        }
+      }
+    } else {
+      if (item.status !== 'completed') {
+        throw new ExecutionActionError(
+          'UNSUPPORTED_OPERATION',
+          `Cannot remove "${item.filename}" because its status is "${item.status}". Only completed downloads can be removed from disk.`
+        );
+      }
+      if (item.exists === false) {
+        throw new ExecutionActionError(
+          'NOT_FOUND',
+          `Downloaded file "${item.filename}" has already been removed or moved.`
+        );
+      }
+    }
+
+    try {
+      await downloadsApi.removeFile(browserDownloadId);
+      if (record) {
+        this.tracker.updateFields(record.id, { exists: false });
+      }
+      this.queue.emitSnapshot();
+      return {
+        removed: true,
+        browserDownloadId,
+        quickFlowId: record?.id,
+        filename: record?.filename,
+      };
+    } catch (err) {
+      if (err instanceof BrowserAdapterError && err.code === 'API_UNAVAILABLE') {
+        throw new ExecutionActionError('UNSUPPORTED_OPERATION', err.message, false);
+      }
+      throw this.mapDownloadError(err, 'DOWNLOAD_FAILED');
+    }
   }
 
   getQueueSnapshot(): DownloadQueueSnapshot {

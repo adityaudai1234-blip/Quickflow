@@ -73,6 +73,16 @@ import {
   GetFileMetadataConfig,
   ValidateFileConfig,
   ReadDownloadedFileConfig,
+  RenameDownloadConfig,
+  GenerateFilenameConfig,
+  ResolveFilenameConflictConfig,
+  OrganizeDownloadRecordsConfig,
+  SearchDownloadsConfig,
+  DeleteDownloadHistoryEntryConfig,
+  RemoveDownloadedFileConfig,
+  CleanDownloadHistoryConfig,
+  GetDownloadStatisticsConfig,
+  BatchManageDownloadsConfig,
   SetVariableConfig,
   ConditionConfig,
   LoopConfig,
@@ -126,6 +136,7 @@ export function normalizeCategory(
   | 'data_transformation'
   | 'file_operations'
   | 'file_reading'
+  | 'advanced_file_management'
   | 'logic' {
   switch (category) {
     case 'flow':
@@ -149,6 +160,8 @@ export function normalizeCategory(
       return 'file_operations';
     case 'file_reading':
       return 'file_reading';
+    case 'advanced_file_management':
+      return 'advanced_file_management';
     case 'logic':
     case 'control':
       return 'logic';
@@ -167,6 +180,7 @@ export const CATEGORY_METADATA: Record<
   | 'data_transformation'
   | 'file_operations'
   | 'file_reading'
+  | 'advanced_file_management'
   | 'logic',
   { label: string; description: string; color: string; badge: string }
 > = {
@@ -223,6 +237,12 @@ export const CATEGORY_METADATA: Record<
     description: 'Select local files safely, read text/CSV/JSON payloads, inspect metadata, validate contents, and re-import downloads',
     color: 'violet',
     badge: 'bg-violet-100 text-violet-800 dark:bg-violet-950/70 dark:text-violet-300',
+  },
+  advanced_file_management: {
+    label: 'Advanced File Management',
+    description: 'Dynamic naming templates, conflict resolution, categories & tags, history search, cleanup, and safe file removal',
+    color: 'rose',
+    badge: 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300',
   },
   logic: {
     label: 'Logic',
@@ -3075,6 +3095,337 @@ export const NODE_REGISTRY: Record<NodeType, NodeDefinition<any>> = {
     },
     summaryFormatter: (cfg: ReadDownloadedFileConfig) =>
       `Re-import(${cfg.expectedFilename || cfg.downloadId || 'latest'}) → $${cfg.dataVariableName || 'downloadedFileData'}`,
+  },
+
+  rename_download: {
+    type: 'rename_download',
+    label: 'Rename Download',
+    shortLabel: 'Rename DL',
+    description: 'Reports browser MV3 rename limits honestly or re-downloads a source URL with a new filename.',
+    category: 'advanced_file_management',
+    icon: 'FilePenLine',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      downloadId: '{{downloadResult.id}}',
+      newFilename: 'renamed_file.csv',
+      subfolder: '',
+      strategy: 'attempt_browser_rename',
+      variableName: 'renameResult',
+    } as RenameDownloadConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: RenameDownloadConfig) =>
+      `Rename(${cfg.downloadId || 'id'} → ${cfg.newFilename || 'filename'})`,
+  },
+
+  generate_filename: {
+    type: 'generate_filename',
+    label: 'Generate Dynamic Filename',
+    shortLabel: 'Gen Filename',
+    description: 'Builds sanitized filenames from templates ({{filename}}, {{date}}, {{counter}}, and variables).',
+    category: 'advanced_file_management',
+    icon: 'Sparkles',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      template: '{{filename}}_{{date}}_{{counter:3}}.{{extension}}',
+      baseFilename: 'report',
+      extension: 'csv',
+      subfolder: 'quickflow',
+      workflowName: '',
+      counter: '',
+      counterPadWidth: 3,
+      counterIncrementKey: 'default',
+      maxLength: 200,
+      caseStyle: 'preserve',
+      sanitizeInvalidChars: true,
+      variableName: 'generatedFilename',
+      relativePathVariableName: 'generatedRelativePath',
+    } as GenerateFilenameConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: GenerateFilenameConfig) =>
+      `Template("${cfg.template || '{{filename}}'}") → $${cfg.variableName || 'generatedFilename'}`,
+  },
+
+  resolve_filename_conflict: {
+    type: 'resolve_filename_conflict',
+    label: 'Resolve Filename Conflict',
+    shortLabel: 'Conflict Check',
+    description: 'Checks known QuickFlow history for name collisions and applies numeric suffix, timestamp, unique ID, skip, replace, or error.',
+    category: 'advanced_file_management',
+    icon: 'GitCompareArrows',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      filename: '{{generatedFilename}}',
+      subfolder: '',
+      strategy: 'numeric_suffix',
+      variableName: 'resolvedFilename',
+      resultVariableName: 'conflictResolution',
+    } as ResolveFilenameConflictConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: ResolveFilenameConflictConfig) =>
+      `Conflict(${cfg.strategy || 'numeric_suffix'}) → $${cfg.variableName || 'resolvedFilename'}`,
+  },
+
+  organize_download_records: {
+    type: 'organize_download_records',
+    label: 'Organize Download Records',
+    shortLabel: 'Organize DL',
+    description: 'Assigns logical categories, tags, pin state, and notes to QuickFlow download records.',
+    category: 'advanced_file_management',
+    icon: 'FolderKanban',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      downloadId: '{{downloadResult.id}}',
+      downloadIdsVariable: '',
+      category: 'Exports',
+      addTags: ['automated'],
+      removeTags: [],
+      notes: '',
+      pinned: false,
+      displayLabel: '',
+      variableName: 'organizedDownloads',
+    } as OrganizeDownloadRecordsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: OrganizeDownloadRecordsConfig) =>
+      `Organize(${cfg.category || 'Tags'}) → $${cfg.variableName || 'organizedDownloads'}`,
+  },
+
+  search_downloads: {
+    type: 'search_downloads',
+    label: 'Search Downloads',
+    shortLabel: 'Search DL',
+    description: 'Filters, regex/glob matches, and sorts tracked download history into a workflow variable.',
+    category: 'advanced_file_management',
+    icon: 'SearchCheck',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      query: '',
+      filenamePattern: '',
+      useRegex: false,
+      status: 'completed',
+      sourceType: 'all',
+      workflowId: '',
+      category: '',
+      tags: [],
+      pinnedOnly: false,
+      extension: '',
+      dateAfterDays: undefined,
+      minBytes: undefined,
+      maxBytes: undefined,
+      sortBy: 'newest',
+      limit: 50,
+      includeBrowserHistory: false,
+      variableName: 'matchedDownloads',
+      countVariableName: 'matchedDownloadsCount',
+    } as SearchDownloadsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: SearchDownloadsConfig) =>
+      `Search(${cfg.query || cfg.filenamePattern || cfg.status || 'all'}) → $${cfg.variableName || 'matchedDownloads'}`,
+  },
+
+  delete_download_history_entry: {
+    type: 'delete_download_history_entry',
+    label: 'Delete Download History Entry',
+    shortLabel: 'Delete Entry',
+    description: 'Removes a download entry from QuickFlow history without deleting the file on disk.',
+    category: 'advanced_file_management',
+    icon: 'History',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      downloadId: '{{downloadResult.id}}',
+      eraseBrowserHistory: false,
+      requireConfirmation: false,
+      confirmed: false,
+      variableName: 'deleteHistoryResult',
+    } as DeleteDownloadHistoryEntryConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: DeleteDownloadHistoryEntryConfig) =>
+      `DeleteHistory(${cfg.downloadId || 'target'})`,
+  },
+
+  remove_downloaded_file: {
+    type: 'remove_downloaded_file',
+    label: 'Remove Downloaded File',
+    shortLabel: 'Remove File',
+    description: 'Deletes a completed downloaded file from disk when supported by the browser and explicitly confirmed by the user.',
+    category: 'advanced_file_management',
+    icon: 'FileX2',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      downloadId: '{{downloadResult.id}}',
+      requireConfirmation: true,
+      confirmed: false,
+      alsoDeleteHistoryEntry: false,
+      failIfUnsupported: true,
+      variableName: 'removedFileResult',
+    } as RemoveDownloadedFileConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: RemoveDownloadedFileConfig) =>
+      `RemoveFile(${cfg.downloadId || 'target'}, confirm)`,
+  },
+
+  clean_download_history: {
+    type: 'clean_download_history',
+    label: 'Clean Download History',
+    shortLabel: 'Clean History',
+    description: 'Dry-run previews or cleans old QuickFlow download records using age, status, pin, and retention rules.',
+    category: 'advanced_file_management',
+    icon: 'Trash2',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      olderThanDays: 30,
+      statusFilter: ['completed', 'failed', 'cancelled'],
+      category: '',
+      tags: [],
+      keepMostRecent: 10,
+      includeMissingFilesOnly: false,
+      includePinned: false,
+      dryRun: true,
+      eraseBrowserHistory: false,
+      removeFilesFromDisk: false,
+      requireConfirmation: true,
+      confirmed: false,
+      variableName: 'cleanupResult',
+    } as CleanDownloadHistoryConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: CleanDownloadHistoryConfig) =>
+      `${cfg.dryRun ? 'DryRun ' : ''}Clean(> ${cfg.olderThanDays ?? 0}d, keep ${cfg.keepMostRecent ?? 0})`,
+  },
+
+  get_download_statistics: {
+    type: 'get_download_statistics',
+    label: 'Get Download Statistics',
+    shortLabel: 'DL Stats',
+    description: 'Computes accurate counts, category/tag/extension breakdowns, and known vs unknown byte totals.',
+    category: 'advanced_file_management',
+    icon: 'BarChart3',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      status: 'all',
+      category: '',
+      workflowId: '',
+      includeBrowserHistory: false,
+      variableName: 'downloadStatistics',
+    } as GetDownloadStatisticsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: GetDownloadStatisticsConfig) =>
+      `DLStats(${cfg.status || 'all'}) → $${cfg.variableName || 'downloadStatistics'}`,
+  },
+
+  batch_manage_downloads: {
+    type: 'batch_manage_downloads',
+    label: 'Batch Manage Downloads',
+    shortLabel: 'Batch Manage',
+    description: 'Applies organization, conflict resolution, or deletion across multiple downloads with bounded concurrency.',
+    category: 'advanced_file_management',
+    icon: 'Layers3',
+    color: {
+      bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+      border: 'border-rose-500/30 dark:border-rose-500/40',
+      accent: 'text-rose-600 dark:text-rose-400',
+      text: 'text-rose-950 dark:text-rose-100',
+      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+    },
+    defaultConfig: {
+      sourceVariable: 'matchedDownloads',
+      downloadIds: '',
+      operation: 'assign_category',
+      category: 'Exports',
+      tags: [],
+      pinned: true,
+      conflictStrategy: 'numeric_suffix',
+      eraseBrowserHistory: false,
+      maxConcurrency: 5,
+      failurePolicy: 'continue',
+      confirmed: false,
+      variableName: 'batchManageResult',
+    } as BatchManageDownloadsConfig,
+    handles: {
+      inputs: [{ id: 'input', type: 'target', position: 'left' }],
+      outputs: [{ id: 'output', type: 'source', position: 'right', label: 'Next' }],
+    },
+    summaryFormatter: (cfg: BatchManageDownloadsConfig) =>
+      `Batch(${cfg.operation || 'assign_category'}, $${cfg.sourceVariable || 'matchedDownloads'})`,
   },
 };
 

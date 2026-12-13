@@ -42,6 +42,10 @@ import {
   FileReadingProperties,
   isFileReadingNodeType,
 } from './FileReadingProperties';
+import {
+  AdvancedFileManagementProperties,
+  isAdvancedFileManagementNodeType,
+} from './AdvancedFileManagementProperties';
 
 export const PropertiesPanel: React.FC = () => {
   const {
@@ -1043,6 +1047,15 @@ export const PropertiesPanel: React.FC = () => {
           {/* Phase 16 File Reading & Processing Nodes */}
           {isFileReadingNodeType(selectedNode.data.nodeType) && (
             <FileReadingProperties
+              selectedNode={selectedNode}
+              workflow={workflow}
+              updateNodeConfig={updateNodeConfig}
+            />
+          )}
+
+          {/* Phase 17 Advanced File Management Nodes */}
+          {isAdvancedFileManagementNodeType(selectedNode.data.nodeType) && (
+            <AdvancedFileManagementProperties
               selectedNode={selectedNode}
               workflow={workflow}
               updateNodeConfig={updateNodeConfig}

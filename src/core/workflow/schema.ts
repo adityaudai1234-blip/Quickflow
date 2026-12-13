@@ -18,6 +18,7 @@ export type NodeCategory =
   | 'data_transformation'
   | 'file_operations'
   | 'file_reading'
+  | 'advanced_file_management'
   | 'logic'
   | 'trigger'
   | 'actions'
@@ -99,6 +100,16 @@ export type NodeType =
   | 'get_file_metadata'
   | 'validate_file'
   | 'read_downloaded_file'
+  | 'rename_download'
+  | 'generate_filename'
+  | 'resolve_filename_conflict'
+  | 'organize_download_records'
+  | 'search_downloads'
+  | 'delete_download_history_entry'
+  | 'remove_downloaded_file'
+  | 'clean_download_history'
+  | 'get_download_statistics'
+  | 'batch_manage_downloads'
   | 'set_variable'
   | 'condition'
   | 'loop'
@@ -1183,6 +1194,134 @@ export interface ReadDownloadedFileConfig {
   matchVariableName?: string;
 }
 
+export interface RenameDownloadConfig {
+  downloadId: string;
+  newFilename: string;
+  subfolder?: string;
+  strategy: 'attempt_browser_rename' | 'redownload_with_new_name' | 'reject';
+  variableName: string;
+}
+
+export interface GenerateFilenameConfig {
+  template: string;
+  baseFilename?: string;
+  extension?: string;
+  subfolder?: string;
+  workflowName?: string;
+  counter?: number | string;
+  counterPadWidth?: number;
+  counterIncrementKey?: string;
+  maxLength?: number;
+  caseStyle?: 'preserve' | 'lowercase' | 'kebab' | 'snake';
+  sanitizeInvalidChars?: boolean;
+  variableName: string;
+  relativePathVariableName?: string;
+}
+
+export interface ResolveFilenameConflictConfig {
+  filename: string;
+  subfolder?: string;
+  strategy: 'numeric_suffix' | 'timestamp' | 'unique_id' | 'replace' | 'skip' | 'error';
+  variableName: string;
+  resultVariableName?: string;
+}
+
+export interface OrganizeDownloadRecordsConfig {
+  downloadId?: string;
+  downloadIdsVariable?: string;
+  category?: string;
+  addTags?: string[] | string;
+  removeTags?: string[] | string;
+  notes?: string;
+  pinned?: boolean;
+  displayLabel?: string;
+  variableName: string;
+}
+
+export interface SearchDownloadsConfig {
+  query?: string;
+  filenamePattern?: string;
+  useRegex?: boolean;
+  status?: 'all' | 'queued' | 'in_progress' | 'completed' | 'failed' | 'cancelled';
+  sourceType?: 'all' | 'url' | 'generated_file';
+  workflowId?: string;
+  category?: string;
+  tags?: string[] | string;
+  pinnedOnly?: boolean;
+  extension?: string;
+  dateAfterDays?: number;
+  minBytes?: number;
+  maxBytes?: number;
+  sortBy?: 'newest' | 'oldest' | 'largest' | 'smallest' | 'filename_az';
+  limit?: number;
+  includeBrowserHistory?: boolean;
+  variableName: string;
+  countVariableName?: string;
+}
+
+export interface DeleteDownloadHistoryEntryConfig {
+  downloadId: string;
+  eraseBrowserHistory?: boolean;
+  requireConfirmation?: boolean;
+  confirmed?: boolean;
+  variableName?: string;
+}
+
+export interface RemoveDownloadedFileConfig {
+  downloadId: string;
+  requireConfirmation: boolean;
+  confirmed?: boolean;
+  alsoDeleteHistoryEntry?: boolean;
+  failIfUnsupported?: boolean;
+  variableName?: string;
+}
+
+export interface CleanDownloadHistoryConfig {
+  olderThanDays?: number;
+  statusFilter?: Array<'completed' | 'failed' | 'cancelled'>;
+  category?: string;
+  tags?: string[] | string;
+  keepMostRecent?: number;
+  includeMissingFilesOnly?: boolean;
+  includePinned?: boolean;
+  dryRun?: boolean;
+  eraseBrowserHistory?: boolean;
+  removeFilesFromDisk?: boolean;
+  requireConfirmation?: boolean;
+  confirmed?: boolean;
+  variableName: string;
+}
+
+export interface GetDownloadStatisticsConfig {
+  status?: 'all' | 'queued' | 'in_progress' | 'completed' | 'failed' | 'cancelled';
+  category?: string;
+  workflowId?: string;
+  includeBrowserHistory?: boolean;
+  variableName: string;
+}
+
+export interface BatchManageDownloadsConfig {
+  sourceVariable?: string;
+  downloadIds?: string[] | string;
+  operation:
+    | 'assign_category'
+    | 'add_tags'
+    | 'remove_tags'
+    | 'set_pinned'
+    | 'delete_history_entries'
+    | 'remove_downloaded_files'
+    | 'resolve_conflicts';
+  category?: string;
+  tags?: string[] | string;
+  pinned?: boolean;
+  conflictStrategy?: 'numeric_suffix' | 'timestamp' | 'unique_id' | 'replace' | 'skip' | 'error';
+  eraseBrowserHistory?: boolean;
+  maxConcurrency?: number;
+  failurePolicy?: 'continue' | 'fail_fast' | 'fail_workflow';
+  confirmed?: boolean;
+  variableName: string;
+}
+
 export interface SetVariableConfig {
   variableName: string;
   variableType: VariableType;
@@ -1347,6 +1486,16 @@ export type NodeConfiguration =
   | { type: 'get_file_metadata'; data: GetFileMetadataConfig }
   | { type: 'validate_file'; data: ValidateFileConfig }
   | { type: 'read_downloaded_file'; data: ReadDownloadedFileConfig }
+  | { type: 'rename_download'; data: RenameDownloadConfig }
+  | { type: 'generate_filename'; data: GenerateFilenameConfig }
+  | { type: 'resolve_filename_conflict'; data: ResolveFilenameConflictConfig }
+  | { type: 'organize_download_records'; data: OrganizeDownloadRecordsConfig }
+  | { type: 'search_downloads'; data: SearchDownloadsConfig }
+  | { type: 'delete_download_history_entry'; data: DeleteDownloadHistoryEntryConfig }
+  | { type: 'remove_downloaded_file'; data: RemoveDownloadedFileConfig }
+  | { type: 'clean_download_history'; data: CleanDownloadHistoryConfig }
+  | { type: 'get_download_statistics'; data: GetDownloadStatisticsConfig }
+  | { type: 'batch_manage_downloads'; data: BatchManageDownloadsConfig }
   | { type: 'set_variable'; data: SetVariableConfig }
   | { type: 'condition'; data: ConditionConfig }
   | { type: 'loop'; data: LoopConfig }

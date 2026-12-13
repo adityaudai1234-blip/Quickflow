@@ -43,6 +43,10 @@ QuickFlow is designed as a **local-first, privacy-respecting browser extension**
   - **Sanitized References & Non-Persistent Handles**: File picker metadata strips directory segments and OS file paths (`sanitizeFileBasename`), storing only serializable basename, size, MIME, and `lastModified` metadata in variables while keeping raw `File` handles strictly in transient runtime memory (`runtimeFileId`).
   - **Safe Decoding & Parsing**: Text files decode via strict `TextDecoder(..., { fatal: true })` and reject binary NUL payloads (`INVALID_ENCODING`). JSON uses native `JSON.parse()` only (zero `eval()` / `new Function()`), enforces nesting depth limits (`maxDepth: 100`), and strips reserved keys (`__proto__`, `constructor`, `prototype`) in both CSV headers and JSON object graphs.
   - **Resource Caps & Variable Isolation**: Enforces configurable bounds (`20 MB` max file size, `50,000` CSV rows, `100` preview rows, `20,000` preview characters, max `2` concurrent file reads with cooperative yielding), suppresses raw file content dumps in execution logs, and guarantees failed validation or read steps never overwrite existing workflow variables.
+- **Safe Advanced File Management & Confirmation Guards (Phase 17)**:
+  - **No Code Execution in Filename Templates**: `FilenameTemplateEngine` resolves only deterministic built-in tokens and workflow variables—blocking `eval`, function calls, path traversal (`..`), drive-qualified paths, control characters, and Windows reserved filenames.
+  - **Strict History vs Disk Separation**: `delete_download_history_entry` and default `clean_download_history` remove QuickFlow metadata records only and never invoke `downloads.removeFile()`.
+  - **Explicit Authorization for Disk Deletion**: `remove_downloaded_file` (and destructive cleanup/batch actions) requires a completed download with a valid browser download ID, browser adapter `removeDownloadedFile` support, and interactive user confirmation before invoking `downloads.removeFile()`.
 
 ## Reporting Security Issues
 

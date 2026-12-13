@@ -27,6 +27,7 @@ export type ExecutionLogCategory =
   | 'export'
   | 'download'
   | 'file_reading'
+  | 'advanced_file_management'
   | 'variable'
   | 'condition'
   | 'loop'
@@ -227,7 +228,15 @@ export type ExecutionErrorCode =
   | 'JSON_PARSE_ERROR'
   | 'JSON_DEPTH_EXCEEDED'
   | 'VALIDATION_FAILED'
-  | 'CONCURRENCY_LIMIT_EXCEEDED';
+  | 'CONCURRENCY_LIMIT_EXCEEDED'
+  // Phase 17 Advanced File Management error codes
+  | 'UNSUPPORTED_OPERATION'
+  | 'FILE_CONFLICT'
+  | 'INVALID_TEMPLATE'
+  | 'CONFIRMATION_REQUIRED'
+  | 'CONFIRMATION_CANCELLED'
+  | 'NOT_FOUND'
+  | 'BATCH_PARTIAL_FAILURE';
 
 export interface ExecutionLimits {
   maxExecutionSteps: number;

@@ -37,6 +37,7 @@ import { OnboardingModal } from './components/modals/OnboardingModal';
 import { GuidedTutorialOverlay } from './components/onboarding/GuidedTutorialOverlay';
 import { RecoveryBanner } from './components/modals/RecoveryBanner';
 import { FilePickerPromptModal } from './components/panels/FilePickerPromptModal';
+import { FileOperationConfirmModal } from './components/panels/FileOperationConfirmModal';
 import { ToastContainer } from './components/common/ToastContainer';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
@@ -391,6 +392,7 @@ export default function App() {
         <OnboardingModal />
         <GuidedTutorialOverlay />
         <FilePickerPromptModal />
+        <FileOperationConfirmModal />
 
         {/* Global Toast Notifications */}
         <ToastContainer />

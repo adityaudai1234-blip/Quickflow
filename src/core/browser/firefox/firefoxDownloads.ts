@@ -1,6 +1,7 @@
 import {
   BrowserAdapterError,
   BrowserDownloadOptions,
+  DownloadAdapterCapabilities,
   DownloadQuery,
   IBrowserDownloads,
   NormalizedDownloadDelta,
@@ -179,6 +180,93 @@ export class FirefoxDownloadsAdapter implements IBrowserDownloads {
       return Array.isArray(erased) ? erased : [];
     } catch (err) {
       throw this.normalizeDownloadError(err, 'Failed to erase Firefox download history entries.');
+    }
+  }
+
+  getCapabilities(): DownloadAdapterCapabilities {
+    const downloads = this.browserNs?.downloads;
+    return {
+      show: typeof downloads?.show === 'function',
+      showDefaultFolder: typeof downloads?.showDefaultFolder === 'function',
+      open: typeof downloads?.open === 'function',
+      removeFile: typeof downloads?.removeFile === 'function',
+      erase: typeof downloads?.erase === 'function',
+      renameCompletedFile: false,
+      platformNote:
+        'Firefox WebExtensions do not support renaming completed files via downloads API. Configure target filenames prior to download.',
+    };
+  }
+
+  async show(downloadId: number): Promise<void> {
+    const downloads = this.ensureDownloadsApi();
+    if (typeof downloads.show !== 'function') {
+      throw new BrowserAdapterError(
+        'API_UNAVAILABLE',
+        'browser.downloads.show is unavailable in this environment.',
+        'firefox-webext'
+      );
+    }
+    try {
+      await downloads.show(downloadId);
+    } catch (err) {
+      throw this.normalizeDownloadError(err, `Failed to reveal Firefox download #${downloadId}.`);
+    }
+  }
+
+  async showDefaultFolder(): Promise<void> {
+    const downloads = this.ensureDownloadsApi();
+    if (typeof downloads.showDefaultFolder !== 'function') {
+      throw new BrowserAdapterError(
+        'API_UNAVAILABLE',
+        'browser.downloads.showDefaultFolder is unavailable in this environment.',
+        'firefox-webext'
+      );
+    }
+    try {
+      await downloads.showDefaultFolder();
+    } catch (err) {
+      throw this.normalizeDownloadError(
+        err,
+        'Failed to open default Firefox downloads folder.'
+      );
+    }
+  }
+
+  async open(downloadId: number): Promise<void> {
+    const downloads = this.ensureDownloadsApi();
+    if (typeof downloads.open !== 'function') {
+      throw new BrowserAdapterError(
+        'API_UNAVAILABLE',
+        'browser.downloads.open is unavailable in this environment.',
+        'firefox-webext'
+      );
+    }
+    try {
+      await downloads.open(downloadId);
+    } catch (err) {
+      throw this.normalizeDownloadError(
+        err,
+        `Failed to open Firefox download #${downloadId}. Opening requires a completed download and user gesture.`
+      );
+    }
+  }
+
+  async removeFile(downloadId: number): Promise<void> {
+    const downloads = this.ensureDownloadsApi();
+    if (typeof downloads.removeFile !== 'function') {
+      throw new BrowserAdapterError(
+        'API_UNAVAILABLE',
+        'browser.downloads.removeFile is unavailable in this environment.',
+        'firefox-webext'
+      );
+    }
+    try {
+      await downloads.removeFile(downloadId);
+    } catch (err) {
+      throw this.normalizeDownloadError(
+        err,
+        `Failed to remove Firefox downloaded file #${downloadId} from disk.`
+      );
     }
   }
 
