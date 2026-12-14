@@ -30,6 +30,10 @@
 ## Table of Contents
 
 - [Overview](#overview)
+- [How QuickFlow Works (Live SVGs)](#how-quickflow-works-live-svgs)
+  - [1. Live Workflow Execution & Runtime Inspector](#1-live-workflow-execution--runtime-inspector)
+  - [2. Cross-Browser MV3 Architecture & Local Boundary](#2-cross-browser-mv3-architecture--local-boundary)
+  - [3. Phases 11–17 Data & File Operations Pipeline](#3-phases-1117-data--file-operations-pipeline)
 - [Core Capabilities](#core-capabilities)
 - [Supported Automation Nodes (90 Blocks)](#supported-automation-nodes-90-blocks)
 - [Prerequisites](#prerequisites)
@@ -61,6 +65,52 @@
 **QuickFlow** is a cross-browser WebExtensions MV3 automation studio inspired by visual node-graph tools. Instead of writing brittle automation scripts from scratch, users compose reusable browser workflows out of typed action, data, and control-flow blocks on an interactive React Flow canvas and run them directly against real browser tabs and DOM elements.
 
 A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker ESM) and Firefox (`browser.*` MV3 background scripts) platform differences so the editor, interpreter, variable resolver, debugger, templates, and storage engine share **one identical codebase**.
+
+---
+
+## How QuickFlow Works (Live SVGs)
+
+> *All diagrams below are native animated **Live SVGs** powered purely by SVG SMIL animations (zero JavaScript, 100% CSP-safe).*
+
+### 1. Live Workflow Execution & Runtime Inspector
+
+<div align="center">
+  <img src="./docs/quickflow-live-workflow.svg" alt="QuickFlow Live Workflow Execution Canvas and Runtime Inspector" width="100%" />
+</div>
+
+1. **Graph Validation & Lock Acquisition**: Before running, `WorkflowInterpreter` validates triggers, handle edges, selector lengths, pagination limits (`maxPages`, `maxRecords`, `maxDurationMs`), and expressions while `WorkflowEngine` acquires a single execution lock.
+2. **Scoped Content Script Execution**: Each action block (`Extract Repeating Records`, `Pagination Loop`, `Click`, `Type`) dispatches typed messages to the isolated Content Script on the active tab (`tab #101`), extracting DOM cards cleanly without injecting `eval()`.
+3. **Pagination Body & Complete Handles**: Inside `Pagination Loop`, each `body` pass loops cleanly back into extraction (`page 1 → 2 → 3`) with `MutationObserver` page-change waiting and repeated-URL guards until hitting `complete →`.
+4. **Live Variable State & Checkpointing**: Variables (`$currentPage`, `$items`, `$csvFile`) and step logs stream live to the UI inspector while checkpoints persist to `storage.local` so Service Worker restarts fail safely instead of replaying unfinished clicks.
+
+---
+
+### 2. Cross-Browser MV3 Architecture & Local Boundary
+
+<div align="center">
+  <img src="./docs/quickflow-architecture-flow.svg" alt="QuickFlow Cross-Browser MV3 Architecture and Messaging Flow" width="100%" />
+</div>
+
+- **Unified `IBrowserCompatibilityAdapter`**: Shared React components, Zustand stores, and the execution engine never call `chrome.*` or `browser.*` directly. Every tab, script, notification, storage, and download call goes through one typed compatibility interface.
+- **Target-Specific MV3 Runtimes**:
+  - **Chrome MV3 (`chrome-dist/`)**: Runs `background/background.js` as an ESM Service Worker (`type: "module"`) and encodes `GeneratedFileData` downloads as UTF-8 Base64 `data:` URLs safely (since Chrome Service Workers lack `URL.createObjectURL`).
+  - **Firefox WebExt MV3 (`firefox-dist/`)**: Runs `background/background.js` as a bundled IIFE entry under `background.scripts` with `browser_specific_settings.gecko` (`quickflow@automation.dev`), Promise-first `browser.*` APIs, and clean Firefox MV3 `optional_permissions` (no `"alarms"` warning).
+- **Zero-Telemetry Security Boundary**: Everything executes locally inside the browser—zero remote analytics, zero cloud storage, deterministic `SafeExpressionEvaluator`, and prototype-pollution guards on every JSON import and storage migration.
+
+---
+
+### 3. Phases 11–17 Data & File Operations Pipeline
+
+<div align="center">
+  <img src="./docs/quickflow-data-pipeline.svg" alt="QuickFlow Phases 11-17 Data Extraction, Transformation, Download and File Reading Pipeline" width="100%" />
+</div>
+
+| Stage | What Happens Under the Hood | Key Safeguards |
+| :--- | :--- | :--- |
+| **1. Extract & Paginate** *(Phases 11–13)* | Reads element text, links, images, HTML tables (`colspan`/`rowspan` expansion), JSON-LD (`@graph`/`@type`), Microdata, Open Graph tags, and multi-page/infinite-scroll feeds. | Bounded page/record/duration limits, nested-table isolation, deterministic deduplication. |
+| **2. Transform & Build** *(Phase 14)* | Cleans text/HTML, filters with `AND`/`OR` rules, sorts stably, groups/aggregates stats, formats currencies/explicit dates, maps columns, and generates RFC-4180 CSV, JSON, or TXT payloads in memory. | Non-mutating transforms, ReDoS-checked regex patterns, zero external network calls. |
+| **3. Name & Download** *(Phases 15 & 17)* | Evaluates dynamic naming tokens (`{{date}}`, `{{counter:3}}`), resolves duplicate filename conflicts, queues bounded concurrent downloads (`1–5x`), and organizes history tags/categories. | Relative Downloads folder sandboxing, no silent disk deletion (explicit confirmation required). |
+| **4. Read & Re-Import** *(Phase 16)* | Accepts user-selected local `.csv`, `.tsv`, `.json`, or `.txt` files via standard `<input type="file">`, strips BOM, rejects binary NUL bytes, validates schemas, and populates workflow variables. | Live `File` handles stay strictly in memory (`runtimeFileId`); expired restarts throw `FILE_REFERENCE_EXPIRED` cleanly. |
 
 ---
 
@@ -514,7 +564,10 @@ See [`SECURITY.md`](./SECURITY.md) for the complete security architecture and vu
 ```text
 quickflow/
 ├── docs/
-│   └── quickflow-sticker.svg      # Vector die-cut project sticker
+│   ├── quickflow-sticker.svg            # Live animated project sticker
+│   ├── quickflow-live-workflow.svg      # Live workflow canvas & runtime inspector SVG
+│   ├── quickflow-architecture-flow.svg  # Live cross-browser MV3 messaging flow SVG
+│   └── quickflow-data-pipeline.svg      # Live Phases 11–17 data & file pipeline SVG
 ├── extension/
 │   ├── chrome/manifest.json       # Chrome MV3 manifest (Service Worker ESM)
 │   ├── firefox/manifest.json      # Firefox MV3 manifest (Gecko + background.scripts)

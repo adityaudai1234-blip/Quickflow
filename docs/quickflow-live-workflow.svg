@@ -1,0 +1,361 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="QuickFlow Live Workflow Execution Canvas and Runtime Inspector">
+  <defs>
+    <linearGradient id="bg-canvas" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <linearGradient id="wire-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6366f1" />
+      <stop offset="50%" stop-color="#06b6d4" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+    <pattern id="dot-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#334155" opacity="0.45" />
+    </pattern>
+    <filter id="soft-shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#020617" flood-opacity="0.55" />
+    </filter>
+    <filter id="pulse-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Outer Frame -->
+  <rect x="4" y="4" width="952" height="432" rx="16" fill="url(#bg-canvas)" stroke="#1e293b" stroke-width="2" />
+
+  <!-- Studio Top Header Bar -->
+  <rect x="4" y="4" width="952" height="44" rx="16" fill="#0f172a" />
+  <rect x="4" y="34" width="952" height="14" fill="#0f172a" />
+  <line x1="4" y1="48" x2="956" y2="48" stroke="#1e293b" stroke-width="1.5" />
+
+  <!-- Window dots -->
+  <circle cx="26" cy="26" r="5" fill="#ef4444" opacity="0.85" />
+  <circle cx="44" cy="26" r="5" fill="#f59e0b" opacity="0.85" />
+  <circle cx="62" cy="26" r="5" fill="#10b981" opacity="0.85" />
+
+  <text x="84" y="30" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#f1f5f9">
+    QuickFlow Visual Studio
+  </text>
+  <text x="236" y="30" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#94a3b8">
+    · Workflow: Multi-Page Catalog Exporter · Chrome MV3 &amp; Firefox WebExt
+  </text>
+
+  <!-- Live Run Badge -->
+  <rect x="782" y="14" width="154" height="24" rx="12" fill="#064e3b" stroke="#10b981" stroke-width="1.2" />
+  <circle cx="798" cy="26" r="4.5" fill="#34d399">
+    <animate attributeName="opacity" values="1;0.3;1" dur="1.2s" repeatCount="indefinite" />
+  </circle>
+  <text x="810" y="30" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#a7f3d0">
+    LIVE ENGINE CYCLE
+  </text>
+
+  <!-- Left Canvas Area -->
+  <rect x="14" y="58" width="602" height="368" rx="12" fill="#090d16" stroke="#1e293b" stroke-width="1.2" />
+  <rect x="14" y="58" width="602" height="368" rx="12" fill="url(#dot-grid)" />
+
+  <!-- Canvas Label -->
+  <rect x="26" y="68" width="212" height="22" rx="6" fill="#0f172a" stroke="#334155" />
+  <text x="36" y="83" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#94a3b8">
+    REACT FLOW CANVAS · SNAP 16PX
+  </text>
+
+  <!-- ==================== EDGES (WIRES) ==================== -->
+  <!-- 1: Trigger (194, 150) -> Extract (238, 150) -->
+  <path id="edge-1" d="M 194 150 C 212 150, 220 150, 238 150" fill="none" stroke="#475569" stroke-width="2.5" />
+  <path d="M 194 150 C 212 150, 220 150, 238 150" fill="none" stroke="#818cf8" stroke-width="2.5" stroke-dasharray="6 4">
+    <animate attributeName="stroke-dashoffset" values="20;0" dur="1.2s" repeatCount="indefinite" />
+  </path>
+
+  <!-- 2: Extract (398, 150) -> Pagination Loop (434, 150) -->
+  <path id="edge-2" d="M 398 150 C 412 150, 420 150, 434 150" fill="none" stroke="#475569" stroke-width="2.5" />
+  <path d="M 398 150 C 412 150, 420 150, 434 150" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-dasharray="6 4">
+    <animate attributeName="stroke-dashoffset" values="20;0" dur="1.2s" repeatCount="indefinite" />
+  </path>
+
+  <!-- 3: Pagination Body loop-back (514, 198) -> Extract top/bottom loop-back (318, 198) -->
+  <path id="edge-loop" d="M 480 198 C 480 234, 318 234, 318 198" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-dasharray="5 4" opacity="0.85">
+    <animate attributeName="stroke-dashoffset" values="18;0" dur="1.4s" repeatCount="indefinite" />
+  </path>
+  <rect x="358" y="216" width="84" height="17" rx="4" fill="#451a03" stroke="#f59e0b" stroke-width="1" />
+  <text x="400" y="228" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700" fill="#fcd34d">
+    body ↺ page++
+  </text>
+
+  <!-- 4: Pagination Exit (514, 198) -> Generate CSV (220, 326) -->
+  <path id="edge-3" d="M 552 198 C 552 268, 146 254, 146 312 L 146 320" fill="none" stroke="#10b981" stroke-width="2.5" opacity="0.55" />
+  <path d="M 552 198 C 552 268, 146 254, 146 312 L 146 320" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="6 4">
+    <animate attributeName="stroke-dashoffset" values="20;0" dur="1.2s" repeatCount="indefinite" />
+  </path>
+  <rect x="498" y="242" width="76" height="17" rx="4" fill="#064e3b" stroke="#10b981" stroke-width="1" />
+  <text x="536" y="254" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700" fill="#6ee7b7">
+    complete →
+  </text>
+
+  <!-- 5: Generate CSV (326, 356) -> Download File (380, 356) -->
+  <path id="edge-4" d="M 326 356 C 346 356, 360 356, 380 356" fill="none" stroke="#06b6d4" stroke-width="2.5" opacity="0.55" />
+  <path d="M 326 356 C 346 356, 360 356, 380 356" fill="none" stroke="#67e8f9" stroke-width="2.5" stroke-dasharray="6 4">
+    <animate attributeName="stroke-dashoffset" values="20;0" dur="1.2s" repeatCount="indefinite" />
+  </path>
+
+  <!-- ==================== NODES ==================== -->
+  <!-- Node 1: Trigger -->
+  <g transform="translate(34, 108)" filter="url(#soft-shadow)">
+    <rect x="0" y="0" width="160" height="84" rx="10" fill="#1e293b" stroke="#6366f1" stroke-width="1.8" />
+    <rect x="0" y="0" width="160" height="26" rx="10" fill="#312e81" />
+    <rect x="0" y="16" width="160" height="10" fill="#312e81" />
+    <circle cx="14" cy="13" r="4.5" fill="#818cf8" />
+    <text x="26" y="17" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0e7ff">
+      Manual Trigger
+    </text>
+    <text x="12" y="45" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#cbd5e1">
+      mode: manual / hotkey
+    </text>
+    <text x="12" y="64" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#94a3b8">
+      tab: activeTab (#101)
+    </text>
+    <!-- Active pulse border -->
+    <rect x="-2" y="-2" width="164" height="88" rx="12" fill="none" stroke="#a5b4fc" stroke-width="2.2" opacity="0">
+      <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.14;0.18;1" dur="10s" repeatCount="indefinite" />
+    </rect>
+    <circle cx="160" cy="42" r="4.5" fill="#818cf8" stroke="#0f172a" stroke-width="1.5" />
+  </g>
+
+  <!-- Node 2: Extract Repeating Records -->
+  <g transform="translate(238, 104)" filter="url(#soft-shadow)">
+    <rect x="0" y="0" width="160" height="92" rx="10" fill="#1e293b" stroke="#06b6d4" stroke-width="1.8" />
+    <rect x="0" y="0" width="160" height="26" rx="10" fill="#164e63" />
+    <rect x="0" y="16" width="160" height="10" fill="#164e63" />
+    <circle cx="14" cy="13" r="4.5" fill="#22d3ee" />
+    <text x="26" y="17" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#cffafe">
+      Extract Records
+    </text>
+    <text x="12" y="45" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#cbd5e1">
+      .product-card → $items
+    </text>
+    <text x="12" y="63" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#94a3b8">
+      fields: title, price, url
+    </text>
+    <rect x="12" y="71" width="78" height="14" rx="4" fill="#083344" />
+    <text x="18" y="81" font-family="ui-monospace, Menlo, monospace" font-size="8.5" fill="#67e8f9">
+      DOM Content Script
+    </text>
+    <!-- Active pulse border (fires twice: pass 1 & pass 2) -->
+    <rect x="-2" y="-2" width="164" height="96" rx="12" fill="none" stroke="#22d3ee" stroke-width="2.4" opacity="0">
+      <animate attributeName="opacity" values="0;0;1;1;0;0;1;1;0;0" keyTimes="0;0.14;0.18;0.30;0.34;0.42;0.45;0.55;0.60;1" dur="10s" repeatCount="indefinite" />
+    </rect>
+    <circle cx="0" cy="46" r="4.5" fill="#22d3ee" stroke="#0f172a" stroke-width="1.5" />
+    <circle cx="160" cy="46" r="4.5" fill="#22d3ee" stroke="#0f172a" stroke-width="1.5" />
+  </g>
+
+  <!-- Node 3: Pagination Loop -->
+  <g transform="translate(434, 104)" filter="url(#soft-shadow)">
+    <rect x="0" y="0" width="162" height="94" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="1.8" />
+    <rect x="0" y="0" width="162" height="26" rx="10" fill="#78350f" />
+    <rect x="0" y="16" width="162" height="10" fill="#78350f" />
+    <circle cx="14" cy="13" r="4.5" fill="#fbbf24" />
+    <text x="26" y="17" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#fef3c7">
+      Pagination Loop
+    </text>
+    <text x="12" y="45" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#cbd5e1">
+      mode: next_button
+    </text>
+    <text x="12" y="63" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#94a3b8">
+      maxPages: 3 · guard: URL
+    </text>
+    <rect x="12" y="72" width="118" height="14" rx="4" fill="#451a03" />
+    <text x="18" y="82" font-family="ui-monospace, Menlo, monospace" font-size="8.5" fill="#fcd34d">
+      MutationObserver wait
+    </text>
+    <rect x="-2" y="-2" width="166" height="98" rx="12" fill="none" stroke="#fbbf24" stroke-width="2.4" opacity="0">
+      <animate attributeName="opacity" values="0;0;1;1;0;0;1;1;0" keyTimes="0;0.30;0.34;0.42;0.45;0.55;0.58;0.66;1" dur="10s" repeatCount="indefinite" />
+    </rect>
+    <circle cx="0" cy="46" r="4.5" fill="#fbbf24" stroke="#0f172a" stroke-width="1.5" />
+    <circle cx="46" cy="94" r="4.5" fill="#f59e0b" stroke="#0f172a" stroke-width="1.5" />
+    <circle cx="118" cy="94" r="4.5" fill="#10b981" stroke="#0f172a" stroke-width="1.5" />
+  </g>
+
+  <!-- Node 4: Clean & Generate CSV -->
+  <g transform="translate(122, 314)" filter="url(#soft-shadow)">
+    <rect x="0" y="0" width="204" height="86" rx="10" fill="#1e293b" stroke="#10b981" stroke-width="1.8" />
+    <rect x="0" y="0" width="204" height="26" rx="10" fill="#064e3b" />
+    <rect x="0" y="16" width="204" height="10" fill="#064e3b" />
+    <circle cx="14" cy="13" r="4.5" fill="#34d399" />
+    <text x="26" y="17" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#d1fae5">
+      Clean &amp; Generate CSV
+    </text>
+    <text x="12" y="45" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#cbd5e1">
+      $items → RFC-4180 CSV
+    </text>
+    <text x="12" y="64" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#94a3b8">
+      output: $csvFile (BOM UTF-8)
+    </text>
+    <rect x="-2" y="-2" width="208" height="90" rx="12" fill="none" stroke="#34d399" stroke-width="2.4" opacity="0">
+      <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.66;0.70;0.80;0.84;1" dur="10s" repeatCount="indefinite" />
+    </rect>
+    <circle cx="24" cy="0" r="4.5" fill="#34d399" stroke="#0f172a" stroke-width="1.5" />
+    <circle cx="204" cy="42" r="4.5" fill="#34d399" stroke="#0f172a" stroke-width="1.5" />
+  </g>
+
+  <!-- Node 5: Download Generated File -->
+  <g transform="translate(380, 314)" filter="url(#soft-shadow)">
+    <rect x="0" y="0" width="214" height="86" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8" />
+    <rect x="0" y="0" width="214" height="26" rx="10" fill="#0c4a6e" />
+    <rect x="0" y="16" width="214" height="10" fill="#0c4a6e" />
+    <circle cx="14" cy="13" r="4.5" fill="#38bdf8" />
+    <text x="26" y="17" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0f2fe">
+      Download Generated File
+    </text>
+    <text x="12" y="45" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#cbd5e1">
+      exports/catalog-{{date}}.csv
+    </text>
+    <text x="12" y="64" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#94a3b8">
+      conflict: uniquify · wait: true
+    </text>
+    <rect x="-2" y="-2" width="218" height="90" rx="12" fill="none" stroke="#38bdf8" stroke-width="2.4" opacity="0">
+      <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.82;0.86;0.97;1" dur="10s" repeatCount="indefinite" />
+    </rect>
+    <circle cx="0" cy="42" r="4.5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5" />
+  </g>
+
+  <!-- ==================== LIVE EXECUTION DATA PACKETS ==================== -->
+  <!-- Packet 1: Trigger -> Extract -->
+  <circle r="4.5" fill="#a5b4fc" filter="url(#pulse-glow)" opacity="0">
+    <animateMotion dur="10s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.10;0.17;1" calcMode="linear" path="M 194 150 C 212 150, 220 150, 238 150" />
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.09;0.11;0.16;0.18;1" dur="10s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- Packet 2: Extract -> Pagination Loop -->
+  <circle r="4.5" fill="#22d3ee" filter="url(#pulse-glow)" opacity="0">
+    <animateMotion dur="10s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.27;0.33;1" calcMode="linear" path="M 398 150 C 412 150, 420 150, 434 150" />
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.26;0.28;0.32;0.34;1" dur="10s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- Packet 3: Pagination Body Loop-Back -> Extract (page 2) -->
+  <circle r="4.5" fill="#fbbf24" filter="url(#pulse-glow)" opacity="0">
+    <animateMotion dur="10s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.38;0.45;1" calcMode="linear" path="M 480 198 C 480 234, 318 234, 318 198" />
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.37;0.39;0.44;0.46;1" dur="10s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- Packet 4: Pagination Exit -> Generate CSV -->
+  <circle r="5" fill="#34d399" filter="url(#pulse-glow)" opacity="0">
+    <animateMotion dur="10s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.60;0.69;1" calcMode="linear" path="M 552 198 C 552 268, 146 254, 146 314" />
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.59;0.61;0.68;0.70;1" dur="10s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- Packet 5: Generate CSV -> Download -->
+  <circle r="5" fill="#67e8f9" filter="url(#pulse-glow)" opacity="0">
+    <animateMotion dur="10s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.78;0.85;1" calcMode="linear" path="M 326 356 C 346 356, 360 356, 380 356" />
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.77;0.79;0.84;0.86;1" dur="10s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- ==================== RIGHT LIVE INSPECTOR PANEL ==================== -->
+  <rect x="628" y="58" width="318" height="368" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.2" />
+
+  <text x="644" y="84" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#f8fafc">
+    Runtime Inspector &amp; Logs
+  </text>
+  <rect x="850" y="69" width="82" height="20" rx="6" fill="#1e1b4b" stroke="#4f46e5" />
+  <text x="891" y="83" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#a5b4fc">
+    EXEC #48
+  </text>
+
+  <!-- Progress Bar -->
+  <text x="644" y="108" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#94a3b8">
+    WORKFLOW PROGRESS
+  </text>
+  <rect x="644" y="116" width="286" height="8" rx="4" fill="#1e293b" />
+  <rect x="644" y="116" width="12" height="8" rx="4" fill="url(#wire-grad)">
+    <animate attributeName="width" values="18;75;140;210;286;286;18" keyTimes="0;0.20;0.45;0.70;0.88;0.97;1" dur="10s" repeatCount="indefinite" />
+  </rect>
+
+  <!-- Variables Box -->
+  <rect x="644" y="138" width="286" height="122" rx="8" fill="#090d16" stroke="#1e293b" />
+  <text x="656" y="156" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#22d3ee">
+    LIVE VARIABLES
+  </text>
+
+  <!-- Variable row 1: $currentPage -->
+  <text x="656" y="178" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#94a3b8">$currentPage</text>
+  <rect x="780" y="165" width="138" height="18" rx="4" fill="#1e293b" />
+  <text x="790" y="178" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#fcd34d" opacity="1">
+    page 1 / 3
+    <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.40;0.41;1" dur="10s" repeatCount="indefinite" />
+  </text>
+  <text x="790" y="178" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#fcd34d" opacity="0">
+    page 2 / 3
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.40;0.41;0.62;0.63;1" dur="10s" repeatCount="indefinite" />
+  </text>
+  <text x="790" y="178" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#6ee7b7" opacity="0">
+    done (3/3)
+    <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.62;0.63;1" dur="10s" repeatCount="indefinite" />
+  </text>
+
+  <!-- Variable row 2: $items -->
+  <text x="656" y="204" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#94a3b8">$items.length</text>
+  <rect x="780" y="191" width="138" height="18" rx="4" fill="#1e293b" />
+  <text x="790" y="204" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#94a3b8" opacity="1">
+    0 records
+    <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.24;0.25;1" dur="10s" repeatCount="indefinite" />
+  </text>
+  <text x="790" y="204" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#67e8f9" opacity="0">
+    24 records
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.24;0.25;0.52;0.53;1" dur="10s" repeatCount="indefinite" />
+  </text>
+  <text x="790" y="204" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#34d399" opacity="0">
+    72 records ✓
+    <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.52;0.53;1" dur="10s" repeatCount="indefinite" />
+  </text>
+
+  <!-- Variable row 3: $csvFile -->
+  <text x="656" y="230" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#94a3b8">$csvFile</text>
+  <rect x="780" y="217" width="138" height="18" rx="4" fill="#1e293b" />
+  <text x="790" y="230" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#64748b" opacity="1">
+    pending...
+    <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.74;0.75;1" dur="10s" repeatCount="indefinite" />
+  </text>
+  <text x="790" y="230" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#6ee7b7" opacity="0">
+    18.4 KB · UTF-8
+    <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.74;0.75;1" dur="10s" repeatCount="indefinite" />
+  </text>
+
+  <text x="656" y="250" font-family="ui-monospace, Menlo, monospace" font-size="9.2" fill="#64748b">
+    🔒 Checkpoint persisted to storage.local
+  </text>
+
+  <!-- Step Execution Logs -->
+  <rect x="644" y="272" width="286" height="140" rx="8" fill="#090d16" stroke="#1e293b" />
+  <text x="656" y="290" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#a5b4fc">
+    EXECUTION LOG STREAM
+  </text>
+
+  <g font-family="ui-monospace, Menlo, monospace" font-size="9.5">
+    <text x="656" y="310" fill="#a5b4fc" opacity="0.25">
+      [00.1s] Trigger started (tab #101)
+      <animate attributeName="opacity" values="0.25;1;1" keyTimes="0;0.05;1" dur="10s" repeatCount="indefinite" />
+    </text>
+    <text x="656" y="329" fill="#67e8f9" opacity="0.2">
+      [01.4s] Extract: 24 cards (page 1)
+      <animate attributeName="opacity" values="0.2;0.2;1;1" keyTimes="0;0.20;0.24;1" dur="10s" repeatCount="indefinite" />
+    </text>
+    <text x="656" y="348" fill="#fcd34d" opacity="0.2">
+      [03.6s] Pagination: body ↺ page 2..3
+      <animate attributeName="opacity" values="0.2;0.2;1;1" keyTimes="0;0.38;0.42;1" dur="10s" repeatCount="indefinite" />
+    </text>
+    <text x="656" y="367" fill="#6ee7b7" opacity="0.2">
+      [06.8s] CSV built: 72 rows, 18.4 KB
+      <animate attributeName="opacity" values="0.2;0.2;1;1" keyTimes="0;0.70;0.74;1" dur="10s" repeatCount="indefinite" />
+    </text>
+    <text x="656" y="386" fill="#38bdf8" opacity="0.2">
+      [08.5s] Downloaded catalog.csv ✓
+      <animate attributeName="opacity" values="0.2;0.2;1;1" keyTimes="0;0.86;0.90;1" dur="10s" repeatCount="indefinite" />
+    </text>
+  </g>
+
+  <text x="656" y="404" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#475569">
+    Zero eval() · Zero network telemetry
+  </text>
+</svg>

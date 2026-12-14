@@ -1,0 +1,203 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-label="QuickFlow Cross-Browser MV3 Architecture and Messaging Flow">
+  <defs>
+    <linearGradient id="arch-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <filter id="arch-shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#020617" flood-opacity="0.5" />
+    </filter>
+    <filter id="arch-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect x="4" y="4" width="952" height="392" rx="16" fill="url(#arch-bg)" stroke="#1e293b" stroke-width="2" />
+
+  <!-- Local-First Security Boundary Shield -->
+  <rect x="18" y="18" width="924" height="364" rx="14" fill="none" stroke="#10b981" stroke-width="1.4" stroke-dasharray="7 5" opacity="0.55" />
+  <rect x="34" y="10" width="336" height="20" rx="6" fill="#064e3b" stroke="#10b981" stroke-width="1" />
+  <text x="202" y="24" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#6ee7b7">
+    🔒 100% LOCAL-FIRST BOUNDARY · ZERO TELEMETRY
+  </text>
+
+  <!-- ==================== CONNECTOR PATHS ==================== -->
+  <!-- UI -> Adapter -->
+  <path d="M 218 130 L 266 130" fill="none" stroke="#6366f1" stroke-width="2.2" stroke-dasharray="5 4">
+    <animate attributeName="stroke-dashoffset" values="18;0" dur="1.3s" repeatCount="indefinite" />
+  </path>
+  <!-- Adapter -> Chrome SW -->
+  <path d="M 454 114 C 480 114, 480 94, 512 94" fill="none" stroke="#0ea5e9" stroke-width="2.2" />
+  <!-- Adapter -> Firefox BG -->
+  <path d="M 454 146 C 480 146, 480 166, 512 166" fill="none" stroke="#f97316" stroke-width="2.2" />
+
+  <!-- Background -> Content Script -->
+  <path d="M 692 130 L 736 130" fill="none" stroke="#06b6d4" stroke-width="2.4" stroke-dasharray="5 4">
+    <animate attributeName="stroke-dashoffset" values="18;0" dur="1.2s" repeatCount="indefinite" />
+  </path>
+
+  <!-- Background -> Storage & Downloads (downward bus) -->
+  <path d="M 602 204 L 602 254" fill="none" stroke="#10b981" stroke-width="2.2" stroke-dasharray="5 4">
+    <animate attributeName="stroke-dashoffset" values="18;0" dur="1.4s" repeatCount="indefinite" />
+  </path>
+  <!-- UI -> Storage/Stores (downward bus) -->
+  <path d="M 126 204 L 126 254" fill="none" stroke="#818cf8" stroke-width="2.2" stroke-dasharray="5 4">
+    <animate attributeName="stroke-dashoffset" values="18;0" dur="1.4s" repeatCount="indefinite" />
+  </path>
+
+  <!-- Content Script -> Live Tab DOM -->
+  <path d="M 832 204 L 832 254" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-dasharray="5 4">
+    <animate attributeName="stroke-dashoffset" values="18;0" dur="1.2s" repeatCount="indefinite" />
+  </path>
+
+  <!-- ==================== TIER 1: SHARED UI & ENGINE ==================== -->
+  <g transform="translate(36, 56)" filter="url(#arch-shadow)">
+    <rect x="0" y="0" width="182" height="148" rx="12" fill="#1e293b" stroke="#6366f1" stroke-width="1.8" />
+    <rect x="0" y="0" width="182" height="28" rx="12" fill="#312e81" />
+    <rect x="0" y="18" width="182" height="10" fill="#312e81" />
+    <text x="91" y="19" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#e0e7ff">
+      1. Shared React UI
+    </text>
+    <text x="14" y="48" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#cbd5e1">• Canvas Editor (XYFlow)</text>
+    <text x="14" y="68" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#cbd5e1">• Step Debugger &amp; Logs</text>
+    <text x="14" y="88" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#cbd5e1">• Downloads Dashboard</text>
+    <text x="14" y="108" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#cbd5e1">• Extension Popup</text>
+    <rect x="14" y="119" width="154" height="18" rx="5" fill="#0f172a" />
+    <text x="91" y="131" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#a5b4fc">
+      Zustand Stores + 90 Nodes
+    </text>
+  </g>
+
+  <!-- ==================== TIER 2: BROWSER ADAPTER ==================== -->
+  <g transform="translate(266, 56)" filter="url(#arch-shadow)">
+    <rect x="0" y="0" width="188" height="148" rx="12" fill="#1e293b" stroke="#8b5cf6" stroke-width="1.8" />
+    <rect x="0" y="0" width="188" height="28" rx="12" fill="#4c1d95" />
+    <rect x="0" y="18" width="188" height="10" fill="#4c1d95" />
+    <text x="94" y="19" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#ede9fe">
+      2. BrowserAdapter Layer
+    </text>
+    <text x="14" y="48" font-family="ui-monospace, Menlo, monospace" font-size="9.8" fill="#ddd6fe">IBrowserCompatibilityAdapter</text>
+    <text x="14" y="68" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#94a3b8">• tabs / scripting</text>
+    <text x="14" y="86" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#94a3b8">• runtime messaging</text>
+    <text x="14" y="104" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#94a3b8">• downloads / storage</text>
+    <rect x="14" y="119" width="160" height="18" rx="5" fill="#0f172a" />
+    <text x="94" y="131" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#c4b5fd">
+      Typed Envelopes + Bounds
+    </text>
+  </g>
+
+  <!-- ==================== TIER 3: CHROME & FIREFOX BACKGROUND ==================== -->
+  <g transform="translate(512, 56)" filter="url(#arch-shadow)">
+    <!-- Chrome card -->
+    <rect x="0" y="0" width="180" height="68" rx="10" fill="#0c4a6e" stroke="#0ea5e9" stroke-width="1.6" />
+    <text x="12" y="21" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0f2fe">
+      Chrome MV3 Runtime
+    </text>
+    <text x="12" y="39" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#bae6fd">
+      chrome.* ESM Service Worker
+    </text>
+    <text x="12" y="56" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#7dd3fc">
+      Base64 data: URL download safe
+    </text>
+
+    <!-- Firefox card -->
+    <rect x="0" y="80" width="180" height="68" rx="10" fill="#431407" stroke="#f97316" stroke-width="1.6" />
+    <text x="12" y="101" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#ffedd5">
+      Firefox WebExt MV3
+    </text>
+    <text x="12" y="119" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#fed7aa">
+      browser.* IIFE background.js
+    </text>
+    <text x="12" y="136" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#fdba74">
+      Gecko ID + Clean Permissions
+    </text>
+  </g>
+
+  <!-- ==================== TIER 4: CONTENT SCRIPT ==================== -->
+  <g transform="translate(736, 56)" filter="url(#arch-shadow)">
+    <rect x="0" y="0" width="188" height="148" rx="12" fill="#1e293b" stroke="#06b6d4" stroke-width="1.8" />
+    <rect x="0" y="0" width="188" height="28" rx="12" fill="#164e63" />
+    <rect x="0" y="18" width="188" height="10" fill="#164e63" />
+    <text x="94" y="19" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#cffafe">
+      4. Content Script (IIFE)
+    </text>
+    <text x="14" y="48" font-family="ui-monospace, Menlo, monospace" font-size="9.8" fill="#cbd5e1">• Click / Type / Wait</text>
+    <text x="14" y="68" font-family="ui-monospace, Menlo, monospace" font-size="9.8" fill="#cbd5e1">• HTML Tables &amp; JSON-LD</text>
+    <text x="14" y="88" font-family="ui-monospace, Menlo, monospace" font-size="9.8" fill="#cbd5e1">• Microdata &amp; Open Graph</text>
+    <text x="14" y="108" font-family="ui-monospace, Menlo, monospace" font-size="9.8" fill="#cbd5e1">• MutationObserver Scroll</text>
+    <rect x="14" y="119" width="160" height="18" rx="5" fill="#083344" />
+    <text x="94" y="131" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9" fill="#67e8f9">
+      Isolated World · Read/Act
+    </text>
+  </g>
+
+  <!-- ==================== BOTTOM ROW: ENGINE, STORAGE, TAB DOM ==================== -->
+  <!-- Local Storage & Recovery -->
+  <g transform="translate(36, 254)" filter="url(#arch-shadow)">
+    <rect x="0" y="0" width="388" height="108" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+    <text x="16" y="24" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" fill="#f1f5f9">
+      Workflow Interpreter &amp; Local Storage Repository
+    </text>
+    <text x="16" y="45" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#94a3b8">
+      • SafeExpressionEvaluator (deterministic AST — zero eval() / new Function)
+    </text>
+    <text x="16" y="64" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#94a3b8">
+      • Versioned Schema v1.1.0 migration + prototype-pollution sanitizer
+    </text>
+    <text x="16" y="83" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#6ee7b7">
+      • Checkpoint persistence + AMBIGUOUS_RECOVERY_STATE guard
+    </text>
+  </g>
+
+  <!-- Downloads & Local File Operations -->
+  <g transform="translate(446, 254)" filter="url(#arch-shadow)">
+    <rect x="0" y="0" width="268" height="108" rx="12" fill="#0f172a" stroke="#10b981" stroke-width="1.5" />
+    <text x="16" y="24" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" fill="#d1fae5">
+      File Ops &amp; Downloads Engine
+    </text>
+    <text x="16" y="45" font-family="ui-monospace, Menlo, monospace" font-size="9.8" fill="#cbd5e1">
+      • Bounded Queue (1–5 concurrent)
+    </text>
+    <text x="16" y="64" font-family="ui-monospace, Menlo, monospace" font-size="9.8" fill="#cbd5e1">
+      • User-only &lt;input type="file"&gt;
+    </text>
+    <text x="16" y="83" font-family="ui-monospace, Menlo, monospace" font-size="9.8" fill="#6ee7b7">
+      • Safe filename &amp; conflict engine
+    </text>
+  </g>
+
+  <!-- Active Tab DOM -->
+  <g transform="translate(736, 254)" filter="url(#arch-shadow)">
+    <rect x="0" y="0" width="188" height="108" rx="12" fill="#082f49" stroke="#38bdf8" stroke-width="1.5" />
+    <text x="94" y="26" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" fill="#e0f2fe">
+      Active Browser Tab
+    </text>
+    <rect x="16" y="40" width="156" height="52" rx="6" fill="#0c4a6e" stroke="#0284c7" />
+    <text x="94" y="59" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#bae6fd">
+      https://example.com
+    </text>
+    <text x="94" y="77" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#7dd3fc">
+      Live DOM &amp; Events
+    </text>
+  </g>
+
+  <!-- ==================== LIVE ANIMATED PACKETS ==================== -->
+  <!-- UI -> Adapter -> Chrome/Firefox -> Content -> Tab DOM (Request flow) -->
+  <circle r="4.5" fill="#818cf8" filter="url(#arch-glow)">
+    <animateMotion dur="4.5s" repeatCount="indefinite" path="M 218 130 L 266 130 M 454 114 C 480 114, 480 94, 512 94 M 692 130 L 736 130 M 832 204 L 832 254" />
+  </circle>
+
+  <!-- Content -> Background -> Storage/Downloads (Response flow) -->
+  <circle r="4.2" fill="#34d399" filter="url(#arch-glow)">
+    <animateMotion dur="4.5s" begin="2.2s" repeatCount="indefinite" path="M 832 254 L 832 204 M 736 130 L 692 130 M 602 204 L 602 254" />
+  </circle>
+
+  <!-- UI <-> Local Storage sync pulse -->
+  <circle r="4" fill="#a5b4fc" filter="url(#arch-glow)">
+    <animateMotion dur="2.6s" repeatCount="indefinite" path="M 126 204 L 126 254 L 126 204" />
+  </circle>
+</svg>
