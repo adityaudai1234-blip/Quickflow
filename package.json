@@ -20,7 +20,10 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "docs:dev": "vitepress dev docs --port=4174",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs --port=4175"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -43,9 +46,11 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.28.0",
+    "mermaid": "^12.4.1",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
+    "vitepress": "^1.6.4",
     "vitest": "^5.0.5"
   }
 }

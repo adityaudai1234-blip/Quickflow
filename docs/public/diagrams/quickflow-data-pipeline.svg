@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-label="QuickFlow Phases 11 to 17 Data Extraction, Transformation, Download, and File Reading Pipeline">
+  <defs>
+    <linearGradient id="pipe-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <linearGradient id="pipe-bar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06b6d4" />
+      <stop offset="50%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <filter id="pipe-shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#020617" flood-opacity="0.5" />
+    </filter>
+    <filter id="pipe-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect x="4" y="4" width="952" height="312" rx="16" fill="url(#pipe-bg)" stroke="#1e293b" stroke-width="2" />
+
+  <text x="24" y="34" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">
+    Phases 11–17 Live Data &amp; File Operations Pipeline
+  </text>
+  <text x="392" y="34" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#64748b">
+    · Local Memory Processing · RFC-4180 CSV &amp; Native JSON
+  </text>
+
+  <!-- Flowing Horizontal Rails -->
+  <path d="M 226 168 L 258 168 M 456 168 L 488 168 M 686 168 L 718 168" fill="none" stroke="#334155" stroke-width="3" />
+  <path d="M 226 168 L 258 168 M 456 168 L 488 168 M 686 168 L 718 168" fill="none" stroke="url(#pipe-bar)" stroke-width="3" stroke-dasharray="6 4">
+    <animate attributeName="stroke-dashoffset" values="20;0" dur="1.1s" repeatCount="indefinite" />
+  </path>
+
+  <!-- Stage 1: Extract & Paginate -->
+  <g transform="translate(24, 56)" filter="url(#pipe-shadow)">
+    <rect x="0" y="0" width="202" height="236" rx="12" fill="#1e293b" stroke="#06b6d4" stroke-width="1.8" />
+    <rect x="0" y="0" width="202" height="30" rx="12" fill="#164e63" />
+    <rect x="0" y="18" width="202" height="12" fill="#164e63" />
+    <text x="14" y="20" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#cffafe">
+      1. Extract (Phases 11–13)
+    </text>
+    <rect x="14" y="44" width="174" height="32" rx="6" fill="#0f172a" stroke="#334155" />
+    <text x="24" y="64" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#67e8f9">HTML Tables · colspan</text>
+
+    <rect x="14" y="86" width="174" height="32" rx="6" fill="#0f172a" stroke="#334155" />
+    <text x="24" y="106" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#67e8f9">JSON-LD / Microdata / OG</text>
+
+    <rect x="14" y="128" width="174" height="32" rx="6" fill="#0f172a" stroke="#334155" />
+    <text x="24" y="148" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#fcd34d">Pagination + Infinite Scroll</text>
+
+    <rect x="14" y="170" width="174" height="32" rx="6" fill="#083344" stroke="#06b6d4" />
+    <text x="24" y="190" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#cffafe">Dedupe &amp; Combine → $raw</text>
+  </g>
+
+  <!-- Stage 2: Transform & Generate -->
+  <g transform="translate(258, 56)" filter="url(#pipe-shadow)">
+    <rect x="0" y="0" width="198" height="236" rx="12" fill="#1e293b" stroke="#10b981" stroke-width="1.8" />
+    <rect x="0" y="0" width="198" height="30" rx="12" fill="#064e3b" />
+    <rect x="0" y="18" width="198" height="12" fill="#064e3b" />
+    <text x="14" y="20" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#d1fae5">
+      2. Transform (Phase 14)
+    </text>
+    <rect x="14" y="44" width="170" height="32" rx="6" fill="#0f172a" stroke="#334155" />
+    <text x="24" y="64" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#6ee7b7">clean_text · normalize_data</text>
+
+    <rect x="14" y="86" width="170" height="32" rx="6" fill="#0f172a" stroke="#334155" />
+    <text x="24" y="106" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#6ee7b7">filter · sort · aggregate</text>
+
+    <rect x="14" y="128" width="170" height="32" rx="6" fill="#0f172a" stroke="#334155" />
+    <text x="24" y="148" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#6ee7b7">map_columns · format_dates</text>
+
+    <rect x="14" y="170" width="170" height="32" rx="6" fill="#064e3b" stroke="#10b981" />
+    <text x="24" y="190" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#d1fae5">generate_csv / json / txt</text>
+  </g>
+
+  <!-- Stage 3: Download & Organize -->
+  <g transform="translate(488, 56)" filter="url(#pipe-shadow)">
+    <rect x="0" y="0" width="198" height="236" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8" />
+    <rect x="0" y="0" width="198" height="30" rx="12" fill="#0c4a6e" />
+    <rect x="0" y="18" width="198" height="12" fill="#0c4a6e" />
+    <text x="14" y="20" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#e0f2fe">
+      3. File Ops (Phases 15 &amp; 17)
+    </text>
+    <rect x="14" y="44" width="170" height="32" rx="6" fill="#0f172a" stroke="#334155" />
+    <text x="24" y="64" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#7dd3fc">generate_filename tokens</text>
+
+    <rect x="14" y="86" width="170" height="32" rx="6" fill="#0f172a" stroke="#334155" />
+    <text x="24" y="106" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#7dd3fc">resolve_filename_conflict</text>
+
+    <rect x="14" y="128" width="170" height="36" rx="6" fill="#0f172a" stroke="#334155" />
+    <text x="24" y="143" font-family="ui-monospace, Menlo, monospace" font-size="9.5" fill="#bae6fd">Queue Progress (1–5x)</text>
+    <rect x="24" y="150" width="150" height="6" rx="3" fill="#1e293b" />
+    <rect x="24" y="150" width="10" height="6" rx="3" fill="#38bdf8">
+      <animate attributeName="width" values="10;150;150;10" keyTimes="0;0.7;0.9;1" dur="4s" repeatCount="indefinite" />
+    </rect>
+
+    <rect x="14" y="174" width="170" height="28" rx="6" fill="#0c4a6e" stroke="#38bdf8" />
+    <text x="24" y="192" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#e0f2fe">Tags, Search &amp; Cleanup</text>
+  </g>
+
+  <!-- Stage 4: Local File Reading -->
+  <g transform="translate(718, 56)" filter="url(#pipe-shadow)">
+    <rect x="0" y="0" width="218" height="236" rx="12" fill="#1e293b" stroke="#a855f7" stroke-width="1.8" />
+    <rect x="0" y="0" width="218" height="30" rx="12" fill="#581c87" />
+    <rect x="0" y="18" width="218" height="12" fill="#581c87" />
+    <text x="14" y="20" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#f3e8ff">
+      4. Read &amp; Validate (Phase 16)
+    </text>
+    <rect x="14" y="44" width="190" height="32" rx="6" fill="#0f172a" stroke="#334155" />
+    <text x="24" y="64" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#d8b4fe">select_file (user picker)</text>
+
+    <rect x="14" y="86" width="190" height="32" rx="6" fill="#0f172a" stroke="#334155" />
+    <text x="24" y="106" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#d8b4fe">UTF-8 / BOM / Binary Guard</text>
+
+    <rect x="14" y="128" width="190" height="32" rx="6" fill="#0f172a" stroke="#334155" />
+    <text x="24" y="148" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#d8b4fe">read_csv / read_json_file</text>
+
+    <rect x="14" y="170" width="190" height="32" rx="6" fill="#3b0764" stroke="#a855f7" />
+    <text x="24" y="190" font-family="ui-monospace, Menlo, monospace" font-size="9.8" fill="#f3e8ff">FILE_REFERENCE_EXPIRED safe</text>
+  </g>
+
+  <!-- Live Traveling Data Tokens across Stages 1 -> 4 -->
+  <circle r="5" fill="#22d3ee" filter="url(#pipe-glow)">
+    <animateMotion dur="3.6s" repeatCount="indefinite" path="M 226 168 L 258 168" />
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="3.6s" repeatCount="indefinite" />
+  </circle>
+  <circle r="5" fill="#34d399" filter="url(#pipe-glow)">
+    <animateMotion dur="3.6s" begin="1.1s" repeatCount="indefinite" path="M 456 168 L 488 168" />
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="3.6s" begin="1.1s" repeatCount="indefinite" />
+  </circle>
+  <circle r="5" fill="#c084fc" filter="url(#pipe-glow)">
+    <animateMotion dur="3.6s" begin="2.2s" repeatCount="indefinite" path="M 686 168 L 718 168" />
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="3.6s" begin="2.2s" repeatCount="indefinite" />
+  </circle>
+</svg>
