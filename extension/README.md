@@ -6,7 +6,7 @@ QuickFlow supports both **Google Chrome (Manifest V3)** and **Mozilla Firefox (W
 
 | Feature | Google Chrome Target (`chrome-dist/`) | Mozilla Firefox Target (`firefox-dist/`) | Shared Layer Abstraction |
 |---|---|---|---|
-| Manifest Version | MV3 (`minimum_chrome_version: "116"`) | MV3 (`gecko.strict_min_version: "128.0"`) | `extension/<target>/manifest.json` |
+| Manifest Version | MV3 (`minimum_chrome_version: "116"`) | MV3 (`gecko.strict_min_version: "140.0"`) | `extension/<target>/manifest.json` |
 | Background Context | Service Worker (`background/background.js`, ESM) | Event-driven Background Scripts (`background/background.js`, IIFE) | `IBrowserCompatibilityAdapter` |
 | Storage Engine | `chrome.storage.local` | `browser.storage.local` | `IBrowserStorageArea` |
 | Tabs & Navigation | `chrome.tabs.*` | `browser.tabs.*` | `IBrowserTabs` |

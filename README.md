@@ -237,7 +237,7 @@ A shared `BrowserAdapter` abstraction isolates Chrome (`chrome.*` Service Worker
 | **Node.js** | `>= 20.x` (tested on `v22.x`) | Powers Vite, esbuild, Vitest, and the zero-dependency `.zip`/`.xpi` packager. |
 | **npm** | `>= 10.x` | Installed alongside Node.js. |
 | **Google Chrome** | `>= 116` | Required by `minimum_chrome_version` in `extension/chrome/manifest.json`. |
-| **Mozilla Firefox** | `>= 128.0` | Required by `browser_specific_settings.gecko.strict_min_version` in `extension/firefox/manifest.json`. |
+| **Mozilla Firefox** | `>= 140.0` | Required by `browser_specific_settings.gecko.strict_min_version` (supporting `data_collection_permissions`) in `extension/firefox/manifest.json`. |
 | **Firefox Dev / Nightly** *(optional)* | Latest | Only required if permanently installing an **unsigned** `.xpi` via `about:config`. |
 
 ---
@@ -347,7 +347,7 @@ If any verification check or browser build fails, the GitHub Release is not publ
 
 ### 3. Optional Mozilla AMO XPI Signing Setup
 
-QuickFlow defines its Gecko add-on ID (`quickflow@automation.dev`, `strict_min_version: 128.0`) in `extension/firefox/manifest.json`, and keeps Mozilla AMO signing **optional** so ordinary CI and PR builds never fail without credentials.
+QuickFlow defines its Gecko add-on ID (`quickflow@automation.dev`, `strict_min_version: 140.0`) in `extension/firefox/manifest.json`, and keeps Mozilla AMO signing **optional** so ordinary CI and PR builds never fail without credentials.
 
 To enable automated Mozilla Add-ons (`web-ext sign`) signing in GitHub Actions:
 
@@ -375,7 +375,7 @@ npm run package:xpi
 What `npm run package:xpi` automatically executes:
 
 1. Cleans `firefox-dist/` and rebuilds the Vite UI, Firefox IIFE background script (`target: firefox128`), and IIFE content script with production defines and **zero sourcemaps**.
-2. Copies `extension/firefox/manifest.json` (`quickflow@automation.dev`, `strict_min_version: 128.0`) and `extension/icons/*.png`.
+2. Copies `extension/firefox/manifest.json` (`quickflow@automation.dev`, `strict_min_version: 140.0`, `data_collection_permissions: { required: ["none"] }`) and `extension/icons/*.png`.
 3. Validates that `manifest_version === 3`, `manifest.version === package.json` (`1.0.0`), all referenced HTML/JS/CSS/background/content/icon files exist, and **no** `.map`, `.ts`, `.tsx`, `.test.`, `.spec.`, or `node_modules/` files are present.
 4. Packages the files with CRC32 + deflate compression into:
    - `dist/quickflow-firefox-v1.0.0.zip`
@@ -479,7 +479,7 @@ Walk through these end-to-end checks after loading `chrome-dist/`:
 2. **Context Menu**:
    - Right-click any standard `https://` webpage and confirm **QuickFlow** context menu entries appear and launch the editor/workflow cleanly.
 3. **Optional Permissions Grant Flow**:
-   - Open QuickFlow **Settings** (`index.html?view=settings`).
+   - Open QuickFlow **Settings** (`options/index.html`).
    - Grant optional permissions (`tabs`, `scripting`, `notifications`, and host access `https://*/*`) and confirm Chrome's native permission dialog approves and persists the state.
 4. **Live Workflow Execution**:
    - Open the **Templates** library or build a workflow: `Trigger -> New Tab (https://example.com) -> Wait (500ms) -> Get Text (h1 -> $heading) -> Condition ($heading exists) -> End`.

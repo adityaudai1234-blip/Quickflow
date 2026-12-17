@@ -224,6 +224,49 @@ export function verifyExtensionBuild(target, options = {}) {
         `[${targetLabel}] Firefox manifest must define browser_specific_settings.gecko.strict_min_version.`
       );
     }
+    const dataCollection = manifest.browser_specific_settings?.gecko?.data_collection_permissions;
+    if (!dataCollection || typeof dataCollection !== 'object') {
+      throw new Error(
+        `[${targetLabel}] Firefox manifest must define browser_specific_settings.gecko.data_collection_permissions.`
+      );
+    }
+    const VALID_REQUIRED_DATA_CATEGORIES = new Set([
+      'none',
+      'authenticationInfo',
+      'bookmarksInfo',
+      'browsingActivity',
+      'financialAndPaymentInfo',
+      'healthInfo',
+      'locationInfo',
+      'personalCommunications',
+      'personallyIdentifyingInfo',
+      'searchTerms',
+      'websiteActivity',
+      'websiteContent',
+    ]);
+    if (
+      !Array.isArray(dataCollection.required) ||
+      dataCollection.required.length === 0 ||
+      dataCollection.required.some((c) => !VALID_REQUIRED_DATA_CATEGORIES.has(c))
+    ) {
+      throw new Error(
+        `[${targetLabel}] Firefox manifest data_collection_permissions.required must contain valid categories (e.g. ["none"]).`
+      );
+    }
+    if (dataCollection.required.includes('none') && dataCollection.required.length > 1) {
+      throw new Error(
+        `[${targetLabel}] Firefox manifest data_collection_permissions.required must not combine "none" with other categories.`
+      );
+    }
+    const geckoMinMajor = Number.parseInt(
+      String(manifest.browser_specific_settings.gecko.strict_min_version),
+      10
+    );
+    if (!Number.isFinite(geckoMinMajor) || geckoMinMajor < 140) {
+      throw new Error(
+        `[${targetLabel}] Firefox manifest browser_specific_settings.gecko.strict_min_version (${manifest.browser_specific_settings.gecko.strict_min_version}) must be >= 140.0 when declaring data_collection_permissions.`
+      );
+    }
     const FIREFOX_UNSUPPORTED_OPTIONAL_PERMISSIONS = new Set([
       'alarms',
       'storage',
@@ -272,10 +315,20 @@ export function verifyExtensionBuild(target, options = {}) {
   }
 
   if (manifest.options_ui?.page) {
+    if (/[?#]/.test(manifest.options_ui.page)) {
+      throw new Error(
+        `[${targetLabel}] manifest.options_ui.page ("${manifest.options_ui.page}") must be a direct relative HTML file path without query or hash parameters.`
+      );
+    }
     const optRefs = verifyHtmlBundleReferences(distDir, manifest.options_ui.page, targetLabel);
     optRefs.forEach((r) => checkedHtmlRefs.add(r));
   }
   if (manifest.options_page) {
+    if (/[?#]/.test(manifest.options_page)) {
+      throw new Error(
+        `[${targetLabel}] manifest.options_page ("${manifest.options_page}") must be a direct relative HTML file path without query or hash parameters.`
+      );
+    }
     const optRefs = verifyHtmlBundleReferences(distDir, manifest.options_page, targetLabel);
     optRefs.forEach((r) => checkedHtmlRefs.add(r));
   }
@@ -344,6 +397,20 @@ export function verifyExtensionBuild(target, options = {}) {
         .map((d) => d.rel)
         .join(', ')}`
     );
+  }
+
+  // 9. Verify compiled JS bundles contain no unsafe dynamic innerHTML/outerHTML/insertAdjacentHTML/document.write
+  const dynamicInnerHtmlPattern =
+    /\.\s*innerHTML\s*=\s*(?!(?:["'`]<script><\\?\/script>["'`]|["'`]["'`]))/;
+  const unsafeDomSinkPattern = /\.\s*outerHTML\s*=|\.\s*insertAdjacentHTML\s*\(|\bdocument\.write\s*\(/;
+
+  for (const jsFile of allFiles.filter((f) => f.rel.endsWith('.js'))) {
+    const jsText = fs.readFileSync(jsFile.abs, 'utf8');
+    if (dynamicInnerHtmlPattern.test(jsText) || unsafeDomSinkPattern.test(jsText)) {
+      throw new Error(
+        `[${targetLabel}] Unsafe dynamic HTML insertion detected in compiled JS file: ${jsFile.rel}`
+      );
+    }
   }
 
   return {

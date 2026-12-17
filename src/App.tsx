@@ -57,7 +57,11 @@ import {
 import { workflowStorage } from './core/storage/adapter';
 import { browserAdapter } from './core/browser/adapter';
 
-export default function App() {
+interface AppProps {
+  defaultView?: 'workflows' | 'templates' | 'history' | 'downloads' | 'logs' | 'running' | 'settings';
+}
+
+export default function App({ defaultView }: AppProps = {}) {
   const {
     activeTab,
     activeNav,
@@ -84,7 +88,7 @@ export default function App() {
       try {
         const params = new URLSearchParams(window.location.search);
         const requestedWorkflowId = params.get('workflowId');
-        const requestedView = params.get('view');
+        const requestedView = params.get('view') ?? defaultView ?? null;
 
         if (requestedView === 'workflows') {
           setActiveNav('workflows');

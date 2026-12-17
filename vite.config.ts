@@ -1,7 +1,44 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import path from 'path';
-import { defineConfig } from 'vite';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, type Plugin } from 'vite';
+
+const configDir = path.dirname(fileURLToPath(import.meta.url));
+const safeD3HtmlPath = path.resolve(configDir, 'src/core/security/safeD3Html.ts');
+
+function quickflowSafeDomPlugin(): Plugin {
+  return {
+    name: 'quickflow-safe-dom',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (!importer) return null;
+      const normalizedImporter = importer.replace(/\\/g, '/');
+      if (
+        normalizedImporter.includes('/node_modules/d3-selection/src/selection/') &&
+        (source === './html.js' || source === './html')
+      ) {
+        return safeD3HtmlPath;
+      }
+      return null;
+    },
+    transform(code, id) {
+      const normalizedId = id.replace(/\\/g, '/');
+      if (normalizedId.endsWith('/node_modules/react-dom/cjs/react-dom-client.production.js')) {
+        const targetSnippet = '(domElement.innerHTML = key)';
+        const replacementSnippet = '(domElement.textContent = "" + key)';
+        const occurrences = code.split(targetSnippet).length - 1;
+        if (occurrences > 0) {
+          return {
+            code: code.split(targetSnippet).join(replacementSnippet),
+            map: null,
+          };
+        }
+      }
+      return null;
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const isChrome = mode === 'chrome';
@@ -9,14 +46,15 @@ export default defineConfig(({ mode }) => {
   const isExtensionBuild = isChrome || isFirefox;
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [quickflowSafeDomPlugin(), react(), tailwindcss()],
     base: isExtensionBuild ? './' : '/',
     define: {
       __QUICKFLOW_TARGET__: JSON.stringify(isChrome ? 'chrome' : isFirefox ? 'firefox' : 'web'),
+      ...(isExtensionBuild ? { 'process.env.NODE_ENV': JSON.stringify('production') } : {}),
     },
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(configDir, '.'),
       },
     },
     build: isExtensionBuild
@@ -26,8 +64,9 @@ export default defineConfig(({ mode }) => {
           sourcemap: false,
           rollupOptions: {
             input: {
-              editor: path.resolve(__dirname, 'index.html'),
-              popup: path.resolve(__dirname, 'popup/index.html'),
+              editor: path.resolve(configDir, 'index.html'),
+              popup: path.resolve(configDir, 'popup/index.html'),
+              options: path.resolve(configDir, 'options/index.html'),
             },
           },
         }

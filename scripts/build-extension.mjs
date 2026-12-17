@@ -25,6 +25,9 @@ async function buildExtension() {
   // Clean ONLY this browser's output directory so the other browser's build stays intact
   cleanTargetDir(target, { recreate: true, rootDir });
 
+  // Ensure React and third-party libraries bundle production builds inside extensions
+  process.env.NODE_ENV = 'production';
+
   // 1. Build shared React UI (Full Editor + Popup) via Vite in target mode
   await viteBuild({
     root: rootDir,

@@ -28,6 +28,7 @@ function populateValidDistribution(rootDir: string, target: 'chrome' | 'firefox'
   fs.mkdirSync(path.join(distDir, 'background'), { recursive: true });
   fs.mkdirSync(path.join(distDir, 'content'), { recursive: true });
   fs.mkdirSync(path.join(distDir, 'popup'), { recursive: true });
+  fs.mkdirSync(path.join(distDir, 'options'), { recursive: true });
   fs.mkdirSync(path.join(distDir, 'icons'), { recursive: true });
 
   fs.writeFileSync(path.join(distDir, 'assets', 'app.js'), 'console.log("app");');
@@ -47,6 +48,10 @@ function populateValidDistribution(rootDir: string, target: 'chrome' | 'firefox'
     path.join(distDir, 'popup', 'index.html'),
     '<!doctype html><html><head><link rel="stylesheet" href="../assets/app.css"></head><body><script type="module" src="../assets/popup.js"></script></body></html>'
   );
+  fs.writeFileSync(
+    path.join(distDir, 'options', 'index.html'),
+    '<!doctype html><html><head><link rel="stylesheet" href="../assets/app.css"></head><body><script type="module" src="../assets/app.js"></script></body></html>'
+  );
 
   const manifest =
     target === 'chrome'
@@ -61,7 +66,7 @@ function populateValidDistribution(rootDir: string, target: 'chrome' | 'firefox'
             default_popup: 'popup/index.html',
             default_icon: { '16': 'icons/icon-16.png', '48': 'icons/icon-48.png', '128': 'icons/icon-128.png' },
           },
-          options_ui: { page: 'index.html?view=settings', open_in_tab: true },
+          options_ui: { page: 'options/index.html', open_in_tab: true },
           icons: { '16': 'icons/icon-16.png', '48': 'icons/icon-48.png', '128': 'icons/icon-128.png' },
         }
       : {
@@ -75,9 +80,13 @@ function populateValidDistribution(rootDir: string, target: 'chrome' | 'firefox'
             default_popup: 'popup/index.html',
             default_icon: { '16': 'icons/icon-16.png', '48': 'icons/icon-48.png', '128': 'icons/icon-128.png' },
           },
-          options_ui: { page: 'index.html?view=settings', open_in_tab: true },
+          options_ui: { page: 'options/index.html', open_in_tab: true },
           browser_specific_settings: {
-            gecko: { id: 'quickflow@automation.dev', strict_min_version: '128.0' },
+            gecko: {
+              id: 'quickflow@automation.dev',
+              strict_min_version: '140.0',
+              data_collection_permissions: { required: ['none'] },
+            },
           },
           icons: { '16': 'icons/icon-16.png', '48': 'icons/icon-48.png', '128': 'icons/icon-128.png' },
         };
@@ -165,6 +174,15 @@ describe('QuickFlow Phase 10 — Distribution Cleanup, Isolation & Manifest Veri
     badFfManifest.optional_permissions = ['tabs', 'scripting', 'alarms', 'notifications'];
     fs.writeFileSync(path.join(ffDir, 'manifest.json'), JSON.stringify(badFfManifest, null, 2));
     expect(() => verifyExtensionBuild('firefox', { rootDir: cleanRoot })).toThrow(/optional_permissions.*alarms/i);
+
+    // Firefox manifest rejects missing data_collection_permissions
+    const noDataCollectionManifest = JSON.parse(JSON.stringify(badFfManifest));
+    noDataCollectionManifest.optional_permissions = ['tabs', 'scripting'];
+    delete noDataCollectionManifest.browser_specific_settings.gecko.data_collection_permissions;
+    fs.writeFileSync(path.join(ffDir, 'manifest.json'), JSON.stringify(noDataCollectionManifest, null, 2));
+    expect(() => verifyExtensionBuild('firefox', { rootDir: cleanRoot })).toThrow(
+      /data_collection_permissions/i
+    );
   });
 
   it('creates deterministic ZIP and Firefox XPI archives with manifest.json at archive root', () => {
