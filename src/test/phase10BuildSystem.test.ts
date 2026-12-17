@@ -8,6 +8,7 @@ import {
   resolveSafeDistDir,
 } from '../../scripts/clean-builds.mjs';
 import { verifyExtensionBuild } from '../../scripts/verify-builds.mjs';
+import { createZipArchive, verifyExtensionArchive } from '../../scripts/package-extension.mjs';
 
 const tempRoots: string[] = [];
 
@@ -164,5 +165,36 @@ describe('QuickFlow Phase 10 — Distribution Cleanup, Isolation & Manifest Veri
     badFfManifest.optional_permissions = ['tabs', 'scripting', 'alarms', 'notifications'];
     fs.writeFileSync(path.join(ffDir, 'manifest.json'), JSON.stringify(badFfManifest, null, 2));
     expect(() => verifyExtensionBuild('firefox', { rootDir: cleanRoot })).toThrow(/optional_permissions.*alarms/i);
+  });
+
+  it('creates deterministic ZIP and Firefox XPI archives with manifest.json at archive root', () => {
+    const rootDir = createTempWorkspace();
+    populateValidDistribution(rootDir, 'chrome');
+    populateValidDistribution(rootDir, 'firefox');
+
+    const chromeReport = verifyExtensionBuild('chrome', { rootDir });
+    const firefoxReport = verifyExtensionBuild('firefox', { rootDir });
+
+    const chromeZipA = path.join(rootDir, 'QuickFlow-Chrome-A.zip');
+    const chromeZipB = path.join(rootDir, 'QuickFlow-Chrome-B.zip');
+    const firefoxXpi = path.join(rootDir, 'QuickFlow-Firefox.xpi');
+
+    createZipArchive(chromeReport.files, chromeZipA);
+    createZipArchive(chromeReport.files, chromeZipB);
+    createZipArchive(firefoxReport.files, firefoxXpi);
+
+    // Deterministic archive bytes across identical inputs
+    expect(fs.readFileSync(chromeZipA).equals(fs.readFileSync(chromeZipB))).toBe(true);
+
+    const chromeInfo = verifyExtensionArchive(chromeZipA, 'chrome');
+    const firefoxInfo = verifyExtensionArchive(firefoxXpi, 'firefox');
+    expect(chromeInfo.entries).toContain('manifest.json');
+    expect(firefoxInfo.entries).toContain('manifest.json');
+    expect(chromeInfo.manifest.background.service_worker).toBe('background/background.js');
+    expect(firefoxInfo.manifest.browser_specific_settings.gecko.id).toBe('quickflow@automation.dev');
+
+    // Cross-target validation refuses mixed browser manifests
+    expect(() => verifyExtensionArchive(chromeZipA, 'firefox')).toThrow(/valid Firefox MV3 manifest/i);
+    expect(() => verifyExtensionArchive(firefoxXpi, 'chrome')).toThrow(/valid Chrome MV3 manifest/i);
   });
 });

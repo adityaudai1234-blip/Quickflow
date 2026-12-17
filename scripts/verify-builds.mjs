@@ -179,6 +179,11 @@ export function verifyExtensionBuild(target, options = {}) {
         `[${targetLabel}] Chrome MV3 manifest must not include Firefox background.scripts.`
       );
     }
+    if (manifest.browser_specific_settings !== undefined) {
+      throw new Error(
+        `[${targetLabel}] Chrome MV3 manifest must not include Firefox browser_specific_settings.`
+      );
+    }
     assertFileExistsInside(
       distDir,
       manifest.background.service_worker,
@@ -194,6 +199,11 @@ export function verifyExtensionBuild(target, options = {}) {
     if (manifest.background?.service_worker !== undefined) {
       throw new Error(
         `[${targetLabel}] Firefox manifest must not define Chrome-only background.service_worker.`
+      );
+    }
+    if (manifest.minimum_chrome_version !== undefined) {
+      throw new Error(
+        `[${targetLabel}] Firefox manifest must not include Chrome-only minimum_chrome_version.`
       );
     }
     for (const bgScript of manifest.background.scripts) {

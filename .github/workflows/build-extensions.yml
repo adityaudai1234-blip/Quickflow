@@ -1,0 +1,392 @@
+name: QuickFlow Cross-Browser Build, Packaging & Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      sign_firefox_xpi:
+        description: 'Attempt Mozilla AMO XPI signing (requires AMO_JWT_ISSUER and AMO_JWT_SECRET secrets)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies cleanly (npm ci)
+        run: |
+          if ! npm ci; then
+            echo "::error::npm ci failed. Ensure package.json and package-lock.json are synchronized via 'npm install' (do not use --force or --legacy-peer-deps)."
+            exit 1
+          fi
+
+      - name: Validate package and extension manifest configurations
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            const chrome = JSON.parse(fs.readFileSync('extension/chrome/manifest.json', 'utf8'));
+            const firefox = JSON.parse(fs.readFileSync('extension/firefox/manifest.json', 'utf8'));
+            if (!pkg.version) throw new Error('package.json version is missing');
+            if (chrome.version !== pkg.version) throw new Error('Chrome manifest version mismatch: ' + chrome.version + ' !== ' + pkg.version);
+            if (firefox.version !== pkg.version) throw new Error('Firefox manifest version mismatch: ' + firefox.version + ' !== ' + pkg.version);
+            if (chrome.manifest_version !== 3 || !chrome.background?.service_worker) throw new Error('Invalid Chrome MV3 manifest configuration');
+            if (firefox.manifest_version !== 3 || !Array.isArray(firefox.background?.scripts) || !firefox.browser_specific_settings?.gecko?.id) {
+              throw new Error('Invalid Firefox MV3 manifest configuration');
+            }
+            console.log('Validated package.json and Chrome/Firefox manifests for version', pkg.version);
+          "
+
+      - name: Run linter
+        run: npm run lint
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run automated tests
+        run: npm test
+
+  build-chrome:
+    name: Build & Package Chrome
+    needs: verify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies cleanly (npm ci)
+        run: npm ci
+
+      - name: Build Chrome extension (chrome-dist/)
+        run: npm run build:chrome
+
+      - name: Verify Chrome distribution and manifest
+        run: |
+          test -d chrome-dist
+          test -f chrome-dist/manifest.json
+          node scripts/verify-builds.mjs chrome
+          node -e "
+            const fs = require('node:fs');
+            const m = JSON.parse(fs.readFileSync('chrome-dist/manifest.json', 'utf8'));
+            if (m.manifest_version !== 3) throw new Error('Expected Chrome MV3 manifest');
+            if (!m.background?.service_worker) throw new Error('Missing Chrome background.service_worker');
+            if (m.background?.scripts || m.browser_specific_settings) throw new Error('Firefox keys leaked into chrome-dist/manifest.json');
+            console.log('Chrome manifest verified:', m.name, m.version, 'SW:', m.background.service_worker);
+          "
+
+      - name: Package QuickFlow-Chrome.zip
+        run: npm run package:chrome
+
+      - name: Validate Chrome ZIP archive root and manifest
+        run: |
+          test -f release/QuickFlow-Chrome.zip
+          unzip -t release/QuickFlow-Chrome.zip
+          unzip -Z1 release/QuickFlow-Chrome.zip | grep -qx 'manifest.json'
+          if unzip -Z1 release/QuickFlow-Chrome.zip | grep -qE '^(chrome-dist|firefox-dist)/'; then
+            echo "::error::Chrome ZIP must contain extension files at root without enclosing dist directory."
+            exit 1
+          fi
+          unzip -p release/QuickFlow-Chrome.zip manifest.json | node -e "
+            const fs = require('node:fs');
+            const m = JSON.parse(fs.readFileSync(0, 'utf8'));
+            if (!m.background?.service_worker || m.browser_specific_settings) {
+              throw new Error('QuickFlow-Chrome.zip does not contain the Chrome manifest at archive root');
+            }
+            console.log('Validated root manifest.json inside release/QuickFlow-Chrome.zip');
+          "
+
+      - name: Prepare versioned Chrome artifact
+        id: version
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VERSION_LABEL="${GITHUB_REF_NAME}"
+          else
+            SAFE_REF=$(echo "${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}" | tr '/ ' '--' | tr -cd 'A-Za-z0-9._-')
+            SHORT_SHA="${GITHUB_SHA::7}"
+            VERSION_LABEL="dev-${SAFE_REF}-${SHORT_SHA}"
+          fi
+          echo "label=${VERSION_LABEL}" >> "$GITHUB_OUTPUT"
+          mkdir -p artifacts
+          cp release/QuickFlow-Chrome.zip "artifacts/QuickFlow-Chrome-${VERSION_LABEL}.zip"
+          echo "Prepared artifacts/QuickFlow-Chrome-${VERSION_LABEL}.zip"
+
+      - name: Upload QuickFlow-Chrome-Extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickFlow-Chrome-Extension
+          path: chrome-dist/
+          if-no-files-found: error
+
+      - name: Upload QuickFlow-Chrome-ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickFlow-Chrome-ZIP
+          path: artifacts/QuickFlow-Chrome-${{ steps.version.outputs.label }}.zip
+          if-no-files-found: error
+
+  build-firefox:
+    name: Build & Package Firefox & XPI
+    needs: verify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies cleanly (npm ci)
+        run: npm ci
+
+      - name: Build Firefox extension (firefox-dist/)
+        run: npm run build:firefox
+
+      - name: Verify Firefox distribution and manifest
+        run: |
+          test -d firefox-dist
+          test -f firefox-dist/manifest.json
+          node scripts/verify-builds.mjs firefox
+          node -e "
+            const fs = require('node:fs');
+            const m = JSON.parse(fs.readFileSync('firefox-dist/manifest.json', 'utf8'));
+            if (m.manifest_version !== 3) throw new Error('Expected Firefox MV3 manifest');
+            if (!Array.isArray(m.background?.scripts) || m.background.scripts.length === 0) throw new Error('Missing Firefox background.scripts');
+            if (!m.browser_specific_settings?.gecko?.id) throw new Error('Missing browser_specific_settings.gecko.id');
+            if (m.background?.service_worker || m.minimum_chrome_version) throw new Error('Chrome-only keys leaked into firefox-dist/manifest.json');
+            console.log('Firefox manifest verified:', m.name, m.version, 'Gecko ID:', m.browser_specific_settings.gecko.id);
+          "
+
+      - name: Package QuickFlow-Firefox.zip and QuickFlow-Firefox.xpi (unsigned)
+        run: npm run package:firefox
+
+      - name: Validate Firefox ZIP and XPI archives
+        run: |
+          test -f release/QuickFlow-Firefox.zip
+          test -f release/QuickFlow-Firefox.xpi
+          for ARCHIVE in release/QuickFlow-Firefox.zip release/QuickFlow-Firefox.xpi; do
+            unzip -t "$ARCHIVE"
+            unzip -Z1 "$ARCHIVE" | grep -qx 'manifest.json'
+            if unzip -Z1 "$ARCHIVE" | grep -qE '^(chrome-dist|firefox-dist)/'; then
+              echo "::error::${ARCHIVE} must contain extension files at root without enclosing dist directory."
+              exit 1
+            fi
+            unzip -p "$ARCHIVE" manifest.json | node -e "
+              const fs = require('node:fs');
+              const m = JSON.parse(fs.readFileSync(0, 'utf8'));
+              if (!Array.isArray(m.background?.scripts) || !m.browser_specific_settings?.gecko?.id || m.background?.service_worker) {
+                throw new Error('Archive does not contain a valid Firefox MV3 manifest at root');
+              }
+              console.log('Validated Firefox root manifest inside archive:', m.browser_specific_settings.gecko.id);
+            "
+          done
+
+      - name: Prepare versioned Firefox artifacts
+        id: version
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VERSION_LABEL="${GITHUB_REF_NAME}"
+          else
+            SAFE_REF=$(echo "${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}" | tr '/ ' '--' | tr -cd 'A-Za-z0-9._-')
+            SHORT_SHA="${GITHUB_SHA::7}"
+            VERSION_LABEL="dev-${SAFE_REF}-${SHORT_SHA}"
+          fi
+          echo "label=${VERSION_LABEL}" >> "$GITHUB_OUTPUT"
+          mkdir -p artifacts
+          cp release/QuickFlow-Firefox.zip "artifacts/QuickFlow-Firefox-${VERSION_LABEL}.zip"
+          cp release/QuickFlow-Firefox.xpi "artifacts/QuickFlow-Firefox-${VERSION_LABEL}.xpi"
+          echo "Prepared Firefox ZIP and unsigned XPI artifacts for ${VERSION_LABEL}"
+
+      - name: Upload QuickFlow-Firefox-Extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickFlow-Firefox-Extension
+          path: firefox-dist/
+          if-no-files-found: error
+
+      - name: Upload QuickFlow-Firefox-ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickFlow-Firefox-ZIP
+          path: artifacts/QuickFlow-Firefox-${{ steps.version.outputs.label }}.zip
+          if-no-files-found: error
+
+      - name: Upload QuickFlow-Firefox-XPI artifact (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickFlow-Firefox-XPI
+          path: artifacts/QuickFlow-Firefox-${{ steps.version.outputs.label }}.xpi
+          if-no-files-found: error
+
+  sign-firefox-xpi:
+    name: Optional Mozilla AMO Signing (Firefox XPI)
+    needs: [verify, build-firefox]
+    if: ${{ vars.AMO_SIGNING_ENABLED == 'true' || (github.event_name == 'workflow_dispatch' && inputs.sign_firefox_xpi == true) }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Download built Firefox extension (firefox-dist)
+        uses: actions/download-artifact@v4
+        with:
+          name: QuickFlow-Firefox-Extension
+          path: firefox-dist
+
+      - name: Sign Firefox extension via Mozilla AMO (web-ext sign)
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
+            echo "::error::Mozilla AMO signing was requested, but AMO_JWT_ISSUER and/or AMO_JWT_SECRET secrets are not configured."
+            exit 1
+          fi
+          mkdir -p signed-xpi
+          npx --yes web-ext sign \
+            --source-dir firefox-dist \
+            --artifacts-dir signed-xpi \
+            --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" \
+            --api-secret "$AMO_JWT_SECRET"
+          ls -la signed-xpi
+          SIGNED_COUNT=$(find signed-xpi -maxdepth 1 -name '*.xpi' | wc -l)
+          if [ "$SIGNED_COUNT" -eq 0 ]; then
+            echo "::error::web-ext sign did not produce a signed .xpi file."
+            exit 1
+          fi
+
+      - name: Upload Mozilla-signed Firefox XPI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickFlow-Firefox-Signed-XPI
+          path: signed-xpi/*.xpi
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [verify, build-chrome, build-firefox]
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Chrome ZIP artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: QuickFlow-Chrome-ZIP
+          path: release-assets
+
+      - name: Download Firefox ZIP artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: QuickFlow-Firefox-ZIP
+          path: release-assets
+
+      - name: Download Firefox XPI artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: QuickFlow-Firefox-XPI
+          path: release-assets
+
+      - name: Verify release assets and generate release notes
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PKG_VERSION=$(node -e "console.log(JSON.parse(require('node:fs').readFileSync('package.json','utf8')).version)")
+          CHROME_ZIP="release-assets/QuickFlow-Chrome-${TAG}.zip"
+          FIREFOX_ZIP="release-assets/QuickFlow-Firefox-${TAG}.zip"
+          FIREFOX_XPI="release-assets/QuickFlow-Firefox-${TAG}.xpi"
+
+          test -f "$CHROME_ZIP"
+          test -f "$FIREFOX_ZIP"
+          test -f "$FIREFOX_XPI"
+
+          unzip -t "$CHROME_ZIP"
+          unzip -t "$FIREFOX_ZIP"
+          unzip -t "$FIREFOX_XPI"
+
+          cat <<EOF > release-notes.md
+          ## QuickFlow ${TAG}
+
+          Visual cross-browser workflow automation extension built from commit \`${GITHUB_SHA::7}\` (package version \`${PKG_VERSION}\`).
+
+          ### Supported Browsers
+          - **Google Chrome** (\`116+\`, Manifest V3 Service Worker) — \`QuickFlow-Chrome-${TAG}.zip\`
+          - **Mozilla Firefox** (\`128.0+\`, Manifest V3 Gecko WebExtension) — \`QuickFlow-Firefox-${TAG}.zip\` & \`QuickFlow-Firefox-${TAG}.xpi\`
+
+          ### Installation Notes
+          - **Chrome (Unpacked):** Extract \`QuickFlow-Chrome-${TAG}.zip\`, open \`chrome://extensions/\`, enable **Developer mode**, click **Load unpacked**, and select the extracted folder.
+          - **Firefox Temporary Add-on (Standard Release):** Open \`about:debugging#/runtime/this-firefox\`, click **Load Temporary Add-on...**, and select \`QuickFlow-Firefox-${TAG}.xpi\` (or extracted \`manifest.json\`). Temporary add-ons are removed when Firefox restarts.
+          - **Unsigned XPI Notice:** \`QuickFlow-Firefox-${TAG}.xpi\` attached to this release is an **unsigned** XPI build intended for temporary testing, Firefox Developer Edition, Nightly, or ESR (with \`xpinstall.signatures.required = false\`). Permanent installation in standard Firefox Release requires a Mozilla AMO-signed XPI.
+
+          ### Build Information
+          - **Git Tag:** \`${TAG}\`
+          - **Commit SHA:** \`${GITHUB_SHA}\`
+          - **Workflow Run:** https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          EOF
+
+      - name: Create or update GitHub Release with extension packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          CHROME_ZIP="release-assets/QuickFlow-Chrome-${TAG}.zip"
+          FIREFOX_ZIP="release-assets/QuickFlow-Firefox-${TAG}.zip"
+          FIREFOX_XPI="release-assets/QuickFlow-Firefox-${TAG}.xpi"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$CHROME_ZIP" "$FIREFOX_ZIP" "$FIREFOX_XPI" --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" \
+              "$CHROME_ZIP" \
+              "$FIREFOX_ZIP" \
+              "$FIREFOX_XPI" \
+              --title "QuickFlow ${TAG}" \
+              --notes-file release-notes.md
+          fi

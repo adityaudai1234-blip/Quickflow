@@ -3,6 +3,7 @@ build/
 dist/
 chrome-dist/
 firefox-dist/
+release/
 coverage/
 .DS_Store
 *.log

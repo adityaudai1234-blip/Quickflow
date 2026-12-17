@@ -39,17 +39,21 @@
 - [Prerequisites](#prerequisites)
 - [Local Development Setup](#local-development-setup)
 - [Build Commands & Artifacts](#build-commands--artifacts)
+- [GitHub Actions CI/CD, Downloads & Releases](#github-actions-cicd-downloads--releases)
+  - [1. Downloading Chrome, Firefox & XPI Builds from GitHub Actions](#1-downloading-chrome-firefox--xpi-builds-from-github-actions)
+  - [2. Creating a Version Tag & Automated GitHub Releases](#2-creating-a-version-tag--automated-github-releases)
+  - [3. Optional Mozilla AMO XPI Signing Setup](#3-optional-mozilla-amo-xpi-signing-setup)
 - [Building & Creating Firefox `.xpi` Packages](#building--creating-firefox-xpi-packages)
   - [1. Automated `.xpi` Build (Recommended)](#1-automated-xpi-build-recommended)
   - [2. Manual `.xpi` Packaging (`zip` / `web-ext`)](#2-manual-xpi-packaging-zip--web-ext)
   - [3. Signed vs. Unsigned `.xpi` in Firefox](#3-signed-vs-unsigned-xpi-in-firefox)
 - [Testing in Google Chrome](#testing-in-google-chrome)
-  - [1. Build & Load Unpacked](#1-build--load-unpacked)
+  - [1. Install the Chrome Unpacked Extension](#1-install-the-chrome-unpacked-extension)
   - [2. Chrome Verification Checklist](#2-chrome-verification-checklist)
   - [3. Inspecting Chrome Service Worker & Logs](#3-inspecting-chrome-service-worker--logs)
 - [Testing in Mozilla Firefox](#testing-in-mozilla-firefox)
-  - [1. Option A — Load Temporary Add-on (Fastest for Dev & Release Firefox)](#1-option-a--load-temporary-add-on-fastest-for-dev--release-firefox)
-  - [2. Option B — Install the `.xpi` Package via `about:addons`](#2-option-b--install-the-xpi-package-via-aboutaddons)
+  - [1. Option A — Load Temporary Add-on (Standard Firefox Release)](#1-option-a--load-temporary-add-on-standard-firefox-release)
+  - [2. Option B — Install a Mozilla-Signed or Unsigned `.xpi` via `about:addons`](#2-option-b--install-a-mozilla-signed-or-unsigned-xpi-via-aboutaddons)
   - [3. Firefox Verification Checklist](#3-firefox-verification-checklist)
   - [4. Inspecting Firefox Background Script & Console](#4-inspecting-firefox-background-script--console)
 - [Automated Test Suite & Code Quality](#automated-test-suite--code-quality)
@@ -269,9 +273,9 @@ All build, clean, verification, and packaging scripts live in `scripts/`:
 | `npm run verify:builds` | Validates both Chrome & Firefox manifests, assets, HTML links, and production hygiene rules | Console output |
 | `npm run build:web` | Builds the standalone web preview bundle via Vite | `dist/` |
 | `npm run package:chrome` | Builds & verifies `chrome-dist/`, then creates the Chrome Web Store archive | `release/QuickFlow-Chrome.zip` & `dist/quickflow-chrome-v1.0.0.zip` |
-| `npm run package:firefox` | Builds & verifies `firefox-dist/`, then creates both Firefox `.zip` and `.xpi` | `release/QuickFlow-Firefox.zip`, `dist/quickflow-firefox-v1.0.0.zip` & `.xpi` |
-| `npm run package:xpi` | Alias for `package:firefox` focused on generating the `.xpi` package | `dist/quickflow-firefox-v1.0.0.xpi` |
-| `npm run package:all` | Builds and packages Chrome `.zip`, Firefox `.zip`, and Firefox `.xpi` | `release/QuickFlow-*.zip` & `dist/quickflow-*.{zip,xpi}` |
+| `npm run package:firefox` | Builds & verifies `firefox-dist/`, then creates both Firefox `.zip` and `.xpi` | `release/QuickFlow-Firefox.zip`, `release/QuickFlow-Firefox.xpi`, `dist/quickflow-firefox-v1.0.0.{zip,xpi}` |
+| `npm run package:xpi` | Alias for `package:firefox` focused on generating the `.xpi` package | `release/QuickFlow-Firefox.xpi` & `dist/quickflow-firefox-v1.0.0.xpi` |
+| `npm run package:all` | Builds and packages Chrome `.zip`, Firefox `.zip`, and Firefox `.xpi` | `release/QuickFlow-*.{zip,xpi}` & `dist/quickflow-*.{zip,xpi}` |
 | `npm run typecheck` / `npm run lint` | Runs strict TypeScript typechecking (`tsc --noEmit`) | Console output |
 | `npm test` | Runs the complete Vitest suite (`vitest run`) | Console output |
 
@@ -297,14 +301,62 @@ QuickFlow/
 │   ├── background/background.js # Self-contained IIFE background script
 │   ├── content/content.js       # Self-contained IIFE content script
 │   └── icons/
-├── release/                     # Clean store-ready release ZIP archives
+├── release/                     # Clean store/release packages (root manifest.json, ignored in git)
 │   ├── QuickFlow-Chrome.zip
-│   └── QuickFlow-Firefox.zip
+│   ├── QuickFlow-Firefox.zip
+│   └── QuickFlow-Firefox.xpi    # Unsigned XPI (testing / Dev / Nightly / temporary add-on)
 └── dist/                        # Optional web preview & versioned archives
     ├── quickflow-chrome-v1.0.0.zip
     ├── quickflow-firefox-v1.0.0.zip
     └── quickflow-firefox-v1.0.0.xpi
 ```
+
+---
+
+## GitHub Actions CI/CD, Downloads & Releases
+
+QuickFlow uses `.github/workflows/build-extensions.yml` to verify TypeScript, linting, and Vitest tests, build isolated `chrome-dist/` and `firefox-dist/` bundles, validate manifests and archive roots, and package distributable `.zip` and `.xpi` bundles automatically on pushes, pull requests, manual runs (`workflow_dispatch`), and `v*` version tags.
+
+### 1. Downloading Chrome, Firefox & XPI Builds from GitHub Actions
+
+1. Open the repository's **Actions** tab on GitHub and select the **QuickFlow Cross-Browser Build, Packaging & Release** workflow.
+2. Click the latest successful workflow run (for a branch, pull request, or tag).
+3. Scroll down to **Artifacts** to download the target build you need:
+   - **Chrome ZIP:** Download `QuickFlow-Chrome-ZIP` (contains `QuickFlow-Chrome-<version>.zip`), or `QuickFlow-Chrome-Extension` (`chrome-dist/`).
+   - **Firefox ZIP:** Download `QuickFlow-Firefox-ZIP` (contains `QuickFlow-Firefox-<version>.zip`), or `QuickFlow-Firefox-Extension` (`firefox-dist/`).
+   - **Firefox XPI (unsigned):** Download `QuickFlow-Firefox-XPI` (contains `QuickFlow-Firefox-<version>.xpi`).
+4. Extract the outer GitHub artifact ZIP (GitHub Actions wraps every artifact in a download container ZIP) to access the packaged extension `.zip` or `.xpi` inside.
+
+### 2. Creating a Version Tag & Automated GitHub Releases
+
+When a version tag matching `v*` (such as `v1.0.0`, `v1.1.0`, or `v2.0.0`) is pushed after updating `package.json` and both extension manifests to the matching version:
+
+```bash
+# Ensure package.json, extension/chrome/manifest.json, and extension/firefox/manifest.json share the release version
+git tag -a v1.0.0 -m "QuickFlow v1.0.0"
+git push origin v1.0.0
+```
+
+Once `verify`, `build-chrome`, and `build-firefox` all succeed, the `release` job automatically creates a GitHub Release for that tag and attaches:
+
+- `QuickFlow-Chrome-<tag>.zip`
+- `QuickFlow-Firefox-<tag>.zip`
+- `QuickFlow-Firefox-<tag>.xpi` *(unsigned development/testing XPI)*
+
+If any verification check or browser build fails, the GitHub Release is not published.
+
+### 3. Optional Mozilla AMO XPI Signing Setup
+
+QuickFlow defines its Gecko add-on ID (`quickflow@automation.dev`, `strict_min_version: 128.0`) in `extension/firefox/manifest.json`, and keeps Mozilla AMO signing **optional** so ordinary CI and PR builds never fail without credentials.
+
+To enable automated Mozilla Add-ons (`web-ext sign`) signing in GitHub Actions:
+
+1. Generate an API key (`JWT issuer`) and secret (`JWT secret`) in the [Mozilla Add-ons Developer Hub](https://addons.mozilla.org/developers/addon/api/key/).
+2. Add the following repository **Secrets** in GitHub (**Settings -> Secrets and variables -> Actions**):
+   - `AMO_JWT_ISSUER`: Your Mozilla AMO JWT issuer key.
+   - `AMO_JWT_SECRET`: Your Mozilla AMO JWT secret.
+3. Either trigger **QuickFlow Cross-Browser Build, Packaging & Release** via **Run workflow** with **`Attempt Mozilla AMO XPI signing`** checked, or set repository variable `AMO_SIGNING_ENABLED=true`.
+4. When Mozilla returns a signed package, the `sign-firefox-xpi` job uploads it separately as `QuickFlow-Firefox-Signed-XPI` while keeping the unsigned `QuickFlow-Firefox-XPI` artifact unchanged.
 
 ---
 
@@ -400,21 +452,22 @@ The signed `.xpi` will be downloaded into `dist/signed/`.
 
 ## Testing in Google Chrome
 
-### 1. Build & Load Unpacked
+### 1. Install the Chrome Unpacked Extension
 
-1. Build the Chrome MV3 bundle:
-   ```bash
-   npm run build:chrome
-   ```
-   *(Or run `npm run package:chrome` if you also want `dist/quickflow-chrome-v1.0.0.zip` for Chrome Web Store upload.)*
-2. Open Google Chrome and navigate to:
-   ```text
-   chrome://extensions
-   ```
-3. Toggle **Developer mode** **ON** (top-right corner).
-4. Click **Load unpacked** and select the **`chrome-dist/`** folder directly inside your project root.
-5. Confirm **QuickFlow — Visual Workflow Automation (`1.0.0`)** appears cleanly with **0 errors** in the extension card.
-6. *(Recommended)* Pin the QuickFlow puzzle-piece icon to your toolbar for quick popup access.
+1. Obtain the Chrome extension files either by:
+   - Downloading `QuickFlow-Chrome-ZIP` from GitHub Actions (or `QuickFlow-Chrome-<tag>.zip` from a GitHub Release), or
+   - Building locally:
+     ```bash
+     npm run build:chrome
+     # or to generate release/QuickFlow-Chrome.zip:
+     npm run package:chrome
+     ```
+2. If using a downloaded `.zip`, extract `QuickFlow-Chrome-*.zip` to a local folder (so `manifest.json` sits directly inside that folder).
+3. Open Google Chrome and navigate to `chrome://extensions/`.
+4. Enable **Developer mode** (toggle in the top-right corner).
+5. Select **Load unpacked**.
+6. Select the extracted extension directory (or `chrome-dist/` when built locally).
+7. Confirm **QuickFlow — Visual Workflow Automation** appears cleanly with **0 errors** in the extension card, and pin it to your toolbar for quick popup access.
 
 ### 2. Chrome Verification Checklist
 
@@ -448,44 +501,29 @@ Walk through these end-to-end checks after loading `chrome-dist/`:
 
 ## Testing in Mozilla Firefox
 
-### 1. Option A — Load Temporary Add-on (Fastest for Dev & Release Firefox)
+### 1. Option A — Load Temporary Add-on (Standard Firefox Release)
 
-Works on **all** Firefox editions (including standard Firefox Release) without signing:
+Works on **all** Firefox editions (including standard Firefox Release) using either an unsigned `.xpi` or the unpacked `firefox-dist/` folder:
 
-1. Build the Firefox bundle (or `.xpi`):
-   ```bash
-   npm run package:xpi
-   ```
-2. Open Mozilla Firefox and navigate to:
-   ```text
-   about:debugging#/runtime/this-firefox
-   ```
-3. Click **Load Temporary Add-on...**
-4. Select either:
-   - `firefox-dist/manifest.json` *(for unpacked iterative testing)*, **or**
-   - `dist/quickflow-firefox-v1.0.0.xpi` *(to test the packaged `.xpi` directly)*.
+1. Download `QuickFlow-Firefox-XPI` / `QuickFlow-Firefox-Extension` from GitHub Actions (or `QuickFlow-Firefox-<tag>.xpi` from a GitHub Release), or build locally with `npm run package:xpi`.
+2. Open Mozilla Firefox and navigate to `about:debugging#/runtime/this-firefox`.
+3. Select **Load Temporary Add-on...**.
+4. Select the Firefox `manifest.json` (inside `firefox-dist/` or extracted `QuickFlow-Firefox-*.zip`) or the packaged `QuickFlow-Firefox-*.xpi` file as supported by Firefox.
 5. Confirm **QuickFlow — Visual Workflow Automation** loads under **Temporary Extensions** with ID `quickflow@automation.dev`.
 
-> **Note:** Temporary add-ons are automatically removed when Firefox restarts. Click **Reload** in `about:debugging` after rebuilding `firefox-dist/`.
+> **Important:** Temporary installations are **removed automatically when Firefox restarts**. Permanent installation in standard Firefox Release normally requires a **Mozilla-signed `.xpi`** package.
 
 ---
 
-### 2. Option B — Install the `.xpi` Package via `about:addons`
+### 2. Option B — Install a Mozilla-Signed or Unsigned `.xpi` via `about:addons`
 
-To test permanent `.xpi` installation:
-
-- **With an unsigned `dist/quickflow-firefox-v1.0.0.xpi` (Firefox Developer Edition, Nightly, or ESR only):**
-  1. Navigate to `about:config`, accept the caution prompt, search for:
-     ```text
-     xpinstall.signatures.required
-     ```
-     and toggle it to **`false`**.
-  2. Navigate to `about:addons` -> **Extensions**.
-  3. Click the **gear icon (⚙)** -> **Install Add-on From File...**.
-  4. Choose `dist/quickflow-firefox-v1.0.0.xpi` and click **Add** when prompted.
-- **With an AMO-signed `.xpi` (`dist/signed/*.xpi`):**
-  1. Works directly on **standard Firefox Release** without changing `about:config`.
-  2. Open `about:addons` -> **gear icon (⚙)** -> **Install Add-on From File...** and select the signed `.xpi`.
+- **Installing a Mozilla-signed `.xpi` (Recommended for permanent use in standard Firefox Release):**
+  1. Download a Mozilla AMO-signed `.xpi` (from `QuickFlow-Firefox-Signed-XPI` if AMO signing is configured, or from `dist/signed/*.xpi` after running `web-ext sign`).
+  2. Open `about:addons` -> **Extensions** -> click the **gear icon (⚙)** -> **Install Add-on From File...**.
+  3. Select the Mozilla-signed `.xpi` and confirm installation. Signed add-ons persist across browser restarts without modifying `about:config`.
+- **Installing an unsigned `release/QuickFlow-Firefox.xpi` (Firefox Developer Edition, Nightly, or ESR only):**
+  1. Standard Firefox Release blocks unsigned `.xpi` installation via `about:addons`. On Developer Edition, Nightly, or ESR, navigate to `about:config`, search for `xpinstall.signatures.required`, and set it to **`false`**.
+  2. Navigate to `about:addons` -> **Extensions** -> click the **gear icon (⚙)** -> **Install Add-on From File...** and select `release/QuickFlow-Firefox.xpi`.
 
 ---
 
@@ -576,7 +614,9 @@ quickflow/
 │   └── index.html                 # Extension popup HTML entry point
 ├── scripts/
 │   ├── build-extension.mjs        # Shared Vite + esbuild cross-browser builder
-│   └── package-extension.mjs      # Pure-Node ZIP + Firefox .xpi validator & packager
+│   ├── clean-builds.mjs           # Isolated distribution cleanup (chrome-dist / firefox-dist)
+│   ├── package-extension.mjs      # Deterministic pure-Node ZIP + Firefox .xpi validator & packager
+│   └── verify-builds.mjs          # Cross-browser manifest, asset & hygiene validator
 ├── src/
 │   ├── core/
 │   │   ├── browser/               # Cross-browser adapter abstraction (Chrome/Firefox/Web)
@@ -595,7 +635,10 @@ quickflow/
 │   ├── file-operations/           # Local-only Phase 16 readers & Phase 17 naming, organization, search & cleanup services
 │   ├── state/                     # Zustand stores (workflow, execution, downloads, debug, UI)
 │   └── test/                      # Vitest test suites covering core modules through Phase 18
-├── .github/workflows/ci.yml       # CI pipeline building Chrome .zip + Firefox .zip/.xpi
+├── .github/workflows/
+│   ├── build-extensions.yml       # Cross-browser verify, Chrome/Firefox builds, XPI packaging & tag releases
+│   ├── ci.yml                     # CI verification & archive checks
+│   └── deploy-docs.yml            # GitHub Pages VitePress documentation deployment
 ├── ARCHITECTURE.md
 ├── USER_GUIDE.md
 ├── TESTING_GUIDE.md
